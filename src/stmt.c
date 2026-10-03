@@ -29,7 +29,7 @@ static const char errmsg[] =
 
 static int in_prog(void)
 {
-	return B.line != B.dline && B.line != endrec;
+	return B.line >= B.mem && B.line < B.mem + B.prog_end - 1;
 }
 
 static void out_uint(unsigned n)
@@ -1612,6 +1612,7 @@ int bas_init(void *arena, unsigned int size, struct bas_stream *con)
 	B.str_top = size - DLINE;
 	B.dline = B.mem + B.str_top;
 	B.seed = 1;
+	B.line = (uint8_t *)endrec;
 	bas_console(con);
 	prog_new();
 	return 0;
