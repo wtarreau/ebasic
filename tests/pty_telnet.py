@@ -39,15 +39,27 @@ def main():
             pass
         return out
 
+    def recv_until(text, timeout=3.0):
+        s.settimeout(timeout)
+        out = b""
+        while text not in out:
+            d = s.recv(4096)
+            if not d:
+                break
+            out += d
+        return out
+
     def canon():
         return bool(termios.tcgetattr(fd)[3] & termios.ICANON)
 
     before = canon()
-    out = recv()
+    # answer the size query at once: the interpreter waits 500 ms for it
+    out = recv_until(b"\x1b[6n")
     assert out.startswith(b"\xff\xfb\x01\xff\xfb\x03"), out     # negotiation
     assert b"\x1b[6n" in out, out                               # size query
     s.send(b"\x1b[24;80R")
-    assert b"Ok" in recv()
+    out = recv()
+    assert b"\x1b[1;24r" in out and b"Ok" in out, out
     s.send(b"PRINT 6*7\r\n")
     assert b" 42 " in recv()
     s.send(b'SHELL "echo over-telnet"\r\n')
