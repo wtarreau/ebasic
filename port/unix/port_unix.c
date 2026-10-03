@@ -10,12 +10,18 @@
 
 /* ---- time ---- */
 
+/* since the start, so that TIMER stays precise in single precision */
 unsigned long port_ms(void)
 {
+	static unsigned long start;
 	struct timespec ts;
+	unsigned long now;
 
 	clock_gettime(CLOCK_MONOTONIC, &ts);
-	return ts.tv_sec * 1000UL + ts.tv_nsec / 1000000;
+	now = ts.tv_sec * 1000UL + ts.tv_nsec / 1000000;
+	if (!start)
+		start = now - 1;
+	return now - start;
 }
 
 void port_sleep_ms(unsigned long ms)
