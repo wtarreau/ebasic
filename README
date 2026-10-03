@@ -94,8 +94,10 @@ the scrolling region is limited to it, so larger windows work too. The
 screen is redrawn from the interpreter's copy with ^L, for example after
 the window was resized or the output of a SHELL command. Programs may
 print their own escape sequences, which are passed to the terminal
-without disturbing the editor. On non-interactive input (pipes, files),
-lines are simply read one by one without echo.
+without disturbing the editor. UTF-8 text is displayed, but each
+non-ASCII character is seen as '?' by the editor, and only ASCII can be
+typed. On non-interactive input (pipes, files), lines are simply read
+one by one without echo.
 
 Commands
 --------

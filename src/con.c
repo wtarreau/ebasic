@@ -124,7 +124,7 @@ static void con_putc(int c)
 			while (B.cx & 7);
 			return;
 		}
-		if (c >= ' ' && B.cx < 255)
+		if (c >= ' ' && (c < 0x80 || c >= 0xc0) && B.cx < 255)
 			B.cx++;
 		con_raw(&ch, 1);
 		return;
@@ -135,10 +135,16 @@ static void con_putc(int c)
 		B.escp = B.escp == 1 && c == '[' ? 2 : B.escp == 2 && (c < '@' || c > '~') ? 2 : 0;
 		return;
 	}
-	if (c >= ' ' && c < 127) {
+	if ((c >= ' ' && c < 127) || c >= 0xc0) {
+		/* a UTF-8 character takes one cell, seen as '?' by the editor */
 		if (B.cx >= B.cols)
 			row_down(1);
-		SCR(B.cy)[B.cx++] = c;
+		SCR(B.cy)[B.cx++] = c < 127 ? c : '?';
+		con_raw(&ch, 1);
+		return;
+	}
+	if (c >= 0x80) {
+		/* UTF-8 continuation byte */
 		con_raw(&ch, 1);
 		return;
 	}
@@ -615,7 +621,7 @@ static void outc(int c)
 static void outs(const char *s, int n)
 {
 	while (n--)
-		outc(*s++);
+		outc((uint8_t)*s++);
 }
 
 static void out_nl(void)

@@ -219,6 +219,7 @@ static void statement(int c);
 static int  poll_break(void);
 static void out_str(const char *s);
 static void stop_run(void);
+static void do_break(void);
 static void con_cls(void);
 static void con_locate(int r, int c);
 static void con_color(int f, int b);

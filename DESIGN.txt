@@ -234,7 +234,8 @@ consecutive listed lines can be edited in turn.
     adjusted when scrolling) and take only what follows, unless Enter is
     pressed on another line.
   - Escape sequences printed by programs (colors...) are passed through
-    without being put in the copy.
+    without being put in the copy. A UTF-8 character takes one cell
+    (stored as '?'), its continuation bytes go to the terminal only.
   - Keys typed while a program runs are polled every 50 ms for ^C and the
     others kept for INKEY$ and INPUT, up to 16; beyond, polling stops
     reading so that the rest stays in the stream instead of being lost.
@@ -306,8 +307,8 @@ screen editor (~2.7 kB), PRINT USING (1.4 kB) and the error messages
     would speed up big programs if needed.
   - No random access files, no CHAIN, no DATE$/TIME$ (ports may add
     them as extensions).
-  - SHELL-like output from extensions bypasses the shadow screen (^L
-    shows the screen as the interpreter knows it).
+  - The shadow screen holds one byte per cell: UTF-8 characters are
+    displayed, but read back as '?' by the editor.
   - Possible extensions: ESP8266/ESP32 ports (UART and telnet consoles,
     LittleFS, GPIO/ADC/Wi-Fi extensions), an autorun program, more
     keys in the editor (word moves).

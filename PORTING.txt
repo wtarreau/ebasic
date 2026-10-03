@@ -240,6 +240,11 @@ function call", 2: "Syntax error", 13: "Type mismatch"...).
   "bas_ret_num()",
   "bas_ret_str()"
   "bas_error()"       raises a BASIC error (ON ERROR can catch it)
+  "bas_print()"       prints text like PRINT does (screen editor,
+                      telnet console, PRINT # redirection)
+  "bas_break()"       polls for ^C during long operations; returns 1 if
+                      pressed, the program then stops with "Break"
 
 Up to 62 extensions can be registered. Handlers which wait should call
-"port_yield()"; long waits cannot be interrupted with ^C from a handler.
+"bas_break()" regularly (it also calls "port_yield()") and give up when
+it returns 1.

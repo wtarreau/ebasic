@@ -53,6 +53,12 @@ void    bas_ret_int(long v);
 void    bas_ret_num(bas_num v);
 void    bas_ret_str(const char *s, int len);
 void    bas_error(int code) __attribute__((noreturn));  /* GW-BASIC error number */
+/* output through the interpreter (screen editor, telnet, PRINT #...) */
+void    bas_print(const char *s, int len);
+/* for long operations: returns 1 if ^C was pressed, the program then
+ * stops after the statement with "Break"
+ */
+int     bas_break(void);
 
 /* the interactive loop. Returns when the console reaches end of file
  * (returns 0) or on SYSTEM (returns 1).

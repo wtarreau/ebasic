@@ -391,6 +391,19 @@ void bas_error(int code)
 	err(code);
 }
 
+void bas_print(const char *s, int len)
+{
+	outs(s, len);
+}
+
+int bas_break(void)
+{
+	if (!poll_break())
+		return 0;
+	do_break();
+	return 1;
+}
+
 static void func(int f)
 {
 	struct val *v;
