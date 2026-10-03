@@ -1144,7 +1144,8 @@ static void st_color(void)
 {
 	int f = -1, b = -1;
 
-	if (peek() != ',')
+	/* alone, restores the terminal's colors */
+	if (!eos(peek()) && peek() != ',')
 		f = eval_range(0, 31);
 	if (accept(','))
 		b = eval_range(0, 15);

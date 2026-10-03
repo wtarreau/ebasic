@@ -410,7 +410,7 @@ static void func(int f)
 		n = 0;
 		if (a >= K_UP) {
 			buf[n++] = 0;
-			a = "HPMKGOR"[a - K_UP];
+			a = "HPMKGORS"[a - K_UP];
 		}
 		if (a >= 0)
 			buf[n++] = a;
