@@ -47,6 +47,20 @@ static num pow10i(int e)
 	return r;
 }
 
+/* floor(log10(x)) for x > 0 */
+static int ilog10(num x)
+{
+	int e = 0;
+
+	if (x >= 1)
+		while (x >= pow10i(e + 1))
+			e++;
+	else
+		while (x < 1 / pow10i(-e))
+			e--;
+	return e;
+}
+
 static num scale10(num x, int e)
 {
 	/* in two steps for denormals */
@@ -161,7 +175,7 @@ static int fmt_num(char *buf, num x)
 {
 	char d[NDIG + 1], *p = buf;
 	mant_t m, lim = 1, q;
-	int e = 0, k, nd, i;
+	int e, k, nd, i;
 	num y, f;
 
 	if (x < 0) {
@@ -174,14 +188,8 @@ static int fmt_num(char *buf, num x)
 	}
 	for (i = 0; i < NDIG; i++)
 		lim *= 10;
-	/* e = floor(log10(x)) */
-	if (x >= 1)
-		while (x >= pow10i(e + 1))
-			e++;
-	else
-		while (x < 1 / pow10i(-e))
-			e--;
 	/* m = x * 10^k rounded, with NDIG digits */
+	e = ilog10(x);
 	k = NDIG - 1 - e;
 	if (k >= 0) {
 		if (k > KMAX) {

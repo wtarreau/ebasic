@@ -316,6 +316,182 @@ static void print_val(void)
 	B.sp--;
 }
 
+#if BAS_USING
+/* PRINT USING numeric field: [+][**|$$|**$]#[#,]...[.#...][^^^^][+|-] */
+struct nfmt {
+	int8_t plus, trail, star, dollar, comma, expo, before, after;
+};
+
+/* parses a numeric field, returns its length or 0 */
+static int num_field(const uint8_t *f, int n, struct nfmt *s)
+{
+	int i = 0;
+
+	memset(s, 0, sizeof(*s));
+	s->after = -1;
+	if (n > 1 && *f == '+')
+		s->plus = i = 1;
+	if (i + 1 < n && f[i] == '*' && f[i + 1] == '*') {
+		s->star = 1;
+		s->before = 2;
+		i += 2;
+		if (i < n && f[i] == '$')
+			s->dollar = 1, i++;
+	} else if (i + 1 < n && f[i] == '$' && f[i + 1] == '$') {
+		s->dollar = s->before = 1;
+		i += 2;
+	}
+	for (; i < n && (f[i] == '#' || (f[i] == ',' && s->before)); i++) {
+		s->comma |= f[i] == ',';
+		s->before++;
+	}
+	if (i < n && f[i] == '.' && (s->before || (i + 1 < n && f[i + 1] == '#')))
+		for (s->after = 0, i++; i < n && f[i] == '#'; i++)
+			s->after++;
+	if (!s->before && s->after <= 0)
+		return 0;
+	if (i + 3 < n && !memcmp(f + i, "^^^^", 4))
+		s->expo = 1, i += 4;
+	if (!s->plus && i < n && (f[i] == '+' || f[i] == '-'))
+		s->trail = f[i++];
+	return i;
+}
+
+/* string field: '!', '&' or '\  \', returns its length or 0, sets width */
+static int str_field(const uint8_t *f, int n, int *w)
+{
+	int i = 1;
+
+	if (*f == '!' || *f == '&') {
+		*w = *f == '!' ? 1 : 255;
+		return 1;
+	}
+	if (*f != '\\')
+		return 0;
+	while (i < n && f[i] == ' ')
+		i++;
+	if (i == n || f[i] != '\\')
+		return 0;
+	*w = i + 1;
+	return i + 1;
+}
+
+static void using_num(const struct nfmt *s, num x)
+{
+	char d[24], o[48], *p = o + sizeof(o);
+	int neg = x < 0, nd = 0, b = s->before, e = 0, i, w;
+	mant_t m;
+
+	if (neg)
+		x = -x;
+	if (!s->plus && !s->trail && (neg || s->expo))
+		b--;        /* the sign takes a digit position */
+	if (s->expo && x != 0) {
+		/* b digits before the point */
+		e = ilog10(x) - (b - 1);
+		x = scale10(x, -e);
+	}
+	x = scale10(x, s->after > 0 ? s->after : 0) + (num)0.5;
+	if (x >= (num)((mant_t)-1 / 2))
+		x = 0, b = -1;  /* does not fit: '%' */
+	m = (mant_t)x;
+	if (s->expo && m >= (mant_t)pow10i(b + (s->after > 0 ? s->after : 0)))
+		m /= 10, e++;
+	if (s->expo) {
+		*--p = '0' + (e < 0 ? -e : e) % 10;
+		*--p = '0' + (e < 0 ? -e : e) / 10 % 10;
+		*--p = e < 0 ? '-' : '+';
+		*--p = 'E';
+	}
+	if (s->trail)
+		*--p = neg ? '-' : s->trail == '+' ? '+' : ' ';
+	do {
+		d[nd++] = '0' + m % 10;
+		m /= 10;
+	} while (m || nd <= s->after);
+	for (i = 0; i < nd; i++) {
+		e = i - (s->after > 0 ? s->after : 0);    /* integer digit index */
+		if (!e && s->after >= 0)
+			*--p = '.';
+		if (s->comma && e > 0 && e % 3 == 0)
+			*--p = ',';
+		*--p = d[i];
+	}
+	if (s->after == nd)
+		*--p = '.';
+	if (s->dollar)
+		*--p = '$';
+	if (s->plus || (neg && !s->trail))
+		*--p = neg ? '-' : '+';
+	w = s->before + s->dollar + s->plus + !!s->trail + (s->after >= 0 ? s->after + 1 : 0) + 4 * s->expo;
+	i = o + sizeof(o) - p;
+	if (b < 0 || i > w)
+		outc('%');
+	for (; i < w; i++)
+		outc(s->star ? '*' : ' ');
+	outs(p, o + sizeof(o) - p);
+}
+
+/* PRINT USING fmt$; items: the format is reused for all the items */
+static int print_using(void)
+{
+	struct nfmt s;
+	unsigned flen, len;
+	int fs, pos = 0, any = 0, n, w = 0, c = 0;
+	uint8_t *f;
+
+	expr();
+	top_str(&flen);
+	fs = B.sp - 1;
+	expect(';');
+	for (;;) {
+		f = B.mem + B.vs[fs].v.s.off;
+		while (pos < (int)flen) {
+			if (f[pos] == '_' && pos + 1 < (int)flen) {
+				outc(f[pos + 1]);
+				pos += 2;
+				continue;
+			}
+			if (num_field(f + pos, flen - pos, &s) || str_field(f + pos, flen - pos, &w))
+				break;
+			outc(f[pos++]);
+		}
+		if (eos(peek()))
+			break;
+		if (pos >= (int)flen) {
+			if (!any)
+				err(E_FUNC);
+			pos = any = 0;
+			continue;
+		}
+		any = 1;
+		n = num_field(f + pos, flen - pos, &s);
+		if (!n)
+			n = str_field(f + pos, flen - pos, &w);
+		pos += n;
+		expr();
+		if (TYPE(top()->t) == T_STR) {
+			if (s.before || s.after >= 0)
+				err(E_TYPE);
+			f = top_str(&len);
+			outs((char *)f, len < (unsigned)w ? len : (unsigned)w);
+			for (; w != 255 && (int)len < w; len++)
+				outc(' ');
+		} else {
+			if (!s.before && s.after < 0)
+				err(E_TYPE);
+			using_num(&s, to_num(top()));
+		}
+		B.sp--;
+		c = peek();
+		if (c == ',' || c == ';')
+			B.tp++;
+	}
+	B.sp--;
+	return c != ',' && c != ';';
+}
+#endif
+
 static void st_print(void)
 {
 	int c, nl = 1, n;
@@ -324,6 +500,14 @@ static void st_print(void)
 		file_out(eval_int());
 		expect(',');
 	}
+#if BAS_USING
+	if (accept(T_USING)) {
+		if (print_using())
+			out_nl();
+		B.och = 0;
+		return;
+	}
+#endif
 	for (;;) {
 		c = peek();
 		if (eos(c))

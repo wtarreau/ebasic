@@ -41,6 +41,9 @@
 #ifndef BAS_LIBC_SETJMP
 #define BAS_LIBC_SETJMP 0   /* setjmp.h instead of __builtin_setjmp */
 #endif
+#ifndef BAS_USING
+#define BAS_USING    1      /* PRINT USING */
+#endif
 #ifndef BAS_PEEKPOKE
 #define BAS_PEEKPOKE 1      /* PEEK/POKE, via port_peek()/port_poke() */
 #endif
