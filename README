@@ -231,7 +231,7 @@ PORTING.txt). The Unix port provides, as an example:
     PIN n, v        sets the simulated pin n (0-31) to v
     PIN(n)          reads it back
     MILLIS          milliseconds since start
-    SHELL "cmd"     runs a shell command (not with nolibc)
+    SHELL "cmd"     runs a shell command
 
 On Unix, PEEK and POKE work on a simulated 64 kB memory.
 

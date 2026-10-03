@@ -4,7 +4,7 @@
  *   PIN n, v       sets simulated GPIO n (0-31) to v
  *   PIN(n)         reads it back
  *   MILLIS         milliseconds since start
- *   SHELL "cmd"    runs a shell command on the local terminal (not with nolibc)
+ *   SHELL "cmd"    runs a shell command on the local terminal
  *
  * A port for a board would offer its own GPIO, ADC, Wi-Fi... commands the
  * same way.
@@ -38,30 +38,35 @@ static void x_millis(int func)
 	bas_ret_num((bas_num)(port_ms() - start));
 }
 
-#ifndef NOLIBC
 /* the command's output is not seen by the screen editor: ^L shows the
  * screen as the interpreter knows it
  */
 static void x_shell(int func)
 {
-	char cmd[256];
+	char cmd[256], *argv[] = { "sh", "-c", cmd, NULL };
+	int st;
+	pid_t pid;
 
 	if (func)
 		bas_error(2);
 	bas_arg_str(cmd, sizeof(cmd));
 	ustream_mode(unix_console, 0);
-	if (system(cmd) == -1)
-		bas_error(5);
+	pid = fork();
+	if (pid == 0) {
+		execve("/bin/sh", argv, environ);
+		_exit(127);
+	}
+	while (pid > 0 && waitpid(pid, &st, 0) < 0 && errno == EINTR)
+		;
 	ustream_mode(unix_console, 1);
+	if (pid < 0)
+		bas_error(5);
 }
-#endif
 
 static const struct bas_ext unix_ext[] = {
 	{ "PIN", x_pin },
 	{ "MILLIS", x_millis },
-#ifndef NOLIBC
 	{ "SHELL", x_shell },
-#endif
 };
 
 void unix_ext_register(void)
