@@ -1,0 +1,311 @@
+                         ebasic - design notes
+                         ---------------------
+
+This document records the principles, trade-offs and internal mechanisms
+of ebasic, so that it can be extended later without having to rediscover
+them. README describes the language for users, PORTING.txt the port
+interface. This file explains *why* things are the way they are.
+
+
+1. Goals and constraints
+------------------------
+
+  - The BASICA/GW-BASIC experience on small systems: a console over a
+    serial line or telnet, programs typed with line numbers, and above
+    all the full-screen editor where any listed line can be changed in
+    place and entered again.
+  - Mostly GW-BASIC's syntax and messages, minus graphics, sound and
+    PC devices. Exact compatibility is not a goal where it would cost
+    code for little benefit (32-bit integers, text-only SAVE...).
+  - Footprint of a 32-bit microcontroller: ~24 kB of code, ~4 kB of
+    static RAM plus an arena chosen by the port, a few kB of stack.
+  - Portable C99 with a thin port layer derived from esp32shell's: a
+    console stream, a flat file system, a clock. No allocator, no printf,
+    no libm.
+
+
+2. Source layout
+----------------
+
+  include/basic.h       public API (interpreter, extensions)
+  include/bas_port.h    what a port must provide
+  include/bas_config.h  limits and feature switches
+  src/basic.c           the only compilation unit: includes the others
+  src/bas_priv.h        state, tokens, error numbers, prototypes
+  src/num.c             number parsing/formatting, math functions
+  src/mem.c             arena: program lines, variables, arrays, strings
+  src/tok.c             keyword table, crunching, listing
+  src/con.c             console output, keys, the screen editor
+  src/eval.c            expressions, functions, extension calls
+  src/file.c            program files and sequential files
+  src/stmt.c            statements, run loop, errors, direct mode
+  port/unix/            Unix port (glibc or nolibc), telnet console,
+                        example extensions
+  tests/                test suite (section 11)
+
+Building everything as one unit lets every internal function be static,
+so the compiler inlines or specializes freely; this matters more for the
+size than any compiler flag (measured: none of the usual inlining flags
+changes the size by more than 0.5%). All the state is one global struct
+"B": unlike esp32shell there is a single interpreter, and a global is
+addressed as cheaply as a context pointer on the targets.
+
+
+3. The arena
+------------
+
+The port gives one memory block (at most 64 kB, so that string
+descriptors fit in 16 bits) laid out as in Microsoft's interpreters:
+
+    [program][simple variables][arrays] free [strings][direct line]
+    0        prog_end          arrs     arr_end str_bot str_top     size
+
+  - Program lines are records [length][number lo][number hi][tokens][0]
+    ending with a zero length. A length byte instead of a link pointer
+    makes records relocatable: inserting or deleting a line is a single
+    memmove with nothing to fix up. Lines are thus limited to 251 bytes
+    of tokens.
+  - Variables and arrays are entries [type][name length][entry size,
+    16 bits][name][data], aligned on the size of a value. Every scalar is
+    one 4-byte slot (8 with BAS_DOUBLE): float, int32 or a string
+    descriptor [length][offset]. Arrays add [dimension count][sizes]
+    before their slots. Lookup is linear: programs have few variables.
+  - Simple variables come before arrays, so that creating one only moves
+    the arrays. The trick that makes pointers to variables safe: simple
+    variables are only created by assignments (LET, FOR, INPUT, READ,
+    SWAP, DEF FN parameters); reading an unknown one gives a static zero.
+    Hence while an expression is evaluated no simple variable can be
+    created, and a pointer to the target of an assignment, obtained
+    before evaluating its value, stays valid. Arrays created on first use
+    are appended at the end and move nothing. SWAP resolves its first
+    operand again after the second one. FN parameters are created when
+    DEF FN is executed, not when the function is called.
+  - Editing the program clears the variables (as GW-BASIC does), which
+    keeps every pointer and descriptor valid while running.
+
+Strings grow down from str_top. Literals are not copied: a string value
+may point into the program text. Assigning a value copies it into the
+string space only when it belongs to another variable (marked TF_REF on
+the value stack) or lies in the direct line, which is overwritten by the
+next command. As a result, heap strings are never shared between
+variables, except temporarily with the exact same offset and length
+(FN parameters), which the garbage collector handles.
+
+The collector (gc()) runs when an allocation does not fit: it repeatedly
+looks for the highest string not moved yet among all the descriptors
+(variables, arrays and the value stack) and moves it to the top. It is
+quadratic, but tiny and needs no memory. Any allocation may move strings,
+so code holding a string pointer across str_alloc() must take it again
+from the value stack afterwards, which is why expressions use an explicit
+value stack (B.vs) rather than C locals: temporaries are visible to the
+collector.
+
+The direct mode line is crunched into a record at the top of the arena,
+numbered 65535 and followed by a zero length. It is executed exactly like
+a program line: string literals typed in direct mode are addressable by
+16-bit offsets, "GOTO 100" simply continues in the program, and the end
+of the line ends execution the same way as the end of the program.
+
+
+4. Tokens
+---------
+
+Keywords are crunched into one byte (0x80 + index). The table is a single
+string where the last letter of each keyword is in lower case, or is '$'
+("ENd" "FOr" "LEFT$"...), which costs no separator byte (the classic
+trick sets bit 7 instead). The table and the token enum are generated
+from the same X-macro list, so they cannot get out of sync.
+
+Keywords are only matched at the start of a word and when not followed by
+a letter or '$' (FN excepted), so names like TOTAL, SCORE or NAME$ work,
+at the price of requiring spaces in "FOR I=1 TO 9". Names are upper-cased,
+numbers and spaces are kept as typed, so LIST is a trivial detokenizer
+and spacing is preserved. Strings, REM, ' comments and DATA are copied
+verbatim (they may contain UTF-8; the list and skip routines track quotes
+and these raw areas). '?' becomes PRINT.
+
+Numbers and line numbers stay in text form, as in 6502 Microsoft BASIC:
+parsing them at run time is fast enough, and RENUM can rewrite references
+by building the line again (lines whose length changes are simply stored
+again with store_line()).
+
+Port extensions are crunched as 0xff followed by 0x40 + index: the
+second byte is a printable character which none of the scanners (REM,
+DATA, ELSE, NEXT, quotes, ':') can mistake for something meaningful.
+
+
+5. Execution
+------------
+
+B.tp walks the tokens of the current line B.line. The run loop handles
+':' and line ends; a statement leaves B.tp after itself, and B.sep tells
+that a separator must follow, which catches trailing garbage. Statements
+which jump (GOTO, IF branches, RETURN to a statement start...) clear it.
+END and STOP point B.line and B.tp at a static empty record, which ends
+the loop through the normal end-of-line path.
+
+  - One control stack holds FOR, GOSUB and WHILE entries. NEXT finds its
+    FOR by variable pointer, discarding inner ones; RETURN discards
+    everything above its GOSUB; a FOR on a variable replaces the previous
+    FOR on it. WHILE entries remember the WHILE statement, which WEND
+    jumps back to.
+  - A FOR loop whose condition is false at start, a false WHILE and a
+    false IF skip forward by scanning tokens (skip_block(), the ELSE
+    search) with nesting counts. "NEXT J,I" counts as two levels.
+  - GOTO/GOSUB search from the current line when the target is after it.
+  - IF with no ELSE skips to the end of the line; ELSE met while running
+    the THEN part also ends the line.
+
+Errors unwind with longjmp to the direct mode (B.jb), or, when ON ERROR is
+active in a program, to the run loop (B.rj) after pointing it to the
+handler. RESUME restarts at the statement start saved in B.stmt (for an
+IF, the statement after THEN which failed). GCC's __builtin_setjmp is
+used by default since it needs no libc (nolibc has no setjmp) and saves
+only a few registers; BAS_LIBC_SETJMP selects the libc's for compilers
+lacking it.
+
+Recursion only happens in expressions: expr_prec() is a precedence
+climbing parser whose depth is bounded by BAS_DEPTH, and everything else
+is iterative, so the stack use is bounded and small.
+
+
+6. Numbers
+----------
+
+Integers are int32; + - * on two integers check overflow with the
+compiler's builtins and continue in floating point. Floats are single
+precision (24-bit mantissa, 7 printed digits like GW-BASIC), double with
+BAS_DOUBLE.
+
+parse_num() accumulates up to 9 digits (18 with doubles) in an integer and
+scales once by a power of ten computed by squaring, which rounds well.
+
+fmt_num() prints the GW-BASIC way ("-1.5", ".25", "1E+07"). Scaling a
+float to 7 integer digits with a float multiplication rounds the product,
+which made 1/3 print as .3333334. The exact product is recovered with
+Dekker's error-free multiplication (prod_err()), which only needs float
+operations, and the rounding decision uses it. Larger numbers are
+integers in float and are divided as integers. The alternatives were
+doing it in double (2 kB of soft-float code on FPU-less targets) or with
+64-bit integers (needs 64-bit divisions).
+
+The math functions avoid the libm (whose single precision functions pull
+large argument reduction code): range reduction with constants split in
+two parts (Cody-Waite) so that k*ln(2) or k*pi/2 is exact, then Taylor
+series summed until adding a term no longer changes the sum. The stopping
+rule adapts the same code to single or double precision without tables.
+SQR uses Newton iterations after scaling by powers of 4, ATN halves its
+argument with atn(x) = 2*atn(x/(1+sqrt(1+x^2))), "^" multiplies for the
+integer part of the exponent and uses exp/log only for the fractional
+part. Accuracy against the libm, in single precision: SQR 0.75 ulp, EXP
+3 ulp, LOG 2 ulp, ATN 4 ulp, SIN/COS 1.5e-7 absolute, "^" 7 ulp.
+
+
+7. The screen editor
+--------------------
+
+A VT100 terminal cannot be read back, so on interactive consoles all
+output goes through con_putc(), which maintains a copy of the screen
+(B.scr) and, per row, a flag telling that the row continues the previous
+one. A logical line is a row and its continuation rows, created when
+output or typing wraps past the last column. Enter copies the logical
+line under the cursor out of the copy, like GW-BASIC does with the real
+video memory, then moves to the next row without clearing it, so that
+consecutive listed lines can be edited in turn.
+
+  - Wrapping is deferred until the next character, like terminals do, and
+    is done with an explicit CR LF, so that exactly full rows do not
+    produce blank lines and terminals with or without deferred wrapping
+    stay in sync.
+  - A newline printed by the program clears the rest of the row (only if
+    it is not blank), so that output written over old text stays clean.
+  - The terminal's size is read at first use with ESC[6n after moving the
+    cursor to the bottom-right corner, and the scrolling region is set to
+    the rows known (at most BAS_ROWS), so that a larger window scrolls
+    exactly like the copy. ^L redraws everything from the copy.
+  - Editing operations work on the logical line as one contiguous array
+    (its rows are adjacent in B.scr), then redraw from the cursor. Insert
+    mode adds a continuation row when the last one is full, inserting a
+    terminal line (ESC[L) or scrolling at the bottom.
+  - Output is buffered and the terminal's cursor position is tracked
+    (B.tx, B.ty) so that typing in overwrite mode sends one byte per key,
+    which matters on 9600 bps lines.
+  - INPUT and AUTO record where their prompt ended (B.in_row, B.in_col,
+    adjusted when scrolling) and take only what follows, unless Enter is
+    pressed on another line.
+  - Escape sequences printed by programs (colors...) are passed through
+    without being put in the copy.
+  - Keys typed while a program runs are polled every 50 ms for ^C and the
+    others kept for INKEY$ and INPUT, up to 16; beyond, polling stops
+    reading so that the rest stays in the stream instead of being lost.
+
+On non-interactive streams the copy is not used: lines are read without
+echo, which makes tests and piped scripts simple.
+
+
+8. Files
+--------
+
+Programs are saved as text with LIST's output, which keeps them portable
+and editable. Sequential files are buffered (BAS_FBUF bytes each); the
+same structure, B.tf, serves LOAD and SAVE and is closed on errors.
+
+
+9. Port extensions
+------------------
+
+Extensions get a tiny API (bas_arg_*, bas_ret_*, bas_error) instead of
+access to the internals; one handler serves both as statement and as
+function. The interpreter checks that a function pushed exactly one
+value, so a faulty handler cannot unbalance the value stack.
+
+
+10. Code size
+-------------
+
+About 24 kB on Cortex-M3. The largest parts are the evaluator with its
+inlined functions (~3.5 kB), the statement dispatcher (~3.4 kB), the
+screen editor (~2.7 kB), PRINT USING (1.4 kB) and the error messages
+(0.6 kB). Optional parts have switches (PORTING.txt).
+
+
+11. Testing
+-----------
+
+  - make test: tests/*.bas are loaded and run, tests/*.in are typed into
+    the direct mode on stdin, each in a scratch directory (-d), and
+    their output is compared with *.out (UPDATE=1 regenerates them;
+    always review the diff). tests/pty_screen.py drives the interpreter
+    through a pseudo-terminal with a small VT100 emulator and checks the
+    screen: editing listed lines, insert mode, wrapped lines, EDIT, AUTO,
+    INPUT, ^C and CONT, syntax error editing, scrolling. make test-nolibc
+    runs the same against ebasic-nolibc.
+  - Checks used during development (not automated): the suite under
+    -fsanitize=address,undefined; random programs, both token soup and
+    generated from a small grammar of statements, run with small arenas
+    under the sanitizers (crashes only, errors and loops are legitimate);
+    the math functions against the libm over random arguments.
+
+
+12. Development conventions
+---------------------------
+
+  - Commits follow the HAProxy style: one commit per feature, each one
+    building and passing the tests, subject "TAG: subsystem: summary",
+    explanatory body, no Co-Authored-By trailer.
+  - Linux kernel coding style, comments where the code is not obvious.
+  - Documentation in plain ASCII text.
+
+
+13. Known limitations and ideas
+-------------------------------
+
+  - Line numbers are searched linearly; a small cache of GOTO targets
+    would speed up big programs if needed.
+  - No random access files, no CHAIN, no DATE$/TIME$ (ports may add
+    them as extensions).
+  - SHELL-like output from extensions bypasses the shadow screen (^L
+    shows the screen as the interpreter knows it).
+  - Possible extensions: ESP8266/ESP32 ports (UART and telnet consoles,
+    LittleFS, GPIO/ADC/Wi-Fi extensions), an autorun program, more
+    keys in the editor (word moves).

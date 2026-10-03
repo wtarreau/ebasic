@@ -1,0 +1,223 @@
+Porting ebasic and adding commands
+==================================
+
+The core ("src/", compiled through "src/basic.c" alone) only uses
+memcpy, memmove, memset, memchr, memcmp and strlen, setjmp/longjmp (GCC's
+builtins by default, which need no libc) and the functions declared in
+"include/bas_port.h". It needs no allocator: everything lives in static
+state and in the arena given at initialization. Floating point is single
+precision, so targets without an FPU only need the compiler's soft-float
+routines for float.
+
+1. The port interface ("include/bas_port.h")
+--------------------------------------------
+
+  group    functions
+  -------  -----------------------------------------------------------
+  time     "port_ms()", "port_sleep_ms()", "port_yield()" (called while
+           running, to feed watchdogs)
+  files    "port_fs_open/read/write/size/close/remove/rename/list"
+  memory   "port_peek()", "port_poke()" (only with BAS_PEEKPOKE=1)
+
+File names are plain names (SPIFFS/LittleFS style). "port_fs_open()"
+receives "r", "w" or "a". A system without a file system may return NULL
+and -1 from these functions: LOAD, SAVE and OPEN then report errors.
+"port_peek()" and "port_poke()" return a negative value for addresses
+which must not be accessed ("Illegal function call").
+
+The console is a "struct bas_stream":
+
+    struct bas_stream {
+    	/* byte, BAS_EOF, BAS_TIMEOUT */
+    	int  (*getch)(struct bas_stream *s, int timeout_ms);
+    	int  (*write)(struct bas_stream *s, const void *buf, int len);
+    	/* BAS_STREAM_TTY: VT100 screen editor, ^C polling;
+    	 * BAS_STREAM_CRLF: "\n" -> "\r\n"
+    	 */
+    	int flags;
+    	void *priv;
+    };
+
+"getch()" must support "timeout_ms == 0" (poll): it is called every 50 ms
+while a program runs, to detect ^C. The screen editor also needs
+timeouts of 50 to 500 ms to tell the Esc key from escape sequences and to
+read the terminal's size at startup.
+
+A minimal task for ESP-IDF or ESP8266_RTOS_SDK looks like:
+
+    #include "basic.h"
+
+    static int uart_getch(struct bas_stream *s, int to)
+    {
+    	uint8_t ch;
+    	int n = uart_read_bytes(UART_NUM_0, &ch, 1,
+    		to < 0 ? portMAX_DELAY : pdMS_TO_TICKS(to));
+    	return n == 1 ? ch : BAS_TIMEOUT;
+    }
+
+    static int uart_write(struct bas_stream *s, const void *buf, int len)
+    {
+    	return uart_write_bytes(UART_NUM_0, buf, len);
+    }
+
+    static struct bas_stream uart = { uart_getch, uart_write,
+    	BAS_STREAM_TTY | BAS_STREAM_CRLF, NULL };
+
+    static char arena[16384];
+
+    void basic_task(void *arg)
+    {
+    	bas_init(arena, sizeof(arena), &uart);
+    	bas_ext_register(board_ext, N_BOARD_EXT);   /* see below */
+    	bas_exec("RUN \"autorun\"");                 /* if it exists */
+    	for (;;)
+    		bas_repl();          /* returns on SYSTEM */
+    }
+
+The interpreter blocks while it waits for input, so the ESP8266 NONOS SDK
+is not suitable; use an RTOS SDK. A telnet console is another stream on a
+socket: the Unix port's "ustream_init_telnet()" in "port/unix/port_unix.c"
+shows the telnet negotiation (character mode, local echo off) and how the
+console is switched to a new client with "bas_console()". Only one
+interpreter exists at a time.
+
+The public API ("include/basic.h"):
+
+  function               role
+  ---------------------  --------------------------------------------
+  "bas_init()"           prepares the arena (1 kB to 64 kB) and console
+  "bas_console()"        changes the console
+  "bas_repl()"           the direct mode, returns on SYSTEM (1) or when
+                         the console reaches end of file (0)
+  "bas_load()"           replaces the program with text in memory
+  "bas_run()"            runs the program
+  "bas_exec()"           executes a direct mode line
+  "bas_ext_register()"   adds port statements and functions
+
+The Unix port ("port/unix/") builds with glibc or with nolibc. Its
+"compat.h" shows which system calls stand in for the libc functions
+nolibc lacks.
+
+2. Configuration
+----------------
+
+Set these with "-D..." or in a header named by
+-DBAS_PORT_CONFIG='"myconf.h"':
+
+  option             default  meaning
+  -----------------  -------  -------------------------------------------
+  "BAS_COLS"         80       largest screen kept by the editor; the
+  "BAS_ROWS"         25       shadow screen takes COLS x ROWS bytes
+  "BAS_VSTACK"       24       expression value stack (8 bytes each)
+  "BAS_CSTACK"       20       FOR/GOSUB/WHILE nesting (24 bytes each)
+  "BAS_DEPTH"        16       nested sub-expressions and FN calls
+  "BAS_FILES"        4        files open at once
+  "BAS_FBUF"         32       buffer per open file
+  "BAS_USING"        1        PRINT USING (about 1.4 kB of code)
+  "BAS_PEEKPOKE"     1        PEEK and POKE
+  "BAS_DOUBLE"       0        double precision for all floats
+  "BAS_LIBM"         0        use the libm's sqrt, exp, log, sin, atan
+  "BAS_LIBC_SETJMP"  0        setjmp.h instead of __builtin_setjmp (for
+                              compilers lacking it, e.g. clang on RISC-V)
+
+Memory: the static state takes about 3.7 kB with the default values,
+2 kB of which are the shadow screen (a 40x16 screen brings it down to
+about 2.3 kB). The arena holds the program, the variables and the strings;
+16 kB is plenty for most programs, 4 kB is enough for small ones. Lines
+take their length plus 4 bytes, numbers and names are kept as typed but
+keywords take one byte.
+
+Stack: errors unwind with longjmp, and the only recursion is in
+expressions: 110 to 250 bytes per nesting level on Cortex-M3, so 4 to
+5 kB at worst with BAS_DEPTH=16, about 1.5 kB for ordinary programs.
+Lower BAS_DEPTH on targets with small stacks ("String formula too
+complex" is reported beyond).
+
+Code size of the core at -Os, without libgcc's soft-float routines
+("make size", which also reports the size for the cross-compilers found):
+
+  target              all features  BAS_USING=0
+  ------------------  ------------  -----------
+  Cortex-M3 (Thumb-2)  23.8 kB      22.4 kB
+  ESP8266 (lx106)      35.4 kB
+  rv32imc (clang -Oz)  33.9 kB
+  x86 32-bit           39.5 kB
+
+The compiler must not contract the floating point operations of
+"prod_err()" (in src/num.c) into fused multiply-adds: it is marked for
+GCC and clang, other compilers may need -ffp-contract=off. It only
+affects the last printed digit.
+
+3. Adding statements and functions
+----------------------------------
+
+A port extension is a name and a handler. The handler reads its
+arguments with the bas_arg_*() functions and, when used in an expression
+(<func> set), returns exactly one value with bas_ret_int(), bas_ret_num()
+or bas_ret_str(). The parentheses around function arguments are handled
+by the interpreter. Names are in upper case and end with "$" when the
+function returns a string. Errors use the GW-BASIC numbers (5: "Illegal
+function call", 2: "Syntax error", 13: "Type mismatch"...).
+
+    #include "basic.h"
+
+    /* PIN n, v  sets a GPIO;  PIN(n)  reads it */
+    static void x_pin(int func)
+    {
+    	long n = bas_arg_int();
+
+    	if (n < 0 || n >= GPIO_NUM_MAX)
+    		bas_error(5);
+    	if (func) {
+    		bas_ret_int(gpio_get_level(n));
+    		return;
+    	}
+    	if (!bas_arg_next())       /* the ',' */
+    		bas_error(2);
+    	gpio_set_level(n, bas_arg_int() != 0);
+    }
+
+    /* WIFI "ssid", "password" */
+    static void x_wifi(int func)
+    {
+    	char ssid[33], pass[65];
+
+    	if (func)
+    		bas_error(2);
+    	bas_arg_str(ssid, sizeof(ssid));
+    	if (!bas_arg_next())
+    		bas_error(2);
+    	bas_arg_str(pass, sizeof(pass));
+    	if (my_wifi_connect(ssid, pass) < 0)
+    		bas_error(57);         /* Device I/O Error */
+    }
+
+    /* IP$ returns the address */
+    static void x_ip(int func)
+    {
+    	const char *ip = my_ip();
+
+    	bas_ret_str(ip, strlen(ip));
+    }
+
+    static const struct bas_ext board_ext[] = {
+    	{ "PIN", x_pin },
+    	{ "WIFI", x_wifi },
+    	{ "IP$", x_ip },
+    };
+    /* bas_ext_register(board_ext, 3); */
+
+  helper              role
+  ------------------  -------------------------------------------------
+  "bas_arg_int()"     evaluates an integer expression (rounded)
+  "bas_arg_num()"     evaluates a numeric expression
+  "bas_arg_str()"     evaluates a string expression into a buffer
+  "bas_arg_next()"    skips a ',' and returns 1 if there was one
+  "bas_arg_end()"     returns 1 at the end of the arguments
+  "bas_ret_int()",    return values of functions
+  "bas_ret_num()",
+  "bas_ret_str()"
+  "bas_error()"       raises a BASIC error (ON ERROR can catch it)
+
+Up to 62 extensions can be registered. Handlers which wait should call
+"port_yield()"; long waits cannot be interrupted with ^C from a handler.

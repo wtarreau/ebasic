@@ -1,0 +1,275 @@
+ebasic - a small GW-BASIC-like interpreter for small systems
+============================================================
+
+ebasic brings back the BASICA/GW-BASIC experience, without the graphics
+and sound, to 32-bit microcontrollers (ESP8266/ESP32, Cortex-M, RP2040,
+RISC-V) and to any Unix: connect a VT100 terminal over a serial line or
+telnet, type lines with numbers to write a program, RUN it, LIST it, move
+the cursor up onto any listed line, change it and press Enter to store it
+again.
+
+    ebasic 0.1
+    32501 Bytes free
+    Ok
+    10 FOR I = 1 TO 3
+    20 PRINT "Hello"; I
+    30 NEXT
+    RUN
+    Hello 1
+    Hello 2
+    Hello 3
+    Ok
+
+The core is portable C99 built as a single compilation unit, depends only
+on a thin port layer (console stream, flat file system, clock), and uses
+the size tricks of the old Microsoft interpreters: keywords crunched into
+one-byte tokens, a single memory arena for the program, variables and
+strings with a compacting garbage collector, and its own number
+formatting and math functions so that neither printf nor the libm are
+needed. The whole interpreter with the screen editor is about 24 kB of
+code on Cortex-M3 (see PORTING.txt).
+
+Building and testing (Unix port)
+--------------------------------
+
+    make            # builds ./ebasic
+    make test       # test programs, direct mode sessions and a pty test
+                    # of the screen editor
+    make size       # code size of the core for 32-bit targets
+    make nolibc     # builds ./ebasic-nolibc, a static binary using nolibc
+    make test-nolibc
+
+The nolibc build uses "NOLIBC_INC" (default: "../nolibc/sysroot/include")
+and kernel UAPI headers found in "UAPI_INC" (by default, a directory of
+symlinks to the distribution's headers is created).
+
+    ebasic [-d dir] [-m size] [program]
+    ebasic [-d dir] [-m size] -l port     # serve the console over telnet
+
+"-d dir" selects the directory holding the flat file system (default: the
+current one), "-m size" the memory for the program, variables and strings
+(default 32767 bytes, at most 65535). A program given on the command line
+is loaded and run before entering the direct mode. The telnet server
+serves one client at a time and keeps the program across connections.
+
+The screen editor
+-----------------
+
+On an interactive terminal the whole screen can be edited, as with
+GW-BASIC. Enter takes the logical line under the cursor, which may span
+several rows when it is longer than the screen width, whatever the place
+of the cursor on it. A line starting with a number is stored in the
+program (or deleted if nothing follows the number), anything else is
+executed. After Enter the cursor moves to the next row, so that several
+listed lines can be modified in a row. Changing the number of a listed
+line copies it.
+
+  key              effect
+  ---------------  ---------------------------------------------------
+  arrows, ^B ^F    move the cursor anywhere
+  Home, ^A         start of the logical line
+  End              after the last character of the logical line
+  Ins              toggles insert mode (overwrite by default)
+  Del, ^D          deletes the character under the cursor
+  Backspace        deletes the character on the left
+  Esc, ^U          clears the logical line
+  ^E, ^K           clears the end of the logical line
+  Tab              moves to the next multiple of 8 columns
+  ^L               redraws the screen
+  ^C               cancels the line, stops a running program, leaves AUTO
+  Enter            takes the logical line under the cursor
+
+Esc must not be immediately followed by another key, since terminals send
+escape sequences for function keys; ^U does the same without delay.
+
+"EDIT n" shows line n with the cursor on it. "AUTO [n][,inc]" proposes the
+line numbers (10 by 10 by default): "*" after the number means that the
+line exists, Enter on an empty line then keeps it, and stops AUTO
+otherwise. When a program stops on a syntax error, the faulty line is
+shown ready to be edited. INPUT and AUTO only take what is typed after
+their prompt, unless the cursor was moved to another line.
+
+The terminal size is queried at startup (80x25 at most by default) and
+the scrolling region is limited to it, so larger windows work too. The
+screen is redrawn from the interpreter's copy with ^L, for example after
+the window was resized or the output of a SHELL command. Programs may
+print their own escape sequences, which are passed to the terminal
+without disturbing the editor. On non-interactive input (pipes, files),
+lines are simply read one by one without echo.
+
+Commands
+--------
+
+  RUN [n | "file"]      clears the variables and runs from the start or
+                        line n, or loads and runs a file
+  LIST [a][-[b]]        lists the program or a range of lines
+  NEW                   erases the program
+  CONT                  continues after STOP or ^C
+  CLEAR                 clears the variables and closes the files
+  LOAD "f"[,R]          loads a program (",R" runs it)
+  SAVE "f"              saves the program as text
+  MERGE "f"             adds the lines of a file to the program
+  FILES ["pattern"]     lists the files ('*' and '?' wildcards)
+  KILL "f"              deletes a file
+  NAME "old" AS "new"   renames a file
+  DELETE [a][-[b]]      deletes a range of lines
+  RENUM [n][,[o][,i]]   renumbers from line o (default 0) on as n, n+i...
+                        (default 10, 10), updating GOTO, GOSUB, THEN,
+                        ELSE, RESTORE, RESUME and RUN references
+  AUTO [n][,i]          proposes line numbers
+  EDIT n                shows a line for editing
+  TRON, TROFF           traces line numbers while running
+  SYSTEM                leaves the interpreter (returns to the port)
+
+LOAD, SAVE, MERGE and RUN add ".bas" to names without a '.'. File names
+are plain names of the flat file system.
+
+Language
+--------
+
+Variables and types
+~~~~~~~~~~~~~~~~~~~
+
+Names start with a letter followed by letters, digits and dots, 40
+significant characters. A suffix gives the type: "%" for integers (32-bit
+here), "!" or "#" for floating point (single precision, or double if
+built with BAS_DOUBLE), "$" for strings (up to 255 characters). Without
+suffix the type is single, unless changed with DEFINT, DEFSNG, DEFDBL or
+DEFSTR for ranges of first letters ("DEFINT I-N"). A, A% and A$ are
+different variables. Arrays are created by DIM or with 11 elements per
+dimension at their first use; indexes start at 0, up to 8 dimensions.
+Unset variables are 0 or "".
+
+Keywords are only recognized as whole words: "FOR I=1 TO 9" needs its
+spaces, but TOTAL or NAME$ are valid names.
+
+Constants: 12, -5, 3.14, 1.5E-3, 2D10, &HFF, &O17, "text". Integers up to
+2147483647 without '.' nor exponent are integer constants.
+
+Operators by decreasing priority: ^, unary -, * /, \ (integer division),
+MOD, + -, relational = <> < > <= >= (true is -1, false 0), NOT, AND, OR,
+XOR, EQV, IMP. The logical operators work bitwise on integers. "+" also
+concatenates strings. Integer operations which overflow continue in
+floating point.
+
+Statements
+~~~~~~~~~~
+
+  LET v = expr, v = expr
+  PRINT, ?              ";" and "," (14-column zones), TAB(n), SPC(n),
+                        PRINT USING fmt$; items
+  INPUT [;]["prompt"{;|,}] vars     ("," after the prompt: no "?")
+  LINE INPUT [;]["prompt";] v$
+  IF cond THEN stmts|n [ELSE stmts|n], IF cond GOTO n
+  GOTO n, GOSUB n, RETURN [n], ON x GOTO|GOSUB n1, n2...
+  FOR v = a TO b [STEP s] ... NEXT [v[, v...]]
+  WHILE cond ... WEND
+  DIM a(n[, m...]), ERASE a
+  DATA, READ, RESTORE [n]
+  DEF FNname[(params)] = expr
+  DEFINT, DEFSNG, DEFDBL, DEFSTR letter[-letter], ...
+  SWAP a, b
+  MID$(v$, start[, len]) = s$
+  RANDOMIZE [seed]      without seed, from the clock
+  ON ERROR GOTO n, RESUME [0 | NEXT | n], ERROR n
+  END, STOP, REM, '
+  CLS, LOCATE [row][, col], COLOR [fg][, bg] (alone: default), BEEP
+  SLEEP [seconds]       fractions allowed; waits for a key without argument
+  POKE addr, byte
+  OPEN, CLOSE, PRINT #, WRITE #, INPUT #, LINE INPUT # (see Files)
+
+PRINT USING supports the GW-BASIC fields: "#" digits, "." decimal point,
+"," thousands separators, leading "+", trailing "+" or "-", "**" leading
+asterisks, "$$" floating dollar, "**$", "^^^^" exponent, "!" first
+character, "&" whole string, "\  \" fixed width string, and "_" to print
+the next character literally. Numbers too large for their field are
+preceded by "%".
+
+COLOR uses the CGA color numbers (0 black, 1 blue, 2 green, 3 cyan, 4 red,
+5 magenta, 6 brown, 7 white, 8-15 bright, +16 blinking) translated into
+ANSI sequences.
+
+Functions
+~~~~~~~~~
+
+  numeric     ABS INT FIX SGN SQR SIN COS TAN ATN EXP LOG RND CINT CSNG
+              CDBL
+  strings     LEN ASC VAL LEFT$ RIGHT$ MID$ CHR$ STR$ HEX$ OCT$ SPACE$
+              STRING$(n, c|s$) INSTR([start,] s$, t$)
+  input       INKEY$ (arrows give CHR$(0) + "H", "P", "K" or "M" as on
+              PC), INPUT$(n[, #f])
+  system      TIMER (seconds since start), FRE(x) (free bytes, FRE("")
+              compacts the strings first), POS(x), CSRLIN, PEEK(addr),
+              ERR, ERL, EOF(f), LOF(f)
+
+RND or RND(x) returns a number in [0, 1); x < 0 reseeds, x = 0 repeats the
+last one.
+
+Files
+~~~~~
+
+    OPEN "data.txt" FOR OUTPUT AS #1        ' or: OPEN "O", #1, "data.txt"
+    PRINT #1, "name"; 42
+    WRITE #1, "a, b", 3.5                    ' "a, b",3.5
+    CLOSE #1
+    OPEN "data.txt" FOR APPEND AS #1         ' INPUT, OUTPUT, APPEND
+    OPEN "data.txt" FOR INPUT AS #2
+    LINE INPUT #2, L$
+    INPUT #2, A$, N                          ' fields end at "," or a
+                                             ' new line, quotes allowed
+    WHILE NOT EOF(2): LINE INPUT #2, L$: PRINT L$: WEND
+    PRINT LOF(2): CLOSE
+
+Up to 4 files may be open at once (BAS_FILES).
+
+Port extensions
+~~~~~~~~~~~~~~~
+
+Ports may add statements and functions, for example to drive GPIOs (see
+PORTING.txt). The Unix port provides, as an example:
+
+    PIN n, v        sets the simulated pin n (0-31) to v
+    PIN(n)          reads it back
+    MILLIS          milliseconds since start
+    SHELL "cmd"     runs a shell command (not with nolibc)
+
+On Unix, PEEK and POKE work on a simulated 64 kB memory.
+
+Differences from GW-BASIC
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  - No graphics, sound, light pen, joystick, function keys, communication
+    ports nor printer: SCREEN, LINE (graphics), CIRCLE, DRAW, PLAY,
+    SOUND, KEY, LPRINT, ON ... event handlers do not exist.
+  - No random access files (FIELD, GET, PUT, MKI$/CVI...), no CHAIN,
+    COMMON, OPTION BASE, WIDTH, VARPTR, DEF SEG, USR, CALL, BLOAD, BSAVE,
+    DATE$, TIME$, ENVIRON, INP, OUT, WAIT. Ports can add what makes sense
+    on their hardware as extensions.
+  - Integers are 32-bit. Integer constants and operations overflow into
+    floating point instead of raising "Overflow".
+  - Double precision only exists when built with BAS_DOUBLE, which then
+    applies to all floating point numbers; "#" is accepted otherwise.
+  - Keywords must be separated from names, which may contain keywords.
+  - Programs are always saved as text.
+  - TIMER counts seconds since startup, RANDOMIZE without argument seeds
+    from the clock, SLEEP accepts fractions of seconds.
+  - Trailing spaces of the lines taken from the screen are dropped.
+
+Error messages are those of GW-BASIC ("Syntax error in 20"), and ERR
+returns the same error numbers.
+
+Layout
+------
+
+    include/basic.h       public API (interpreter, extensions)
+    include/bas_port.h    what a port must provide
+    include/bas_config.h  configuration
+    src/                  the core, built through src/basic.c
+    port/unix/            Unix port: console and telnet streams, files,
+                          example extensions
+    tests/                *.bas programs, *.in direct mode sessions,
+                          expected *.out, pty_screen.py
+    examples/             a few programs
+
+See PORTING.txt to bring ebasic to a new system and DESIGN.txt for the
+internals.
