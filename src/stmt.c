@@ -85,6 +85,8 @@ static void err(int code)
 		port_fs_close(B.tf.h);
 		B.tf.h = NULL;
 	}
+	if (code == E_SYNTAX && in_prog())
+		B.edit = B.line;
 	line_start();
 	while (*m && *m != code)
 		m += strlen(m) + 1;
@@ -993,6 +995,18 @@ static void statement(int c)
 	case T_CLS:
 		con_cls();
 		break;
+	case T_EDIT:
+		B.edit = goto_line(linenum());
+		B.noprompt = 1;
+		break;
+	case T_AUTO:
+		B.autonum = is_digit(peek()) ? linenum() : 10;
+		B.autoinc = accept(',') ? linenum() : 10;
+		if (!B.autoinc)
+			err(E_FUNC);
+		B.autoon = 1;
+		B.noprompt = 1;
+		break;
 	case T_LOCATE:
 		st_locate();
 		break;
@@ -1157,6 +1171,7 @@ static void do_line(const char *s, int exec)
 		while (len && B.cbuf[len - 1] == ' ')
 			len--;
 		store_line(n, B.cbuf, len);
+		B.lastnum = n;
 		B.noprompt = 1;
 		return;
 	}
@@ -1176,8 +1191,53 @@ static void do_line(const char *s, int exec)
 	stmt_loop();
 }
 
+/* lists a line and puts the cursor on it */
+static void show_edit(void)
+{
+	line_start();
+	list_line(B.edit);
+	B.edit = NULL;
+	if (B.tty) {
+		B.cy = lstart(B.cy - 1);
+		B.cx = 0;
+	}
+}
+
+/* AUTO: the typed text after the proposed line number */
+static void auto_line(int n)
+{
+	char buf[LINE_MAX + 8];
+	uint8_t *p = find_line(B.autonum);
+	int len = 0;
+
+	if (n == -2 || !B.inpart) {
+		/* ^C, or another line was entered */
+		B.autoon = n != -2;
+		if (n >= 0)
+			do_line(B.lbuf, 1);
+	} else {
+		while (B.lbuf[len] == ' ')
+			len++;
+		if (!B.lbuf[len]) {
+			/* nothing typed: keeps an existing line, otherwise stops */
+			B.lastnum = B.autonum;
+			B.autoon = *p && rd16(p + 1) == B.autonum;
+		} else {
+			len = fmt_uint(buf, B.autonum, 10);
+			buf[len++] = ' ';
+			memcpy(buf + len, B.lbuf, strlen(B.lbuf) + 1);
+			do_line(buf, 1);
+		}
+	}
+	B.autonum = B.lastnum + B.autoinc;
+	if (B.autonum > LMAX)
+		B.autoon = 0;
+	B.noprompt = B.autoon;
+}
+
 int bas_repl(void)
 {
+	uint8_t *p;
 	int n;
 
 	B.quit = 0;
@@ -1190,21 +1250,32 @@ int bas_repl(void)
 	for (;;) {
 		if (!SETJMP(B.jb)) {
 			B.noprompt = 0;
+			if (B.autoon) {
+				out_uint(B.autonum);
+				p = find_line(B.autonum);
+				outc(*p && rd16(p + 1) == B.autonum ? '*' : ' ');
+			}
 			n = con_line();
 			if (n == -1)
 				break;
-			if (n == -2)
-				continue;
-			do_line(B.lbuf, 1);
-			if (B.noprompt)
-				continue;
-		}
+			if (B.autoon)
+				auto_line(n);
+			else if (n >= 0 && memcmp(B.lbuf, "Ok", 3))
+				do_line(B.lbuf, 1);
+			else
+				B.noprompt = 1;
+		} else
+			B.autoon = 0;
 		if (B.quit)
 			break;
-		line_start();
-		out_str("Ok\n");
+		if (!B.noprompt) {
+			line_start();
+			out_str("Ok\n");
+		}
+		if (B.edit)
+			show_edit();
 	}
-	con_flush();
+	con_restore();
 	return B.quit;
 }
 

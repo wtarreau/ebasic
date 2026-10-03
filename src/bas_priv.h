@@ -156,6 +156,8 @@ struct bas {
 	uint8_t *cont_line, *cont_tp;    /* CONT */
 	uint8_t *err_line, *err_stmt;    /* RESUME */
 	unsigned onerr, erl;             /* ON ERROR GOTO line, ERL */
+	unsigned lastnum;                /* last line stored */
+	uint8_t *edit;                   /* line to show for editing */
 	uint8_t err, in_err, data_in, sep, trace, running, quit, noprompt;
 	uint8_t deftype[26];
 	int sp, csp, depth;
@@ -169,7 +171,8 @@ struct bas {
 	/* console */
 	struct bas_stream *con;
 	uint8_t tty, cx, cy, cols, rows, ins, in_row, in_col;
-	uint8_t olen, ka_len, autoon;
+	uint8_t tx, ty;                  /* terminal's cursor if ty != 0xff */
+	uint8_t olen, ka_len, autoon, escp, inpart;
 	unsigned autonum, autoinc;
 	unsigned long brk_ms;
 	uint8_t obuf[64];                /* output buffer */

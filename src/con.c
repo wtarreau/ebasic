@@ -1,6 +1,19 @@
 /*
- * ebasic - console: output, keys, line input and ^C polling.
+ * ebasic - console: output, keys, ^C polling and the full-screen editor.
+ *
+ * A VT100 terminal cannot be read back, so on interactive consoles all
+ * output goes through a shadow copy of the screen (B.scr) with, for each
+ * row, a flag telling that it continues the previous one (a wrapped
+ * logical line), as GW-BASIC does. The cursor can then be moved anywhere
+ * with the arrows; Enter takes the logical line under the cursor from the
+ * shadow screen, so that a listed line can simply be modified and entered
+ * again. The scrolling region is limited to the rows we know about, so
+ * that larger terminals stay in sync.
  */
+
+#define SCR(y) (B.scr + (y) * B.cols)
+
+static void con_setup(void);
 
 static void con_flush(void)
 {
@@ -9,13 +22,21 @@ static void con_flush(void)
 	B.olen = 0;
 }
 
+/* any output loses track of the terminal's cursor */
 static void con_raw(const char *s, int n)
 {
+	B.ty = 0xff;
 	while (n--) {
 		if (B.olen == sizeof(B.obuf))
 			con_flush();
 		B.obuf[B.olen++] = *s++;
 	}
+}
+
+static void con_esc(const char *s)
+{
+	if (B.tty)
+		con_raw(s, strlen(s));
 }
 
 static void con_nl(void)
@@ -25,33 +46,173 @@ static void con_nl(void)
 	con_raw(&"\r\n"[!crlf], 1 + crlf);
 }
 
+/* ESC [ a ; b <c> */
+static void con_csi(int a, int b, int c)
+{
+	char buf[16], *p = buf;
+
+	*p++ = 27;
+	*p++ = '[';
+	p += fmt_uint(p, a, 10);
+	if (b >= 0) {
+		*p++ = ';';
+		p += fmt_uint(p, b, 10);
+	}
+	*p++ = c;
+	*p = 0;
+	con_esc(buf);
+}
+
+/* places the terminal's cursor at B.cy, B.cx */
+static void con_goto(void)
+{
+	if (B.ty == B.cy && B.tx == B.cx)
+		return;
+	con_csi(B.cy + 1, (B.cx < B.cols ? B.cx : B.cols - 1) + 1, 'H');
+	B.ty = B.cy;
+	B.tx = B.cx;
+}
+
+static void scroll_up(void)
+{
+	memmove(B.scr, SCR(1), (B.rows - 1) * B.cols);
+	memset(SCR(B.rows - 1), ' ', B.cols);
+	memmove(B.cont, B.cont + 1, B.rows - 1);
+	B.cont[B.rows - 1] = 0;
+	if (B.in_row)
+		B.in_row--;
+}
+
+/* to the start of the next row, which continues the current one if <cont> */
+static void row_down(int cont)
+{
+	con_nl();
+	B.cx = 0;
+	if (B.cy < B.rows - 1)
+		B.cy++;
+	else
+		scroll_up();
+	B.cont[B.cy] = cont;
+}
+
+static void con_cls(void)
+{
+	memset(B.scr, ' ', sizeof(B.scr));
+	memset(B.cont, 0, sizeof(B.cont));
+	con_esc("\x1b[H\x1b[J");
+	B.cx = B.cy = 0;
+}
+
 static void con_putc(int c)
 {
 	char ch = c;
+	uint8_t *p;
+	int i;
 
-	switch (c) {
-	case '\r':
-	case '\n':
-		con_nl();
-		B.cx = 0;
+	if (!B.cols)
+		con_setup();
+	if (!B.tty) {
+		/* only the column is followed */
+		if (c == '\n' || c == '\r') {
+			con_nl();
+			B.cx = 0;
+			return;
+		}
+		if (c == '\t') {
+			do
+				con_putc(' ');
+			while (B.cx & 7);
+			return;
+		}
+		if (c >= ' ' && B.cx < 255)
+			B.cx++;
+		con_raw(&ch, 1);
 		return;
+	}
+	if (B.escp) {
+		/* escape sequences printed by the program go to the terminal */
+		con_raw(&ch, 1);
+		B.escp = B.escp == 1 && c == '[' ? 2 : B.escp == 2 && (c < '@' || c > '~') ? 2 : 0;
+		return;
+	}
+	if (c >= ' ' && c < 127) {
+		if (B.cx >= B.cols)
+			row_down(1);
+		SCR(B.cy)[B.cx++] = c;
+		con_raw(&ch, 1);
+		return;
+	}
+	switch (c) {
+	case '\n':
+	case '\r':
+		/* clears the rest of the row */
+		p = SCR(B.cy);
+		for (i = B.cx; i < B.cols && p[i] == ' '; i++)
+			;
+		if (i < B.cols) {
+			memset(p + B.cx, ' ', B.cols - B.cx);
+			con_esc("\x1b[K");
+		}
+		row_down(0);
+		break;
 	case '\t':
 		do
 			con_putc(' ');
 		while (B.cx & 7);
-		return;
+		break;
 	case '\b':
-		if (B.cx)
+		if (B.cx) {
 			B.cx--;
+			con_raw(&ch, 1);
+		}
 		break;
 	case 7:
+		con_raw(&ch, 1);
 		break;
-	default:
-		if (B.cx < 255)
-			B.cx++;
+	case 12:
+		con_cls();
+		break;
+	case 27:
+		B.escp = 1;
+		con_raw(&ch, 1);
+		break;
 	}
-	con_raw(&ch, 1);
 }
+
+static void con_locate(int r, int c)
+{
+	B.cy = r;
+	B.cx = c;
+	con_goto();
+}
+
+/* COLOR f[,b] with the CGA colors 0-15, f+16 blinks */
+static void con_color(int f, int b)
+{
+	static const char cga[] = "04261537";
+	char buf[24], *p = buf;
+
+	*p++ = 27;
+	*p++ = '[';
+	*p++ = '0';
+	if (f >= 0) {
+		if (f & 16)
+			*p++ = ';', *p++ = '5';
+		*p++ = ';';
+		*p++ = f & 8 ? '9' : '3';
+		*p++ = cga[f & 7];
+	}
+	if (b >= 0) {
+		*p++ = ';';
+		*p++ = '4';
+		*p++ = cga[b & 7];
+	}
+	*p++ = 'm';
+	*p = 0;
+	con_esc(buf);
+}
+
+/* ---- input ---- */
 
 /* a byte from the console, keys typed while running first */
 static int con_getc(int timeout)
@@ -119,15 +280,155 @@ static int poll_break(void)
 	B.brk_ms = now;
 	port_yield();
 	con_flush();
-	while ((c = B.con->getch(B.con, 0)) >= 0) {
+	/* when full, the rest waits in the stream */
+	while (B.ka_len < sizeof(B.ka) && (c = B.con->getch(B.con, 0)) >= 0) {
 		if (c == 3) {
 			B.ka_len = 0;
 			return 1;
 		}
-		if (B.ka_len < sizeof(B.ka))
-			B.ka[B.ka_len++] = c;
+		B.ka[B.ka_len++] = c;
 	}
 	return 0;
+}
+
+/* ---- the screen editor ---- */
+
+/* first and last rows of the logical line on row y */
+static int lstart(int y)
+{
+	while (y > 0 && B.cont[y])
+		y--;
+	return y;
+}
+
+static int lend(int y)
+{
+	while (y < B.rows - 1 && B.cont[y + 1])
+		y++;
+	return y;
+}
+
+/* rows y0 to y1 from column x0 of the first one */
+static void redraw(int y0, int x0, int y1)
+{
+	uint8_t *p;
+	int n;
+
+	for (; y0 <= y1; y0++, x0 = 0) {
+		p = SCR(y0);
+		for (n = B.cols; n > x0 && p[n - 1] == ' '; n--)
+			;
+		con_csi(y0 + 1, x0 + 1, 'H');
+		con_raw((char *)p + x0, n - x0);
+		if (n < B.cols)
+			con_esc("\x1b[K");
+	}
+}
+
+/* Adds a continuation row after row y, scrolling if it is the last one.
+ * Returns the (possibly moved) row y.
+ */
+static int add_row(int y)
+{
+	if (y == B.rows - 1) {
+		con_csi(B.rows, 1, 'H');
+		con_nl();
+		scroll_up();
+		B.cy--;
+		y--;
+	} else {
+		memmove(SCR(y + 2), SCR(y + 1), (B.rows - y - 2) * B.cols);
+		memmove(B.cont + y + 2, B.cont + y + 1, B.rows - y - 2);
+		memset(SCR(y + 1), ' ', B.cols);
+		con_csi(y + 2, 1, 'H');
+		con_esc("\x1b[L");
+	}
+	B.cont[y + 1] = 1;
+	return y;
+}
+
+/* inserts (ins) or overwrites with c at the cursor */
+static void ed_put(int c)
+{
+	int r = lstart(B.cy), e = lend(B.cy), pos, total;
+	uint8_t *base;
+
+	if (B.ins && SCR(e)[B.cols - 1] != ' ') {
+		e = add_row(e);
+		r = lstart(B.cy);
+		e++;
+	}
+	base = SCR(r);
+	pos = (B.cy - r) * B.cols + B.cx;
+	total = (e - r + 1) * B.cols;
+	if (B.ins) {
+		memmove(base + pos + 1, base + pos, total - pos - 1);
+		base[pos] = c;
+		redraw(B.cy, B.cx, e);
+	} else {
+		base[pos] = c;
+		con_goto();
+		con_raw((char *)base + pos, 1);
+		B.ty = B.cy;
+		B.tx = B.cx + 1;
+	}
+	if (++B.cx == B.cols) {
+		if (B.cy == e)
+			add_row(B.cy);
+		B.cy++;
+		B.cx = 0;
+	}
+}
+
+/* deletes the character at the cursor */
+static void ed_del(void)
+{
+	int r = lstart(B.cy), e = lend(B.cy), pos, total;
+	uint8_t *base = SCR(r);
+
+	pos = (B.cy - r) * B.cols + B.cx;
+	total = (e - r + 1) * B.cols;
+	memmove(base + pos, base + pos + 1, total - pos - 1);
+	base[total - 1] = ' ';
+	redraw(B.cy, B.cx, e);
+}
+
+/* clears the logical line from the cursor (all of it if <all>) */
+static void ed_clear(int all)
+{
+	int r = lstart(B.cy), e = lend(B.cy);
+
+	if (all) {
+		B.cy = r;
+		B.cx = 0;
+	}
+	memset(SCR(B.cy) + B.cx, ' ', (e - B.cy + 1) * B.cols - B.cx);
+	redraw(B.cy, B.cx, e);
+}
+
+/* Enter: copies the logical line under the cursor into B.lbuf, from the
+ * input start if it is on that line, and moves to the next row.
+ */
+static int take_line(void)
+{
+	int r = lstart(B.cy), e = lend(B.cy), pos = 0, n;
+	uint8_t *base = SCR(r);
+
+	B.inpart = B.in_row >= r && B.in_row <= e;
+	if (B.inpart)
+		pos = (B.in_row - r) * B.cols + B.in_col;
+	n = (e - r + 1) * B.cols - pos;
+	while (n && base[pos + n - 1] == ' ')
+		n--;
+	if (n > LINE_MAX)
+		n = LINE_MAX;
+	memcpy(B.lbuf, base + pos, n);
+	B.lbuf[n] = 0;
+	B.cy = e;
+	con_goto();
+	row_down(0);
+	con_goto();
+	return n;
 }
 
 /* Reads a line into B.lbuf after what is already displayed. Returns its
@@ -135,42 +436,168 @@ static int poll_break(void)
  */
 static int con_line(void)
 {
-	int n = 0, c;
+	int n = 0, c, r, e;
 
-	for (;;) {
-		c = con_key(-1);
-		if (c == BAS_EOF) {
-			if (!n)
+	if (!B.cols)
+		con_setup();
+	if (!B.tty) {
+		B.inpart = 1;
+		for (;;) {
+			c = con_getc(-1);
+			if (c == BAS_EOF && !n)
 				return -1;
-			c = '\r';
-		}
-		if (c == '\r' || c == '\n') {
-			if (B.tty)
-				con_putc('\n');
-			B.lbuf[n] = 0;
-			return n;
-		}
-		if (c == 3) {
-			outs("^C\n", 3);
-			return -2;
-		}
-		if ((c == 8 || c == 127) && n) {
-			n--;
-			if (B.tty)
-				outs("\b \b", 3);
-		} else if (c >= ' ' && c < 256 && c != 127 && n < LINE_MAX) {
-			B.lbuf[n++] = c;
-			if (B.tty)
-				con_putc(c);
+			if (c == BAS_EOF || c == '\n') {
+				while (n && B.lbuf[n - 1] == '\r')
+					n--;
+				B.lbuf[n] = 0;
+				B.cx = 0;
+				return n;
+			}
+			if (n < LINE_MAX)
+				B.lbuf[n++] = c;
 		}
 	}
+	if (B.cx >= B.cols)
+		row_down(1);
+	B.in_row = B.cy;
+	B.in_col = B.cx;
+	for (;;) {
+		con_goto();
+		c = con_key(-1);
+		switch (c) {
+		case BAS_EOF:
+			return -1;
+		case '\r':
+		case '\n':
+			return take_line();
+		case 3:
+			B.cy = lend(B.cy);
+			B.cx = B.cols;
+			con_goto();
+			row_down(0);
+			return -2;
+		case K_UP:
+			if (B.cy)
+				B.cy--;
+			break;
+		case K_DOWN:
+			if (B.cy < B.rows - 1)
+				B.cy++;
+			break;
+		case K_LEFT:
+		case 2:      /* ^B */
+			if (B.cx)
+				B.cx--;
+			else if (B.cy)
+				B.cy--, B.cx = B.cols - 1;
+			break;
+		case K_RIGHT:
+		case 6:      /* ^F */
+			if (B.cx < B.cols - 1)
+				B.cx++;
+			else if (B.cy < B.rows - 1)
+				B.cy++, B.cx = 0;
+			break;
+		case K_HOME:
+		case 1:      /* ^A */
+			B.cy = lstart(B.cy);
+			B.cx = 0;
+			break;
+		case K_END:
+			/* after the last non-blank character */
+			r = lstart(B.cy);
+			e = (lend(B.cy) - r + 1) * B.cols;
+			for (n = e; n && SCR(r)[n - 1] == ' '; n--)
+				;
+			if (n == e)
+				n--;
+			B.cy = r + n / B.cols;
+			B.cx = n % B.cols;
+			break;
+		case K_INS:
+			B.ins ^= 1;
+			break;
+		case K_DEL:
+		case 4:      /* ^D */
+			ed_del();
+			break;
+		case 8:
+		case 127:
+			if (B.cx) {
+				B.cx--;
+			} else if (B.cont[B.cy]) {
+				B.cy--;
+				B.cx = B.cols - 1;
+			} else
+				break;
+			ed_del();
+			break;
+		case 5:      /* ^E */
+		case 11:     /* ^K */
+			ed_clear(0);
+			break;
+		case 27:     /* Esc */
+		case 21:     /* ^U */
+			ed_clear(1);
+			break;
+		case 12:     /* ^L */
+			con_esc("\x1b[H\x1b[J");
+			redraw(0, 0, B.rows - 1);
+			break;
+		case '\t':
+			do
+				ed_put(' ');
+			while (B.cx & 7);
+			break;
+		default:
+			if (c >= ' ' && c < 127)
+				ed_put(c);
+		}
+	}
+}
+
+/* Asks the terminal its size, sets the scrolling region and clears it.
+ * Done before the first use since the terminal must be in raw mode.
+ */
+static void con_setup(void)
+{
+	int r = 0, c = 0, ch, *v = &r;
+
+	B.cols = BAS_COLS;
+	con_esc("\x1b[999;999H\x1b[6n");
+	while ((ch = con_getc(500)) >= 0 && ch != 'R') {
+		if (ch == ';')
+			v = &c;
+		else if (is_digit(ch))
+			*v = *v * 10 + ch - '0';
+		else if (ch != 27 && ch != '[')
+			r = c = 0;
+	}
+	if (!r || !c)
+		r = 24, c = 80;
+	B.rows = r < BAS_ROWS ? r : BAS_ROWS;
+	B.cols = c < BAS_COLS ? c : BAS_COLS;
+	con_csi(1, B.rows, 'r');
+	con_cls();
+}
+
+/* leaves the terminal usable after us */
+static void con_restore(void)
+{
+	if (B.tty) {
+		con_esc("\x1b[r");
+		con_csi(B.rows, 1, 'H');
+		con_nl();
+	}
+	con_flush();
 }
 
 static void con_init(void)
 {
 	B.tty = !!(B.con->flags & BAS_STREAM_TTY);
-	B.cx = B.cy = 0;
-	B.cols = BAS_COLS;
+	B.cx = B.cy = B.escp = 0;
+	/* an interactive terminal is set up on first use */
+	B.cols = B.tty ? 0 : BAS_COLS;
 	B.rows = BAS_ROWS;
 }
 
@@ -199,60 +626,4 @@ static void out_nl(void)
 static void out_str(const char *s)
 {
 	outs(s, strlen(s));
-}
-
-/* ---- screen control ---- */
-
-static void con_esc(const char *s)
-{
-	if (B.tty)
-		con_raw(s, strlen(s));
-}
-
-static void con_cls(void)
-{
-	con_esc("\x1b[H\x1b[J");
-	B.cx = B.cy = 0;
-}
-
-static void con_locate(int r, int c)
-{
-	char buf[16], *p = buf;
-
-	B.cy = r;
-	B.cx = c;
-	*p++ = 27;
-	*p++ = '[';
-	p += fmt_uint(p, r + 1, 10);
-	*p++ = ';';
-	p += fmt_uint(p, c + 1, 10);
-	*p++ = 'H';
-	*p = 0;
-	con_esc(buf);
-}
-
-/* COLOR f[,b] with the CGA colors 0-15, f+16 blinks */
-static void con_color(int f, int b)
-{
-	static const char cga[] = "04261537";
-	char buf[24], *p = buf;
-
-	*p++ = 27;
-	*p++ = '[';
-	*p++ = '0';
-	if (f >= 0) {
-		if (f & 16)
-			*p++ = ';', *p++ = '5';
-		*p++ = ';';
-		*p++ = f & 8 ? '9' : '3';
-		*p++ = cga[f & 7];
-	}
-	if (b >= 0) {
-		*p++ = ';';
-		*p++ = '4';
-		*p++ = cga[b & 7];
-	}
-	*p++ = 'm';
-	*p = 0;
-	con_esc(buf);
 }
