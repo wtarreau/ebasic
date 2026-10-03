@@ -1163,7 +1163,7 @@ static void st_sleep(void)
 	unsigned long end;
 
 	if (eos(peek())) {
-		con_key(-1);
+		wait_key();
 		return;
 	}
 	end = port_ms() + (unsigned long)(eval_num() * 1000);

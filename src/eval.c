@@ -675,9 +675,7 @@ static void func(int f)
 				p[i] = b;
 				continue;
 			}
-			do
-				b = con_key(-1);
-			while (b > 255);
+			b = wait_key();
 			if (b < 0)
 				err(E_PASTEND);
 			p[i] = b;

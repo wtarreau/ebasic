@@ -265,6 +265,13 @@ def main():
     t.send("PRINT I > 0\r")
     t.wait("-1")
 
+    # ^C also stops INPUT$, and the cursor hidden by a program comes back
+    t.send("\x15CLS\rPRINT CHR$(27); \"[?25l\";: K$ = INPUT$(1)\r")
+    time.sleep(0.2)
+    t.send("\x03")
+    t.wait("Break")
+    t.wait("Ok")
+
     # a syntax error shows the line for editing
     t.send("\x15CLS\r10 PRINT 1 +\rRUN\r")
     t.wait("Syntax error in 10")

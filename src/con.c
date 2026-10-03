@@ -270,6 +270,22 @@ static int con_key(int timeout)
 	return BAS_TIMEOUT;
 }
 
+/* waits for a byte for INPUT$ or SLEEP; ^C stops the program */
+static int wait_key(void)
+{
+	int c;
+
+	do
+		c = con_key(-1);
+	while (c > 255);
+	if (c == 3 && B.tty) {
+		do_break();
+		B.running = 0;
+		LONGJMP(B.jb);
+	}
+	return c;
+}
+
 /* Called between statements: looks for ^C every 50 ms on interactive
  * consoles, keeping other keys for INKEY$ and INPUT.
  */
@@ -463,6 +479,8 @@ static int con_line(void)
 				B.lbuf[n++] = c;
 		}
 	}
+	/* shows the cursor, a program may have hidden it */
+	con_esc("\x1b[?25h");
 	if (B.cx >= B.cols)
 		row_down(1);
 	B.in_row = B.cy;
