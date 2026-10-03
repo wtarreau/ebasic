@@ -320,6 +320,48 @@ void ustream_mode(struct ustream *u, int raw)
 	tcsetattr(u->in, TCSAFLUSH, &t);
 }
 
+static const struct { long baud; speed_t code; } speeds[] = {
+	{ 50, B50 }, { 75, B75 }, { 110, B110 }, { 134, B134 }, { 150, B150 },
+	{ 200, B200 }, { 300, B300 }, { 600, B600 }, { 1200, B1200 },
+	{ 1800, B1800 }, { 2400, B2400 }, { 4800, B4800 }, { 9600, B9600 },
+	{ 19200, B19200 }, { 38400, B38400 }, { 57600, B57600 },
+	{ 115200, B115200 }, { 230400, B230400 },
+#ifdef B460800
+	{ 460800, B460800 }, { 500000, B500000 }, { 576000, B576000 },
+	{ 921600, B921600 }, { 1000000, B1000000 }, { 1152000, B1152000 },
+	{ 1500000, B1500000 }, { 2000000, B2000000 },
+#endif
+};
+#define NSPEEDS (sizeof(speeds) / sizeof(speeds[0]))
+
+/* BAUDRATE on a terminal: gets or sets the line speed */
+static int us_ctl(struct bas_stream *s, int op, long *val)
+{
+	struct ustream *u = s->priv;
+	struct termios t;
+	unsigned int i;
+
+	if (!u->tty || tcgetattr(u->in, &t))
+		return -1;
+	for (i = 0; i < NSPEEDS; i++)
+		if (op == BAS_CTL_GET_SPEED ? speeds[i].code == cfgetospeed(&t) : speeds[i].baud == *val)
+			break;
+	if (i == NSPEEDS)
+		return -1;
+	if (op == BAS_CTL_GET_SPEED) {
+		*val = speeds[i].baud;
+		return 0;
+	}
+	cfsetispeed(&t, speeds[i].code);
+	cfsetospeed(&t, speeds[i].code);
+	if (tcsetattr(u->in, TCSADRAIN, &t))
+		return -1;
+	/* keep it when the terminal settings are restored */
+	cfsetispeed(&u->saved, speeds[i].code);
+	cfsetospeed(&u->saved, speeds[i].code);
+	return 0;
+}
+
 void ustream_init_stdio(struct ustream *u, struct bas_stream *s)
 {
 	memset(u, 0, sizeof(*u));
@@ -331,6 +373,7 @@ void ustream_init_stdio(struct ustream *u, struct bas_stream *s)
 	s->write = us_write;
 	s->flags = u->tty ? BAS_STREAM_TTY : 0;
 	s->priv = u;
+	s->ctl = u->tty ? us_ctl : NULL;
 }
 
 void ustream_init_telnet(struct ustream *u, struct bas_stream *s, int sock)

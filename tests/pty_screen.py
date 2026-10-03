@@ -281,6 +281,12 @@ def main():
     t.send("PRINT 7*6\r")
     t.wait(" 42")
 
+    # BAUDRATE shows and changes the terminal's speed
+    t.send("\x15CLS\rBAUDRATE 9600\rBAUDRATE\rBAUDRATE 1234\r")
+    t.wait("Illegal function call")
+    rows = t.scr.text()
+    check(rows[2:4] == ["Ok", "BAUDRATE"] and rows[4] == "9600", t, "BAUDRATE")
+
     t.send("SYSTEM\r")
     os.waitpid(t.pid, 0)
     return 0

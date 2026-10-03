@@ -784,6 +784,25 @@ static void st_help(void)
 	line_start();
 }
 
+/* BAUDRATE [speed] */
+static void st_baudrate(void)
+{
+	long v;
+	int op = BAS_CTL_GET_SPEED;
+
+	if (!eos(peek())) {
+		v = eval_int();
+		op = BAS_CTL_SET_SPEED;
+		con_flush();
+	}
+	if (!B.con->ctl || B.con->ctl(B.con, op, &v) < 0)
+		err(E_FUNC);
+	if (op == BAS_CTL_GET_SPEED) {
+		out_uint(v);
+		out_nl();
+	}
+}
+
 /* DELETE [a][-[b]] */
 static void st_delete(void)
 {
@@ -1341,6 +1360,9 @@ static void statement(int c)
 		break;
 	case T_HELP:
 		st_help();
+		break;
+	case T_BAUDRATE:
+		st_baudrate();
 		break;
 	case T_EXT:
 		ext_call(0);

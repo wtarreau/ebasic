@@ -4,7 +4,8 @@
  * With a regular libc this only includes the usual headers. With nolibc
  * (which defines NOLIBC and is force-included by the build), the missing
  * functions are implemented here with raw system calls: sockets (for the
- * telnet server), termios, sigaction (SIG_IGN/SIG_DFL only) and rename.
+ * telnet server), termios (including the line speed), sigaction
+ * (SIG_IGN/SIG_DFL only) and rename.
  */
 #ifndef PORT_UNIX_COMPAT_H
 #define PORT_UNIX_COMPAT_H
@@ -140,6 +141,26 @@ static inline int tcgetattr(int fd, struct termios *t)
 static inline int tcsetattr(int fd, int action, const struct termios *t)
 {
 	return ioctl(fd, action == TCSANOW ? TCSETS : action == TCSADRAIN ? TCSETSW : TCSETSF, t);
+}
+
+/* the kernel's termios keeps the speed in c_cflag (input speed = output) */
+typedef unsigned int speed_t;
+
+static inline speed_t cfgetospeed(const struct termios *t)
+{
+	return t->c_cflag & CBAUD;
+}
+
+static inline int cfsetospeed(struct termios *t, speed_t s)
+{
+	t->c_cflag = (t->c_cflag & ~(CBAUD | CIBAUD)) | (s & CBAUD);
+	return 0;
+}
+
+static inline int cfsetispeed(struct termios *t, speed_t s)
+{
+	(void)t; (void)s;
+	return 0;
 }
 
 static inline int isatty(int fd)

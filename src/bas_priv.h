@@ -93,7 +93,7 @@ struct val { union slot v; uint8_t t; };
 	X(RANDOMIZE, "RANDOMIZe") X(ERROR, "ERROr") X(RESUME, "RESUMe") \
 	X(DEFINT, "DEFINt") X(DEFSNG, "DEFSNg") X(DEFDBL, "DEFDBl") \
 	X(DEFSTR, "DEFSTr") X(LINE, "LINe") X(WRITE, "WRITe") X(SLEEP, "SLEEp") \
-	X(MIDS, "MID$") X(HELP, "HELp") \
+	X(MIDS, "MID$") X(HELP, "HELp") X(BAUDRATE, "BAUDRATe") \
 	/* not statements */ \
 	X(ELSE, "ELSe") X(THEN, "THEn") X(TO, "To") X(STEP, "STEp") \
 	X(FN, "Fn") X(USING, "USINg") X(AS, "As") X(OUTPUT, "OUTPUt") \

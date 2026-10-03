@@ -10,6 +10,12 @@
 #define BAS_EOF      (-1)
 #define BAS_TIMEOUT  (-2)
 
+/* stream control operations, see struct bas_stream's ctl() */
+enum {
+	BAS_CTL_GET_SPEED = 1,    /* *val = current speed in bauds */
+	BAS_CTL_SET_SPEED,        /* sets speed *val */
+};
+
 /* stream flags */
 #define BAS_STREAM_TTY   1   /* interactive VT100: screen editor, ^C polling */
 #define BAS_STREAM_CRLF  2   /* translate "\n" to "\r\n" on output */
@@ -23,6 +29,10 @@ struct bas_stream {
 	int  (*write)(struct bas_stream *s, const void *buf, int len);
 	int flags;
 	void *priv;
+	/* optional (may be NULL): BAS_CTL_* operations for BAUDRATE. Returns
+	 * 0 on success, <0 if unsupported or invalid.
+	 */
+	int  (*ctl)(struct bas_stream *s, int op, long *val);
 };
 
 /* time */
