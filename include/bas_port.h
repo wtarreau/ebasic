@@ -40,7 +40,9 @@ unsigned long port_ms(void);              /* monotonic milliseconds */
 void port_sleep_ms(unsigned long ms);
 void port_yield(void);                    /* feed watchdogs, let other tasks run */
 
-/* flat file system: names only, no directories nor devices */
+/* file system: names may contain directories separated by '/' if the
+ * port supports them
+ */
 void *port_fs_open(const char *name, const char *mode);  /* "r", "w", "a" */
 int   port_fs_read(void *f, void *buf, int len);         /* bytes read, 0 at EOF, <0 error */
 int   port_fs_write(void *f, const void *buf, int len);  /* bytes written, <0 error */
@@ -48,8 +50,11 @@ long  port_fs_size(void *f);                             /* <0 if unknown */
 void  port_fs_close(void *f);
 int   port_fs_remove(const char *name);                  /* 0 on success */
 int   port_fs_rename(const char *from, const char *to);  /* 0 on success */
-/* calls cb() for each file; stops if cb() returns non-zero */
-int   port_fs_list(int (*cb)(void *arg, const char *name, long size), void *arg);
+/* calls cb() for each file of directory <dir> ("" for the top), with
+ * size < 0 for subdirectories; stops if cb() returns non-zero. Returns
+ * <0 if <dir> cannot be listed.
+ */
+int   port_fs_list(const char *dir, int (*cb)(void *arg, const char *name, long size), void *arg);
 
 #if BAS_PEEKPOKE
 int   port_peek(unsigned long addr);                     /* <0: illegal address */

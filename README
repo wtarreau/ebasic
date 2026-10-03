@@ -46,11 +46,12 @@ symlinks to the distribution's headers is created).
     ebasic [-d dir] [-m size] [program]
     ebasic [-d dir] [-m size] -l port     # serve the console over telnet
 
-"-d dir" selects the directory holding the flat file system (default: the
-current one), "-m size" the memory for the program, variables and strings
-(default 32767 bytes, at most 65535). A program given on the command line
-is loaded and run before entering the direct mode. The telnet server
-serves one client at a time and keeps the program across connections.
+"-d dir" selects the directory holding the files (default: the current
+one; paths may use its subdirectories but not leave it), "-m size" the
+memory for the program, variables and strings (default 32767 bytes, at
+most 65535). A program given on the command line is loaded and run before
+entering the direct mode. The telnet server serves one client at a time
+and keeps the program across connections.
 
 The screen editor
 -----------------
@@ -110,7 +111,9 @@ Commands
   LOAD "f"[,R]          loads a program (",R" runs it)
   SAVE "f"              saves the program as text
   MERGE "f"             adds the lines of a file to the program
-  FILES ["pattern"]     lists the files ('*' and '?' wildcards)
+  FILES ["pattern"]     lists the files ('*' and '?' wildcards) and
+                        directories (shown with a trailing '/'); FILES
+                        "dir" lists a directory, FILES "dir/*.bas" too
   KILL "f"              deletes a file
   NAME "old" AS "new"   renames a file
   DELETE [a][-[b]]      deletes a range of lines
@@ -126,8 +129,9 @@ Commands
   BAUDRATE [speed]      shows or changes the speed of a serial console
                         (Illegal function call if the port cannot)
 
-LOAD, SAVE, MERGE and RUN add ".bas" to names without a '.'. File names
-are plain names of the flat file system.
+LOAD, SAVE, MERGE and RUN add ".bas" to names without a '.'. Names may
+include directories separated by '/' when the port supports them, e.g.
+LOAD "examples/clock".
 
 Language
 --------

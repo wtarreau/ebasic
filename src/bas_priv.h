@@ -17,6 +17,7 @@ void *memcpy(void *d, const void *s, size_t n);
 void *memmove(void *d, const void *s, size_t n);
 void *memset(void *d, int c, size_t n);
 void *memchr(const void *s, int c, size_t n);
+char *strchr(const char *s, int c);
 char *strcpy(char *d, const char *s);
 int strcmp(const char *a, const char *b);
 int memcmp(const void *a, const void *b, size_t n);
@@ -72,6 +73,7 @@ struct val { union slot v; uint8_t t; };
 #define MAXDIM   8
 #define LINE_MAX 255                             /* typed and stored lines */
 #define LMAX     65529                           /* highest line number */
+#define FNAME_MAX 72                             /* file names and paths */
 #define T_EXT    0xff                            /* extension, then 0x40 + index */
 
 /* Keywords. The table is a single string where the last character of each

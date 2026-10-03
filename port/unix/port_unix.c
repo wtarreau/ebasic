@@ -59,15 +59,25 @@ int port_poke(unsigned long addr, int val)
 }
 #endif
 
-/* ---- flat file system: plain files of the current directory ---- */
+/* ---- file system: files and subdirectories of the current directory ---- */
 
 /* files are file descriptors stored as fd+1 so that 0 is never valid */
 #define FD2H(fd) ((void *)(intptr_t)((fd) + 1))
 #define H2FD(h)  ((int)(intptr_t)(h) - 1)
 
+/* Paths stay below the current directory (the -d one): no absolute path
+ * nor ".." component, so that telnet clients cannot go elsewhere.
+ */
 static int bad_name(const char *n)
 {
-	return !*n || strchr(n, '/') || !strcmp(n, ".") || !strcmp(n, "..");
+	const char *p;
+
+	if (!*n || *n == '/')
+		return 1;
+	for (p = n; *p; p++)
+		if ((p == n || p[-1] == '/') && p[0] == '.' && p[1] == '.' && (!p[2] || p[2] == '/'))
+			return 1;
+	return 0;
 }
 
 void *port_fs_open(const char *name, const char *mode)
@@ -141,18 +151,32 @@ int port_fs_rename(const char *from, const char *to)
 	return (bad_name(from) || bad_name(to)) ? -1 : rename(from, to);
 }
 
-int port_fs_list(int (*cb)(void *arg, const char *name, long size), void *arg)
+/* stat() of dir/name */
+static int dir_stat(const char *dir, const char *name, struct stat *st)
 {
-	struct dir_it *d = dir_open(".");
+	char path[1024];
+
+	snprintf(path, sizeof(path), "%s/%s", dir, name);
+	return stat(path, st);
+}
+
+int port_fs_list(const char *dir, int (*cb)(void *arg, const char *name, long size), void *arg)
+{
+	struct dir_it *d;
 	struct stat st;
 	const char *name;
 	char **names = NULL, **nn, *t;
 	int n = 0, i, j;
 
+	if (!*dir)
+		dir = ".";
+	else if (bad_name(dir))
+		return -1;
+	d = dir_open(dir);
 	if (!d)
 		return -1;
 	while ((name = dir_next(d))) {
-		if (name[0] == '.' || stat(name, &st) || !S_ISREG(st.st_mode))
+		if (name[0] == '.' || dir_stat(dir, name, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode)))
 			continue;
 		nn = realloc(names, (n + 1) * sizeof(*names));
 		if (!nn)
@@ -172,7 +196,7 @@ int port_fs_list(int (*cb)(void *arg, const char *name, long size), void *arg)
 		names[j] = t;
 	}
 	for (i = 0; i < n; i++) {
-		if (!stat(names[i], &st) && cb(arg, names[i], st.st_size))
+		if (!dir_stat(dir, names[i], &st) && cb(arg, names[i], S_ISDIR(st.st_mode) ? -1 : (long)st.st_size))
 			break;
 	}
 	for (i = 0; i < n; i++)

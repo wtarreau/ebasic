@@ -109,7 +109,20 @@ static num file_func(int fn, int n)
 	return sz < 0 ? 0 : sz + (f->mode == 'I' ? 0 : f->len);
 }
 
-/* evaluates a file name into buf, adding ".bas" if <ext> and no '.' */
+/* the part of a path after the last '/' */
+static char *base_name(char *s)
+{
+	char *b = s;
+
+	for (; *s; s++)
+		if (*s == '/')
+			b = s + 1;
+	return b;
+}
+
+/* evaluates a file name into buf (FNAME_MAX bytes), adding ".bas" if
+ * <ext> and its last component has no '.'
+ */
 static char *file_name(char *buf, int ext)
 {
 	unsigned n;
@@ -118,11 +131,11 @@ static char *file_name(char *buf, int ext)
 	expr();
 	p = top_str(&n);
 	B.sp--;
-	if (!n || n > 32 || memchr(p, 0, n))
+	if (!n || n > FNAME_MAX - 5 || memchr(p, 0, n))
 		err(E_FNAME);
 	memcpy(buf, p, n);
 	buf[n] = 0;
-	if (ext && !memchr(p, '.', n))
+	if (ext && !strchr(base_name(buf), '.'))
 		memcpy(buf + n, ".bas", 5);
 	return buf;
 }
@@ -183,7 +196,7 @@ static void file_input(int line)
 /* OPEN "name" FOR INPUT|OUTPUT|APPEND AS [#]n, or OPEN "I|O|A", [#]n, "name" */
 static void st_open(void)
 {
-	char name[40];
+	char name[FNAME_MAX];
 	int mode, n, c;
 
 	file_name(name, 0);
@@ -238,7 +251,7 @@ static void load_text_line(const char *s, int n)
 /* LOAD "name"[,R] (mode 0), RUN "name" (1), MERGE "name" (2) */
 static void st_load(int mode)
 {
-	char name[40];
+	char name[FNAME_MAX];
 	int n;
 
 	file_name(name, 1);
@@ -264,7 +277,7 @@ static void st_load(int mode)
 
 static void st_save(void)
 {
-	char name[40];
+	char name[FNAME_MAX];
 	uint8_t *p;
 
 	file_name(name, 1);
@@ -301,16 +314,17 @@ static int match(const char *p, const char *s)
 	return !*p;
 }
 
-static const char *files_pat;
-
-static int files_cb(void *arg, const char *name, long size)
+/* names in 14-column zones, directories followed by '/' */
+static int files_cb(void *pat, const char *name, long size)
 {
-	(void)arg;
-	(void)size;
-	if (match(files_pat, name)) {
-		if (B.cx + strlen(name) >= B.cols)
+	int n = strlen(name) + (size < 0);
+
+	if (match(pat, name)) {
+		if (B.cx && B.cx + n >= B.cols)
 			out_nl();
 		out_str(name);
+		if (size < 0)
+			outc('/');
 		do
 			outc(' ');
 		while (B.cx % 14);
@@ -318,19 +332,34 @@ static int files_cb(void *arg, const char *name, long size)
 	return poll_break();
 }
 
+/* FILES ["dir" | "[dir/]pattern"] */
 static void st_files(void)
 {
-	char pat[40];
+	char path[FNAME_MAX], *pat = "*", *b;
 
-	files_pat = eos(peek()) ? "*" : file_name(pat, 0);
-	port_fs_list(files_cb, NULL);
+	*path = 0;
+	if (!eos(peek())) {
+		file_name(path, 0);
+		b = base_name(path);
+		/* a directory without pattern lists it all */
+		if (*b && !strchr(b, '*') && !strchr(b, '?') && port_fs_list(path, files_cb, pat) >= 0)
+			goto done;
+		pat = *b ? b : pat;
+		if (b > path)
+			b[-1] = 0;
+		else
+			*path = 0;
+	}
+	if (port_fs_list(path, files_cb, pat) < 0)
+		err(E_NOFILE);
+done:
 	line_start();
 }
 
 /* KILL "name", NAME "old" AS "new" */
 static void st_kill(int c)
 {
-	char a[40], b[40];
+	char a[FNAME_MAX], b[FNAME_MAX];
 	void *h;
 
 	file_name(a, 0);

@@ -1,0 +1,19 @@
+SHELL "mkdir sub"
+10 PRINT "in sub"
+SAVE "sub/prog"
+FILES
+FILES "sub"
+NEW
+LOAD "sub/prog"
+LIST
+RUN "sub/prog"
+OPEN "sub/data.txt" FOR OUTPUT AS 1: PRINT #1, "x": CLOSE
+FILES "sub/*.txt"
+NAME "sub/data.txt" AS "sub/d2.txt"
+FILES "sub/"
+KILL "sub/d2.txt"
+FILES "sub/*.txt"
+LOAD "../prog"
+LOAD "/etc/passwd"
+FILES "nodir/"
+FILES "sub/../.."

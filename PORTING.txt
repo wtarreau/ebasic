@@ -19,11 +19,16 @@ routines for float.
   files    "port_fs_open/read/write/size/close/remove/rename/list"
   memory   "port_peek()", "port_poke()" (only with BAS_PEEKPOKE=1)
 
-File names are plain names (SPIFFS/LittleFS style). "port_fs_open()"
-receives "r", "w" or "a". A system without a file system may return NULL
-and -1 from these functions: LOAD, SAVE and OPEN then report errors.
-"port_peek()" and "port_poke()" return a negative value for addresses
-which must not be accessed ("Illegal function call").
+File names are paths with '/' separators when the file system has
+directories (LittleFS), or plain names (SPIFFS). "port_fs_open()" receives
+"r", "w" or "a". "port_fs_list()" receives the directory to list ("" for
+the top one) and reports subdirectories with a negative size, which FILES
+shows with a trailing '/'. A port exposed to the network should keep paths
+inside a given directory, as the Unix port does by refusing absolute paths
+and "..". A system without a file system may return NULL and -1 from these
+functions: LOAD, SAVE and OPEN then report errors. "port_peek()" and
+"port_poke()" return a negative value for addresses which must not be
+accessed ("Illegal function call").
 
 The console is a "struct bas_stream":
 
