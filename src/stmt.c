@@ -1576,11 +1576,21 @@ int bas_repl(void)
 	return B.quit;
 }
 
+int bas_exec(const char *line)
+{
+	int ret = -1;
+
+	if (!SETJMP(B.jb)) {
+		do_line(line, 1);
+		ret = 0;
+	}
+	con_flush();
+	return ret;
+}
+
 void bas_run(void)
 {
-	if (!SETJMP(B.jb))
-		do_line("RUN", 1);
-	con_flush();
+	bas_exec("RUN");
 }
 
 int bas_load(const char *text, int len)

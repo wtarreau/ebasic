@@ -22,7 +22,7 @@
 #define BAS_CSTACK   20     /* FOR/GOSUB/WHILE nesting */
 #endif
 #ifndef BAS_DEPTH
-#define BAS_DEPTH    24     /* nested sub-expressions and FN calls */
+#define BAS_DEPTH    16     /* nested sub-expressions and FN calls */
 #endif
 #ifndef BAS_FILES
 #define BAS_FILES    4      /* files open at once (#1..#n), 0 disables */

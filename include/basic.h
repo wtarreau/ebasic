@@ -21,6 +21,9 @@ int  bas_load(const char *text, int len);
 /* runs the program as with RUN, returns when it stops */
 void bas_run(void);
 
+/* executes a direct mode line (e.g. RUN "autorun"), returns <0 on error */
+int  bas_exec(const char *line);
+
 /* Port extensions: statements and functions added by the port, e.g. for
  * GPIOs. fn() is called with <func> set when used in an expression, in
  * which case it must return a value with bas_ret_*(). Arguments are read
