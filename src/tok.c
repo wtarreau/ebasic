@@ -17,7 +17,17 @@ static int kw_end(int c)
 	return (c >= 'a' && c <= 'z') || c == '$';
 }
 
-/* returns the token for the keyword at s (upper case) and its length */
+/* name followed by a letter or '$' (unless it ends with '$') does not match */
+static int name_end(const char *name, int n, const char *s)
+{
+	int c = s[n];
+
+	return name[n - 1] == '$' || (!is_alpha(c & ~32) && c != '$');
+}
+
+/* returns the token for the keyword at s (upper case) and its length;
+ * extensions are returned as T_EXT + (index << 8)
+ */
 static int kw_match(const char *s, int *len)
 {
 	const char *k = kwtab;
@@ -29,8 +39,7 @@ static int kw_match(const char *s, int *len)
 			if ((c & ~32) != (s[i] & ~32) || (c == '$' && s[i] != '$'))
 				break;
 			if (kw_end(c)) {
-				c = s[i + 1];
-				if (t == T_FN || k[i] == '$' || (!is_alpha(c & ~32) && c != '$')) {
+				if (t == T_FN || name_end(k, i + 1, s)) {
 					*len = i + 1;
 					return t;
 				}
@@ -39,6 +48,15 @@ static int kw_match(const char *s, int *len)
 		}
 		while (!kw_end(*k++))
 			;
+	}
+	for (t = 0; t < B.next; t++) {
+		k = B.ext[t].name;
+		for (i = 0; k[i] && k[i] == (s[i] & (is_alpha(s[i] & ~32) ? ~32 : ~0)); i++)
+			;
+		if (!k[i] && name_end(k, i, s)) {
+			*len = i;
+			return T_EXT + (t << 8);
+		}
 	}
 	return 0;
 }
@@ -83,6 +101,12 @@ static int crunch(const char *s)
 			c -= 32;
 		if (is_alpha(c)) {
 			t = kw_match(s, &len);
+			if (t >= T_EXT) {
+				*o++ = T_EXT;
+				*o++ = 0x40 + (t >> 8);
+				s += len;
+				continue;
+			}
 			if (t) {
 				*o++ = t;
 				s += len;
@@ -160,6 +184,10 @@ static void list_line(const uint8_t *p)
 			if (c == '\'' && !quote)
 				raw = 1;
 			outc(c);
+			continue;
+		}
+		if (c == T_EXT) {
+			out_str(B.ext[*++p - 0x40].name);
 			continue;
 		}
 		k = kw_name(c, &len);

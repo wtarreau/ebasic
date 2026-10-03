@@ -6,7 +6,7 @@ LDFLAGS  ?=
 # the core is a single compilation unit including the other src/*.c files
 CORE_SRC = src/basic.c
 CORE_DEP = $(wildcard src/*.c src/*.h include/*.h)
-UNIX_SRC = port/unix/port_unix.c port/unix/main.c
+UNIX_SRC = port/unix/port_unix.c port/unix/ext_unix.c port/unix/main.c
 
 OBJ = $(CORE_SRC:.c=.o) $(UNIX_SRC:.c=.o)
 

@@ -70,6 +70,7 @@ struct val { union slot v; uint8_t t; };
 #define MAXDIM   8
 #define LINE_MAX 255                             /* typed and stored lines */
 #define LMAX     65529                           /* highest line number */
+#define T_EXT    0xff                            /* extension, then 0x40 + index */
 
 /* Keywords. The table is a single string where the last character of each
  * keyword is in lower case, or is '$'. Tokens are 0x80 + index.
@@ -166,6 +167,8 @@ struct bas {
 	struct val vs[BAS_VSTACK];
 	struct cse cs[BAS_CSTACK];
 	bas_jmp jb, rj;                  /* error recovery: REPL, run loop */
+	const struct bas_ext *ext;       /* port extensions, token 0xff, 0x40+i */
+	int next;
 	/* output channel: 0 = console, n = file #n, -1 = B.tf */
 	int och;
 	/* console */

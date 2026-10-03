@@ -1290,6 +1290,9 @@ static void statement(int c)
 	case T_DELETE:
 		st_delete();
 		break;
+	case T_EXT:
+		ext_call(0);
+		break;
 	case T_RENUM:
 		st_renum();
 		break;

@@ -15,6 +15,10 @@ void ustream_init_stdio(struct ustream *u, struct bas_stream *s);
 void ustream_init_telnet(struct ustream *u, struct bas_stream *s, int sock);
 void ustream_mode(struct ustream *u, int raw);
 
+/* ext_unix.c */
+void unix_ext_register(void);
+extern struct ustream *unix_console;
+
 int  unix_tcp_listen(int port);
 int  unix_tcp_accept(int lsock, char *peer, int peerlen);
 

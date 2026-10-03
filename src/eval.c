@@ -312,6 +312,85 @@ static void call_fn(void)
 	*push(0) = tmp;
 }
 
+/* ---- port extensions ---- */
+
+void bas_ext_register(const struct bas_ext *ext, int n)
+{
+	B.ext = ext;
+	B.next = n < 62 ? n : 62;
+}
+
+static void ext_call(int func)
+{
+	int i = *B.tp++ - 0x40, sp = B.sp, paren;
+
+	if (i < 0 || i >= B.next)
+		err(E_SYNTAX);
+	paren = func && accept('(');
+	B.ext[i].fn(func);
+	if (paren)
+		expect(')');
+	if (B.sp != sp + func)
+		err(E_FUNC);
+}
+
+long bas_arg_int(void)
+{
+	return eval_int();
+}
+
+bas_num bas_arg_num(void)
+{
+	return eval_num();
+}
+
+int bas_arg_str(char *buf, int size)
+{
+	unsigned n;
+	uint8_t *p;
+
+	expr();
+	p = top_str(&n);
+	B.sp--;
+	if ((int)n >= size)
+		n = size - 1;
+	memcpy(buf, p, n);
+	buf[n] = 0;
+	return n;
+}
+
+int bas_arg_next(void)
+{
+	return accept(',');
+}
+
+int bas_arg_end(void)
+{
+	int c = peek();
+
+	return eos(c) || c == ')';
+}
+
+void bas_ret_int(long v)
+{
+	push_int(v);
+}
+
+void bas_ret_num(bas_num v)
+{
+	push_num(v);
+}
+
+void bas_ret_str(const char *s, int len)
+{
+	push_bytes(s, len);
+}
+
+void bas_error(int code)
+{
+	err(code);
+}
+
 static void func(int f)
 {
 	struct val *v;
@@ -323,6 +402,9 @@ static void func(int f)
 	char buf[40];
 
 	switch (f) {
+	case T_EXT:
+		ext_call(1);
+		return;
 	case T_INKEYS:
 		a = con_key(0);
 		n = 0;

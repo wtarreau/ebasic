@@ -10,6 +10,7 @@
 
 static struct ustream con_u;
 static struct bas_stream con_s;
+struct ustream *unix_console = &con_u;
 
 static void usage(void)
 {
@@ -111,6 +112,7 @@ int main(int argc, char **argv)
 		fprintf(stderr, "ebasic: bad memory size %d\n", size);
 		return 1;
 	}
+	unix_ext_register();
 	if (port >= 0)
 		return serve(port);
 

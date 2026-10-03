@@ -21,6 +21,36 @@ int  bas_load(const char *text, int len);
 /* runs the program as with RUN, returns when it stops */
 void bas_run(void);
 
+/* Port extensions: statements and functions added by the port, e.g. for
+ * GPIOs. fn() is called with <func> set when used in an expression, in
+ * which case it must return a value with bas_ret_*(). Arguments are read
+ * with the bas_arg_*() functions; the parentheses around the arguments of
+ * functions are handled by the interpreter. Names are in upper case and
+ * end with '$' for functions returning a string. At most 62 entries.
+ */
+struct bas_ext {
+	const char *name;
+	void (*fn)(int func);
+};
+
+void bas_ext_register(const struct bas_ext *ext, int n);
+
+#if BAS_DOUBLE
+typedef double bas_num;
+#else
+typedef float bas_num;
+#endif
+
+long    bas_arg_int(void);                /* integer expression */
+bas_num bas_arg_num(void);                /* numeric expression */
+int     bas_arg_str(char *buf, int size); /* string expression, returns its length */
+int     bas_arg_next(void);               /* skips a ',' if present, returns 1 if so */
+int     bas_arg_end(void);                /* 1 at the end of the arguments */
+void    bas_ret_int(long v);
+void    bas_ret_num(bas_num v);
+void    bas_ret_str(const char *s, int len);
+void    bas_error(int code) __attribute__((noreturn));  /* GW-BASIC error number */
+
 /* the interactive loop. Returns when the console reaches end of file
  * (returns 0) or on SYSTEM (returns 1).
  */
