@@ -552,6 +552,110 @@ static void st_list(void)
 	}
 }
 
+/* DELETE [a][-[b]] */
+static void st_delete(void)
+{
+	unsigned a, b;
+	uint8_t *p, *q;
+
+	if (eos(peek()))
+		err(E_FUNC);
+	get_range(&a, &b);
+	p = find_line(a);
+	for (q = p; *q && rd16(q + 1) <= b; q += *q)
+		;
+	/* a single line must exist */
+	if (a == b && q == p)
+		err(E_FUNC);
+	memmove(p, q, B.mem + B.prog_end - q);
+	B.prog_end -= q - p;
+	clear_vars();
+	stop_run();
+}
+
+/* RENUM: new number of line n when lines from <old> start at <nw> */
+static unsigned renum_map(unsigned n, unsigned nw, unsigned old, unsigned inc, unsigned in)
+{
+	uint8_t *p;
+
+	if (n < old || !n)
+		return n;
+	for (p = find_line(old); *p && rd16(p + 1) < n; p += *p)
+		nw += inc;
+	if (*p && rd16(p + 1) == n)
+		return nw;
+	out_str("Undefined line ");
+	out_uint(n);
+	out_str(" in ");
+	out_uint(in);
+	out_nl();
+	return n;
+}
+
+/* RENUM [new][,[old][,inc]] */
+static void st_renum(void)
+{
+	unsigned nw = 10, old = 0, inc = 10, n, ln, len, cnt = 0, ref;
+	uint8_t *p, *q, *o;
+	int c, quote;
+
+	if (is_digit(peek()))
+		nw = linenum();
+	if (accept(',')) {
+		if (is_digit(peek()))
+			old = linenum();
+		if (accept(','))
+			inc = linenum();
+	}
+	/* the order of the lines must not change */
+	for (p = B.mem, q = NULL; *p && rd16(p + 1) < old; p += *p)
+		q = p;
+	for (; *p; p += *p)
+		cnt++;
+	if (!inc || (q && rd16(q + 1) >= nw) || (cnt && nw + (cnt - 1) * (unsigned long)inc > LMAX))
+		err(E_FUNC);
+	/* references after GOTO, GOSUB, THEN, ELSE, RESTORE, RESUME, RUN */
+	for (p = B.mem; *p; p += *p) {
+		ln = rd16(p + 1);
+		o = B.cbuf;
+		quote = ref = 0;
+		for (q = p + 3; (c = *q); ) {
+			if (c == '"')
+				quote ^= 1;
+			if (!quote && (c == T_REM || c == '\'' || c == T_DATA)) {
+				while (*q && (c != T_DATA || *q != ':'))
+					*o++ = *q++;
+				continue;
+			}
+			if (!quote && ref && is_digit(c)) {
+				for (n = 0; is_digit(*q); q++)
+					n = n * 10 + *q - '0';
+				o += fmt_uint((char *)o, renum_map(n, nw, old, inc, ln), 10);
+				continue;
+			}
+			if (!quote && c >= 0x80)
+				ref = c == T_GOTO || c == T_GOSUB || c == T_THEN || c == T_ELSE ||
+				      c == T_RESTORE || c == T_RESUME || c == T_RUN;
+			else if (c != ' ' && c != ',')
+				ref = 0;
+			*o++ = *q++;
+			if (o >= B.cbuf + LINE_MAX - 6)
+				err(E_LBUF);
+		}
+		len = o - B.cbuf;
+		if (len != (unsigned)*p - 4 || memcmp(B.cbuf, p + 3, len)) {
+			store_line(ln, B.cbuf, len);
+			p = find_line(ln);
+		}
+	}
+	for (p = find_line(old); *p; p += *p, nw += inc) {
+		p[1] = nw;
+		p[2] = nw >> 8;
+	}
+	clear_vars();
+	stop_run();
+}
+
 /* ---- the run loop ---- */
 
 static void st_run(void)
@@ -998,6 +1102,12 @@ static void statement(int c)
 	case T_EDIT:
 		B.edit = goto_line(linenum());
 		B.noprompt = 1;
+		break;
+	case T_DELETE:
+		st_delete();
+		break;
+	case T_RENUM:
+		st_renum();
 		break;
 	case T_AUTO:
 		B.autonum = is_digit(peek()) ? linenum() : 10;
