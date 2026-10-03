@@ -274,6 +274,21 @@ Differences from GW-BASIC
 Error messages are those of GW-BASIC ("Syntax error in 20"), and ERR
 returns the same error numbers.
 
+Examples
+--------
+
+The examples/ directory contains a few programs, among which some games
+in the spirit of the 80s, in color, for an 80x24 terminal:
+
+    LOAD "examples/blackjack"   ' H, S, D; the dealer stands on 17
+    LOAD "examples/poker"       ' video poker, Jacks or Better
+    LOAD "examples/slots"       ' a three-reel slot machine
+    LOAD "examples/snake"       ' arrows or W A S D
+
+The card games show the suits in UTF-8; set U = 0 at their beginning for
+letters on terminals without UTF-8. The others are mandel (ASCII
+Mandelbrot set), sieve, hanoi, guess and clock.
+
 Layout
 ------
 
