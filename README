@@ -33,8 +33,8 @@ Building and testing (Unix port)
 --------------------------------
 
     make            # builds ./ebasic
-    make test       # test programs, direct mode sessions and a pty test
-                    # of the screen editor
+    make test       # test programs, direct mode sessions and pty tests
+                    # of the screen editor and the telnet console
     make size       # code size of the core for 32-bit targets
     make nolibc     # builds ./ebasic-nolibc, a static binary using nolibc
     make test-nolibc
@@ -274,7 +274,8 @@ Layout
     port/unix/            Unix port: console and telnet streams, files,
                           example extensions
     tests/                *.bas programs, *.in direct mode sessions,
-                          expected *.out, pty_screen.py
+                          expected *.out, *.py pseudo-terminal tests
+                          (screen editor, telnet)
     examples/             a few programs
 
 See PORTING.txt to bring ebasic to a new system and DESIGN.txt for the

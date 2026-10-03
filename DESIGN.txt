@@ -278,8 +278,10 @@ screen editor (~2.7 kB), PRINT USING (1.4 kB) and the error messages
     always review the diff). tests/pty_screen.py drives the interpreter
     through a pseudo-terminal with a small VT100 emulator and checks the
     screen: editing listed lines, insert mode, wrapped lines, EDIT, AUTO,
-    INPUT, ^C and CONT, syntax error editing, scrolling. make test-nolibc
-    runs the same against ebasic-nolibc.
+    INPUT, ^C and CONT, syntax error editing, scrolling, SHELL.
+    tests/pty_telnet.py runs a telnet session against "ebasic -l" started
+    on a pseudo-terminal. make test-nolibc runs the same against
+    ebasic-nolibc.
   - Checks used during development (not automated): the suite under
     -fsanitize=address,undefined; random programs, both token soup and
     generated from a small grammar of statements, run with small arenas

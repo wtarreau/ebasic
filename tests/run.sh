@@ -30,13 +30,16 @@ for t in "$top"/tests/*.bas "$top"/tests/*.in; do
 	rm -f /tmp/ebasic-test-$$.diff
 done
 
-if command -v python3 >/dev/null 2>&1 && [ -e "$top/tests/pty_screen.py" ]; then
-	if python3 "$top/tests/pty_screen.py" "$eb"; then
-		pass=$((pass + 1))
-	else
-		fail=$((fail + 1))
-		echo "FAIL: pty_screen"
-	fi
+# tests/*.py drive the interpreter through pseudo-terminals
+if command -v python3 >/dev/null 2>&1; then
+	for t in "$top"/tests/*.py; do
+		if python3 "$t" "$eb"; then
+			pass=$((pass + 1))
+		else
+			fail=$((fail + 1))
+			echo "FAIL: $(basename "$t" .py)"
+		fi
+	done
 fi
 
 echo "$pass passed, $fail failed"

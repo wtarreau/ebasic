@@ -44,13 +44,17 @@ static void x_millis(int func)
 static void x_shell(int func)
 {
 	char cmd[256], *argv[] = { "sh", "-c", cmd, NULL };
-	int st;
+	int st, raw = unix_console->raw;
 	pid_t pid;
 
 	if (func)
 		bas_error(2);
 	bas_arg_str(cmd, sizeof(cmd));
-	ustream_mode(unix_console, 0);
+	/* the local terminal is only raw when it is the console, not when
+	 * serving telnet clients: restore what it was
+	 */
+	if (raw)
+		ustream_mode(unix_console, 0);
 	pid = fork();
 	if (pid == 0) {
 		execve("/bin/sh", argv, environ);
@@ -58,7 +62,8 @@ static void x_shell(int func)
 	}
 	while (pid > 0 && waitpid(pid, &st, 0) < 0 && errno == EINTR)
 		;
-	ustream_mode(unix_console, 1);
+	if (raw)
+		ustream_mode(unix_console, 1);
 	if (pid < 0)
 		bas_error(5);
 }

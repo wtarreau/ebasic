@@ -306,6 +306,7 @@ void ustream_mode(struct ustream *u, int raw)
 
 	if (!u->tty)
 		return;
+	u->raw = raw;
 	if (!raw) {
 		tcsetattr(u->in, TCSAFLUSH, &u->saved);
 		return;

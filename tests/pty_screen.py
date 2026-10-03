@@ -287,6 +287,12 @@ def main():
     rows = t.scr.text()
     check(rows[2:4] == ["Ok", "BAUDRATE"] and rows[4] == "9600", t, "BAUDRATE")
 
+    # SHELL gives the terminal to the command, then the editor works again
+    t.send("\x15CLS\rSHELL \"echo from-sh\"\r")
+    t.wait("from-sh")
+    t.send("\x15PRINT 6*\x7f*7\r")
+    t.wait(" 42")
+
     t.send("SYSTEM\r")
     os.waitpid(t.pid, 0)
     return 0
