@@ -235,39 +235,45 @@ static int con_getc(int timeout)
 	return c;
 }
 
-/* a key: a byte, K_* for VT100 sequences, BAS_EOF or BAS_TIMEOUT */
+/* A key: a byte, K_* for VT100 sequences, BAS_EOF or BAS_TIMEOUT.
+ * Unknown sequences (e.g. a late answer to the size query) are ignored.
+ */
 static int con_key(int timeout)
 {
-	int c = con_getc(timeout), n = 0;
+	int c, n;
 
-	if (c != 27)
-		return c;
-	c = con_getc(50);
-	if (c != '[' && c != 'O')
-		return c == BAS_TIMEOUT ? 27 : c;
 	for (;;) {
+		c = con_getc(timeout);
+		if (c != 27)
+			return c;
 		c = con_getc(50);
-		if (is_digit(c))
-			n = n * 10 + c - '0';
-		else if (c != ';')
-			break;
-	}
-	switch (c) {
-	case 'A': return K_UP;
-	case 'B': return K_DOWN;
-	case 'C': return K_RIGHT;
-	case 'D': return K_LEFT;
-	case 'H': return K_HOME;
-	case 'F': return K_END;
-	case '~':
-		switch (n) {
-		case 1: case 7: return K_HOME;
-		case 4: case 8: return K_END;
-		case 2: return K_INS;
-		case 3: return K_DEL;
+		if (c != '[' && c != 'O')
+			return c == BAS_TIMEOUT ? 27 : c;
+		for (n = 0;;) {
+			c = con_getc(50);
+			if (is_digit(c))
+				n = n * 10 + c - '0';
+			else if (c != ';')
+				break;
 		}
+		switch (c) {
+		case 'A': return K_UP;
+		case 'B': return K_DOWN;
+		case 'C': return K_RIGHT;
+		case 'D': return K_LEFT;
+		case 'H': return K_HOME;
+		case 'F': return K_END;
+		case '~':
+			switch (n) {
+			case 1: case 7: return K_HOME;
+			case 4: case 8: return K_END;
+			case 2: return K_INS;
+			case 3: return K_DEL;
+			}
+		}
+		if (timeout >= 0)
+			return BAS_TIMEOUT;
 	}
-	return BAS_TIMEOUT;
 }
 
 /* waits for a byte for INPUT$ or SLEEP; ^C stops the program */
