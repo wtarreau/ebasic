@@ -10,7 +10,10 @@
 
 /* ---- time ---- */
 
-/* since the start, so that TIMER stays precise in single precision */
+/* Starts at the time of day (UTC) and never wraps, so that TIMER gives
+ * seconds since midnight as in GW-BASIC (and different random seeds for
+ * RANDOMIZE TIMER) while staying precise in single precision.
+ */
 unsigned long port_ms(void)
 {
 	static unsigned long start;
@@ -19,8 +22,10 @@ unsigned long port_ms(void)
 
 	clock_gettime(CLOCK_MONOTONIC, &ts);
 	now = ts.tv_sec * 1000UL + ts.tv_nsec / 1000000;
-	if (!start)
-		start = now - 1;
+	if (!start) {
+		clock_gettime(CLOCK_REALTIME, &ts);
+		start = now - (ts.tv_sec % 86400) * 1000UL - ts.tv_nsec / 1000000 - 1;
+	}
 	return now - start;
 }
 

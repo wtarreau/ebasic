@@ -207,7 +207,8 @@ Functions
               STRING$(n, c|s$) INSTR([start,] s$, t$)
   input       INKEY$ (arrows give CHR$(0) + "H", "P", "K" or "M" as on
               PC), INPUT$(n[, #f])
-  system      TIMER (seconds since start), FRE(x) (free bytes, FRE("")
+  system      TIMER (seconds since midnight when started, UTC on Unix;
+              it does not wrap), FRE(x) (free bytes, FRE("")
               compacts the strings first), POS(x), CSRLIN, PEEK(addr),
               ERR, ERL, EOF(f), LOF(f)
 
@@ -266,7 +267,7 @@ Differences from GW-BASIC
     applies to all floating point numbers; "#" is accepted otherwise.
   - Keywords must be separated from names, which may contain keywords.
   - Programs are always saved as text.
-  - TIMER counts seconds since startup, RANDOMIZE without argument seeds
+  - TIMER does not wrap at midnight, RANDOMIZE without argument seeds
     from the clock, SLEEP accepts fractions of seconds.
   - Trailing spaces of the lines taken from the screen are dropped.
 
