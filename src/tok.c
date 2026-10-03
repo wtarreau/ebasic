@@ -75,6 +75,18 @@ static const char *kw_name(int t, int *len)
 	return k;
 }
 
+/* upper case name of token t into buf */
+static char *kw_copy(int t, char *buf)
+{
+	int len, i;
+	const char *k = kw_name(t, &len);
+
+	for (i = 0; i < len; i++)
+		buf[i] = k[i] & ~(k[i] >= 'a' ? 32 : 0);
+	buf[len] = 0;
+	return buf;
+}
+
 /* crunches s into B.cbuf, returns the length */
 static int crunch(const char *s)
 {

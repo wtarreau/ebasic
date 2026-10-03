@@ -17,6 +17,8 @@ void *memcpy(void *d, const void *s, size_t n);
 void *memmove(void *d, const void *s, size_t n);
 void *memset(void *d, int c, size_t n);
 void *memchr(const void *s, int c, size_t n);
+char *strcpy(char *d, const char *s);
+int strcmp(const char *a, const char *b);
 int memcmp(const void *a, const void *b, size_t n);
 size_t strlen(const char *s);
 #endif
@@ -91,7 +93,7 @@ struct val { union slot v; uint8_t t; };
 	X(RANDOMIZE, "RANDOMIZe") X(ERROR, "ERROr") X(RESUME, "RESUMe") \
 	X(DEFINT, "DEFINt") X(DEFSNG, "DEFSNg") X(DEFDBL, "DEFDBl") \
 	X(DEFSTR, "DEFSTr") X(LINE, "LINe") X(WRITE, "WRITe") X(SLEEP, "SLEEp") \
-	X(MIDS, "MID$") \
+	X(MIDS, "MID$") X(HELP, "HELp") \
 	/* not statements */ \
 	X(ELSE, "ELSe") X(THEN, "THEn") X(TO, "To") X(STEP, "STEp") \
 	X(FN, "Fn") X(USING, "USINg") X(AS, "As") X(OUTPUT, "OUTPUt") \

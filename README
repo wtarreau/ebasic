@@ -120,6 +120,8 @@ Commands
   EDIT n                shows a line for editing
   TRON, TROFF           traces line numbers while running
   SYSTEM                leaves the interpreter (returns to the port)
+  HELP                  lists the statements, functions, other keywords
+                        and the port's extensions
 
 LOAD, SAVE, MERGE and RUN add ".bas" to names without a '.'. File names
 are plain names of the flat file system.

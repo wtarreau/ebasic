@@ -736,6 +736,54 @@ static void st_list(void)
 	}
 }
 
+/* HELP: the keywords of each group in alphabetical order */
+static int help_group(int t, int g)
+{
+	return g == 0 ? t < T_ELSE : g == 1 ? t >= T_INKEYS || t == T_MIDS : t >= T_ELSE && t < T_INKEYS;
+}
+
+/* names in columns of 10 */
+static void help_name(const char *s)
+{
+	if (B.cx && (B.cx + 9) / 10 * 10 + 10 > B.cols)
+		out_nl();
+	while (B.cx % 10)
+		outc(' ');
+	out_str(s);
+}
+
+static void st_help(void)
+{
+	static const char *const title[] = { "Statements:", "Functions:", "Others:" };
+	char last[12], cur[12], best[12];
+	int g, t, i;
+
+	for (g = 0; g < 3; g++) {
+		line_start();
+		out_str(title[g]);
+		out_nl();
+		for (*last = 0;; strcpy(last, best)) {
+			*best = 0;
+			for (t = T_FIRST + 1; t < T_LAST; t++) {
+				kw_copy(t, cur);
+				if (help_group(t, g) && strcmp(cur, last) > 0 && (!*best || strcmp(cur, best) < 0))
+					strcpy(best, cur);
+			}
+			if (!*best)
+				break;
+			help_name(best);
+		}
+	}
+	if (B.next) {
+		line_start();
+		out_str("Port:");
+		out_nl();
+		for (i = 0; i < B.next; i++)
+			help_name(B.ext[i].name);
+	}
+	line_start();
+}
+
 /* DELETE [a][-[b]] */
 static void st_delete(void)
 {
@@ -1290,6 +1338,9 @@ static void statement(int c)
 		break;
 	case T_DELETE:
 		st_delete();
+		break;
+	case T_HELP:
+		st_help();
 		break;
 	case T_EXT:
 		ext_call(0);

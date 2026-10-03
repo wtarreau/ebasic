@@ -1,0 +1,24 @@
+Ok
+Statements:
+AUTO      BEEP      CLEAR     CLOSE     CLS       COLOR     CONT      DATA
+DEF       DEFDBL    DEFINT    DEFSNG    DEFSTR    DELETE    DIM       EDIT
+END       ERASE     ERROR     FILES     FOR       GOSUB     GOTO      HELP
+IF        INPUT     KILL      LET       LINE      LIST      LOAD      LOCATE
+MERGE     MID$      NAME      NEW       NEXT      ON        OPEN      POKE
+PRINT     RANDOMIZE READ      REM       RENUM     RESTORE   RESUME    RETURN
+RUN       SAVE      SLEEP     STOP      SWAP      SYSTEM    TROFF     TRON
+WEND      WHILE     WRITE
+Functions:
+ABS       ASC       ATN       CDBL      CHR$      CINT      COS       CSNG
+CSRLIN    EOF       ERL       ERR       EXP       FIX       FRE       HEX$
+INKEY$    INPUT$    INSTR     INT       LEFT$     LEN       LOF       LOG
+MID$      OCT$      PEEK      POS       RIGHT$    RND       SGN       SIN
+SPACE$    SQR       STR$      STRING$   TAN       TIMER     VAL
+Others:
+AND       APPEND    AS        ELSE      EQV       FN        IMP       MOD
+NOT       OR        OUTPUT    SPC       STEP      TAB       THEN      TO
+USING     XOR
+Port:
+PIN       MILLIS    SHELL
+Ok
+[exit 0]
