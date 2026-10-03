@@ -92,12 +92,11 @@ their prompt, unless the cursor was moved to another line.
 The terminal size is queried at startup (80x25 at most by default) and
 the scrolling region is limited to it, so larger windows work too. The
 screen is redrawn from the interpreter's copy with ^L, for example after
-the window was resized or the output of a SHELL command. Programs may
-print their own escape sequences, which are passed to the terminal
-without disturbing the editor. UTF-8 text is displayed, but each
-non-ASCII character is seen as '?' by the editor, and only ASCII can be
-typed. On non-interactive input (pipes, files), lines are simply read
-one by one without echo.
+the window was resized. Programs may print their own escape sequences,
+which are passed to the terminal without disturbing the editor. UTF-8
+text is displayed, but each non-ASCII character is seen as '?' by the
+editor, and only ASCII can be typed. On non-interactive input (pipes,
+files), lines are simply read one by one without echo.
 
 Commands
 --------
@@ -237,7 +236,11 @@ PORTING.txt). The Unix port provides, as an example:
     PIN n, v        sets the simulated pin n (0-31) to v
     PIN(n)          reads it back
     MILLIS          milliseconds since start
-    SHELL "cmd"     runs a shell command
+    SHELL "cmd"     runs a shell command; its output (and errors) is
+                    printed like the program's, so it can be edited on
+                    the screen and reaches telnet clients; ^C kills it
+    SHELL           starts an interactive shell on the local terminal
+                    (not over telnet), the screen is cleared after
 
 On Unix, PEEK and POKE work on a simulated 64 kB memory, and BAUDRATE
 changes the speed of the terminal ebasic runs on (useful on a serial

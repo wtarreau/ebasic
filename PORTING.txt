@@ -247,4 +247,5 @@ function call", 2: "Syntax error", 13: "Type mismatch"...).
 
 Up to 62 extensions can be registered. Handlers which wait should call
 "bas_break()" regularly (it also calls "port_yield()") and give up when
-it returns 1.
+it returns 1. The Unix port's SHELL in "port/unix/ext_unix.c" shows a
+handler printing the output of a command while watching for ^C.

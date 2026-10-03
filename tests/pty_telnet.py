@@ -50,8 +50,10 @@ def main():
     assert b"Ok" in recv()
     s.send(b"PRINT 6*7\r\n")
     assert b" 42 " in recv()
-    s.send(b'SHELL "true"\r\n')
-    recv()
+    s.send(b'SHELL "echo over-telnet"\r\n')
+    assert b"over-telnet\r\n" in recv(), "SHELL output not sent to the client"
+    s.send(b'SHELL\r\n')
+    assert b"Illegal function call" in recv()
     assert canon() == before, "SHELL changed the local terminal's mode"
     s.send(b"SYSTEM\r\n")
     recv()

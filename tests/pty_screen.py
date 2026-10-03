@@ -287,11 +287,29 @@ def main():
     rows = t.scr.text()
     check(rows[2:4] == ["Ok", "BAUDRATE"] and rows[4] == "9600", t, "BAUDRATE")
 
-    # SHELL gives the terminal to the command, then the editor works again
-    t.send("\x15CLS\rSHELL \"echo from-sh\"\r")
-    t.wait("from-sh")
-    t.send("\x15PRINT 6*\x7f*7\r")
+    # SHELL output goes to the screen copy: a printed line can be entered
+    t.send("\x15CLS\rSHELL \"echo 'PRINT 6*7'; printf '\\303\\2511\\n'\"\r")
+    t.wait("Ok")
+    check(t.scr.text()[3] == "\u00e91", t, "UTF-8 output")
+    r = t.row_of("PRINT 6*7")
+    t.goto(r, 0)
+    t.send("\r")
     t.wait(" 42")
+    # ^C kills a command
+    t.send("\x15CLS\rSHELL \"sleep 5\"\r")
+    start = time.time()
+    time.sleep(0.2)
+    t.send("\x03")
+    t.wait("Break")
+    check(time.time() - start < 2, t, "^C during SHELL")
+    # SHELL alone: interactive shell on the terminal, then a clear screen
+    t.send("\x15SHELL\r")
+    time.sleep(0.3)
+    t.send("exit\r")
+    t.wait("Ok")
+    check(t.scr.text()[0] == "Ok", t, "screen cleared after the shell")
+    t.send("PRINT 5*\x7f*9\r")
+    t.wait(" 45")
 
     t.send("SYSTEM\r")
     os.waitpid(t.pid, 0)

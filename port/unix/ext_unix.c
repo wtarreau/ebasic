@@ -4,7 +4,8 @@
  *   PIN n, v       sets simulated GPIO n (0-31) to v
  *   PIN(n)         reads it back
  *   MILLIS         milliseconds since start
- *   SHELL "cmd"    runs a shell command on the local terminal
+ *   SHELL "cmd"    runs a shell command, printing its output
+ *   SHELL          interactive shell on the local terminal
  *
  * A port for a board would offer its own GPIO, ADC, Wi-Fi... commands the
  * same way.
@@ -38,32 +39,71 @@ static void x_millis(int func)
 	bas_ret_num((bas_num)(port_ms() - start));
 }
 
-/* the command's output is not seen by the screen editor: ^L shows the
- * screen as the interpreter knows it
+/* SHELL "cmd": the output of the command (stdout and stderr) is printed
+ * through the interpreter, so that it goes to the screen editor, telnet
+ * clients or files; ^C kills it. SHELL alone starts an interactive shell
+ * on the local terminal, only when it is the console.
  */
 static void x_shell(int func)
 {
-	char cmd[256], *argv[] = { "sh", "-c", cmd, NULL };
-	int st, raw = unix_console->raw;
+	char cmd[256], buf[256], *argv[] = { "sh", "-c", cmd, NULL };
+	int st, n, i, j, p[2], raw = unix_console->raw, inter;
+	struct pollfd pfd;
 	pid_t pid;
 
 	if (func)
 		bas_error(2);
-	bas_arg_str(cmd, sizeof(cmd));
-	/* the local terminal is only raw when it is the console, not when
-	 * serving telnet clients: restore what it was
-	 */
-	if (raw)
+	inter = bas_arg_end();
+	if (inter) {
+		if (!raw)
+			bas_error(5);
+		argv[1] = NULL;
 		ustream_mode(unix_console, 0);
+	} else {
+		bas_arg_str(cmd, sizeof(cmd));
+		if (pipe(p))
+			bas_error(5);
+	}
 	pid = fork();
 	if (pid == 0) {
+		if (!inter) {
+			n = open("/dev/null", O_RDONLY);
+			dup2(n, 0);
+			dup2(p[1], 1);
+			dup2(p[1], 2);
+		}
 		execve("/bin/sh", argv, environ);
 		_exit(127);
 	}
+	if (!inter) {
+		close(p[1]);
+		pfd.fd = p[0];
+		pfd.events = POLLIN;
+		while (pid > 0) {
+			if (bas_break()) {
+				kill(pid, SIGTERM);
+				break;
+			}
+			if (poll(&pfd, 1, 50) <= 0)
+				continue;
+			n = read(p[0], buf, sizeof(buf));
+			if (n <= 0)
+				break;
+			/* CR would be taken for a new line */
+			for (i = j = 0; i < n; i++)
+				if (buf[i] != '\r')
+					buf[j++] = buf[i];
+			bas_print(buf, j);
+		}
+		close(p[0]);
+	}
 	while (pid > 0 && waitpid(pid, &st, 0) < 0 && errno == EINTR)
 		;
-	if (raw)
+	if (inter) {
 		ustream_mode(unix_console, 1);
+		/* the screen is unknown now: clears it */
+		bas_print("\f", 1);
+	}
 	if (pid < 0)
 		bas_error(5);
 }
