@@ -1,0 +1,49 @@
+/*
+ * ebasic - the interface a port must provide. Nothing else from the
+ * platform is used by the core besides memcpy/memmove/memset/memcmp.
+ */
+#ifndef BAS_PORT_H
+#define BAS_PORT_H
+
+#include "bas_config.h"
+
+#define BAS_EOF      (-1)
+#define BAS_TIMEOUT  (-2)
+
+/* stream flags */
+#define BAS_STREAM_TTY   1   /* interactive VT100: screen editor, ^C polling */
+#define BAS_STREAM_CRLF  2   /* translate "\n" to "\r\n" on output */
+
+/* The console (UART, telnet socket, stdin/stdout...) */
+struct bas_stream {
+	/* returns a byte, BAS_EOF or BAS_TIMEOUT. timeout_ms < 0 waits
+	 * forever, 0 only polls.
+	 */
+	int  (*getch)(struct bas_stream *s, int timeout_ms);
+	int  (*write)(struct bas_stream *s, const void *buf, int len);
+	int flags;
+	void *priv;
+};
+
+/* time */
+unsigned long port_ms(void);              /* monotonic milliseconds */
+void port_sleep_ms(unsigned long ms);
+void port_yield(void);                    /* feed watchdogs, let other tasks run */
+
+/* flat file system: names only, no directories nor devices */
+void *port_fs_open(const char *name, const char *mode);  /* "r", "w", "a" */
+int   port_fs_read(void *f, void *buf, int len);         /* bytes read, 0 at EOF, <0 error */
+int   port_fs_write(void *f, const void *buf, int len);  /* bytes written, <0 error */
+long  port_fs_size(void *f);                             /* <0 if unknown */
+void  port_fs_close(void *f);
+int   port_fs_remove(const char *name);                  /* 0 on success */
+int   port_fs_rename(const char *from, const char *to);  /* 0 on success */
+/* calls cb() for each file; stops if cb() returns non-zero */
+int   port_fs_list(int (*cb)(void *arg, const char *name, long size), void *arg);
+
+#if BAS_PEEKPOKE
+int   port_peek(unsigned long addr);                     /* <0: illegal address */
+int   port_poke(unsigned long addr, int val);            /* <0: illegal address */
+#endif
+
+#endif

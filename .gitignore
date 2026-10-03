@@ -1,0 +1,5 @@
+*.o
+/ebasic
+/ebasic-nolibc
+/.uapi/
+/.size/

@@ -1,0 +1,18 @@
+ 0  12  23 
+ 1  5 
+ quoted, with comma |unquoted| 3.5 
+ 10  20 
+ 1 
+ 7  0 
+ 5 abab 99 
+ 3 
+str
+ 7  12 
+ 5 
+ 2  2  3 4
+ 18 
+ 0 |
+error 9 in 230 
+error 10 in 240 
+Ok
+[exit 0]

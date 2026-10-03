@@ -1,0 +1,350 @@
+/*
+ * ebasic - Unix port: time, flat file system in the current directory,
+ * PEEK/POKE on a simulated 64 kB memory, and console streams for stdio
+ * and telnet clients. It builds with a regular libc or with nolibc (see
+ * compat.h).
+ */
+#include "compat.h"
+#include "basic.h"
+#include "port_unix.h"
+
+/* ---- time ---- */
+
+unsigned long port_ms(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return ts.tv_sec * 1000UL + ts.tv_nsec / 1000000;
+}
+
+void port_sleep_ms(unsigned long ms)
+{
+	struct timespec ts;
+
+	ts.tv_sec = ms / 1000;
+	ts.tv_nsec = (ms % 1000) * 1000000;
+	while (nanosleep(&ts, &ts) && errno == EINTR)
+		;
+}
+
+void port_yield(void)
+{
+}
+
+/* ---- PEEK/POKE: there is nothing useful to poke on Unix, so a 64 kB
+ * memory is simulated, which is enough to run programs using it as a
+ * byte array.
+ */
+#if BAS_PEEKPOKE
+static unsigned char sim_mem[65536];
+
+int port_peek(unsigned long addr)
+{
+	return addr < sizeof(sim_mem) ? sim_mem[addr] : -1;
+}
+
+int port_poke(unsigned long addr, int val)
+{
+	if (addr >= sizeof(sim_mem))
+		return -1;
+	sim_mem[addr] = val;
+	return 0;
+}
+#endif
+
+/* ---- flat file system: plain files of the current directory ---- */
+
+/* files are file descriptors stored as fd+1 so that 0 is never valid */
+#define FD2H(fd) ((void *)(intptr_t)((fd) + 1))
+#define H2FD(h)  ((int)(intptr_t)(h) - 1)
+
+static int bad_name(const char *n)
+{
+	return !*n || strchr(n, '/') || !strcmp(n, ".") || !strcmp(n, "..");
+}
+
+void *port_fs_open(const char *name, const char *mode)
+{
+	struct stat st;
+	int flags, fd;
+
+	if (bad_name(name))
+		return NULL;
+	switch (mode[0]) {
+	case 'r': flags = O_RDONLY; break;
+	case 'w': flags = O_WRONLY | O_CREAT | O_TRUNC; break;
+	case 'a': flags = O_WRONLY | O_CREAT | O_APPEND; break;
+	default: return NULL;
+	}
+	fd = open(name, flags, 0666);
+	if (fd < 0)
+		return NULL;
+	if (fstat(fd, &st) || !S_ISREG(st.st_mode)) {
+		close(fd);
+		return NULL;
+	}
+	return FD2H(fd);
+}
+
+int port_fs_read(void *f, void *buf, int len)
+{
+	int n;
+
+	do
+		n = read(H2FD(f), buf, len);
+	while (n < 0 && errno == EINTR);
+	return n;
+}
+
+int port_fs_write(void *f, const void *buf, int len)
+{
+	const char *p = buf;
+	int done = 0, n;
+
+	while (done < len) {
+		n = write(H2FD(f), p + done, len - done);
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			return done ? done : -1;
+		done += n;
+	}
+	return done;
+}
+
+long port_fs_size(void *f)
+{
+	struct stat st;
+
+	return fstat(H2FD(f), &st) ? -1 : (long)st.st_size;
+}
+
+void port_fs_close(void *f)
+{
+	close(H2FD(f));
+}
+
+int port_fs_remove(const char *name)
+{
+	return bad_name(name) ? -1 : unlink(name);
+}
+
+int port_fs_rename(const char *from, const char *to)
+{
+	return (bad_name(from) || bad_name(to)) ? -1 : rename(from, to);
+}
+
+int port_fs_list(int (*cb)(void *arg, const char *name, long size), void *arg)
+{
+	struct dir_it *d = dir_open(".");
+	struct stat st;
+	const char *name;
+	char **names = NULL, **nn, *t;
+	int n = 0, i, j;
+
+	if (!d)
+		return -1;
+	while ((name = dir_next(d))) {
+		if (name[0] == '.' || stat(name, &st) || !S_ISREG(st.st_mode))
+			continue;
+		nn = realloc(names, (n + 1) * sizeof(*names));
+		if (!nn)
+			break;
+		names = nn;
+		names[n] = malloc(strlen(name) + 1);
+		if (!names[n])
+			break;
+		strcpy(names[n++], name);
+	}
+	dir_close(d);
+	/* insertion sort: directories are small */
+	for (i = 1; i < n; i++) {
+		t = names[i];
+		for (j = i; j > 0 && strcmp(names[j - 1], t) > 0; j--)
+			names[j] = names[j - 1];
+		names[j] = t;
+	}
+	for (i = 0; i < n; i++) {
+		if (!stat(names[i], &st) && cb(arg, names[i], st.st_size))
+			break;
+	}
+	for (i = 0; i < n; i++)
+		free(names[i]);
+	free(names);
+	return 0;
+}
+
+/* ---- TCP server for the telnet console ---- */
+
+static int wait_fd(int fd, int timeout_ms)
+{
+	struct pollfd p;
+	int r;
+
+	p.fd = fd;
+	p.events = POLLIN;
+	p.revents = 0;
+	do
+		r = poll(&p, 1, timeout_ms);
+	while (r < 0 && errno == EINTR);
+	return r;
+}
+
+int unix_tcp_listen(int port)
+{
+	struct sockaddr_in sa;
+	int one = 1, s = socket(AF_INET, SOCK_STREAM, 0);
+
+	if (s < 0)
+		return -1;
+	setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+	memset(&sa, 0, sizeof(sa));
+	sa.sin_family = AF_INET;
+	sa.sin_port = htons(port);
+	if (bind(s, (void *)&sa, sizeof(sa)) || listen(s, 4)) {
+		close(s);
+		return -1;
+	}
+	return s;
+}
+
+int unix_tcp_accept(int lsock, char *peer, int peerlen)
+{
+	struct sockaddr_in sa;
+	socklen_t sl = sizeof(sa);
+	uint32_t a;
+	int s = accept(lsock, (void *)&sa, &sl);
+
+	if (s >= 0 && peer) {
+		a = ntohl(sa.sin_addr.s_addr);
+		snprintf(peer, peerlen, "%u.%u.%u.%u:%u", (unsigned)(a >> 24), (unsigned)(a >> 16) & 255,
+		         (unsigned)(a >> 8) & 255, (unsigned)a & 255, (unsigned)ntohs(sa.sin_port));
+	}
+	return s;
+}
+
+/* ---- console streams ---- */
+
+static int us_getc(struct bas_stream *s, int timeout_ms)
+{
+	struct ustream *u = s->priv;
+	unsigned char ch;
+	int n;
+
+	for (;;) {
+		while (u->pos < u->len) {
+			ch = u->buf[u->pos++];
+			if (!u->telnet)
+				return ch;
+			/* strip telnet commands, and the LF or NUL after CR */
+			switch (u->tstate) {
+			case 0:
+				if (ch == 13)
+					u->tstate = 5;
+				if (ch != 255)
+					return ch;
+				u->tstate = 1;
+				break;
+			case 1:
+				if (ch == 255) {
+					u->tstate = 0;
+					return ch;
+				}
+				u->tstate = ch == 250 ? 3 : (ch >= 251 ? 2 : 0);
+				break;
+			case 2:
+				u->tstate = 0;
+				break;
+			case 3:
+				if (ch == 255)
+					u->tstate = 4;
+				break;
+			case 4:
+				u->tstate = ch == 240 ? 0 : 3;
+				break;
+			case 5:
+				u->tstate = 0;
+				if (ch != 10 && ch != 0)
+					u->pos--;
+				break;
+			}
+		}
+		n = wait_fd(u->in, timeout_ms);
+		if (n == 0)
+			return BAS_TIMEOUT;
+		if (n < 0)
+			return BAS_EOF;
+		n = read(u->in, u->buf, sizeof(u->buf));
+		if (n <= 0)
+			return BAS_EOF;
+		u->len = n;
+		u->pos = 0;
+	}
+}
+
+static int us_write(struct bas_stream *s, const void *buf, int len)
+{
+	struct ustream *u = s->priv;
+	const char *p = buf;
+	int done = 0, n;
+
+	while (done < len) {
+		n = u->telnet ? send(u->out, p + done, len - done, MSG_NOSIGNAL) : write(u->out, p + done, len - done);
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			return -1;
+		done += n;
+	}
+	return done;
+}
+
+void ustream_mode(struct ustream *u, int raw)
+{
+	struct termios t;
+
+	if (!u->tty)
+		return;
+	if (!raw) {
+		tcsetattr(u->in, TCSAFLUSH, &u->saved);
+		return;
+	}
+	t = u->saved;
+	/* keep OPOST so that "\n" is output as "\r\n" */
+	t.c_iflag &= ~(BRKINT | ICRNL | INPCK | ISTRIP | IXON);
+	t.c_lflag &= ~(ECHO | ICANON | IEXTEN | ISIG);
+	t.c_cflag |= CS8;
+	t.c_cc[VMIN] = 1;
+	t.c_cc[VTIME] = 0;
+	tcsetattr(u->in, TCSAFLUSH, &t);
+}
+
+void ustream_init_stdio(struct ustream *u, struct bas_stream *s)
+{
+	memset(u, 0, sizeof(*u));
+	memset(s, 0, sizeof(*s));
+	u->in = 0;
+	u->out = 1;
+	u->tty = isatty(0) && isatty(1) && !tcgetattr(0, &u->saved);
+	s->getch = us_getc;
+	s->write = us_write;
+	s->flags = u->tty ? BAS_STREAM_TTY : 0;
+	s->priv = u;
+}
+
+void ustream_init_telnet(struct ustream *u, struct bas_stream *s, int sock)
+{
+	/* IAC WILL ECHO, IAC WILL SUPPRESS-GO-AHEAD: character mode */
+	static const unsigned char nego[] = { 255, 251, 1, 255, 251, 3 };
+
+	memset(u, 0, sizeof(*u));
+	memset(s, 0, sizeof(*s));
+	u->in = u->out = sock;
+	u->telnet = 1;
+	s->getch = us_getc;
+	s->write = us_write;
+	s->flags = BAS_STREAM_TTY | BAS_STREAM_CRLF;
+	s->priv = u;
+	us_write(s, nego, sizeof(nego));
+}

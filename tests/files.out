@@ -1,0 +1,13 @@
+[line one]
+ 6 
+a, b| 42 -1.5 
+<appended>
+ 43 
+line
+renamed.txt   
+error 53 in 230 
+error 52 in 240 
+error 54 in 250 
+error 55 in 260 
+Ok
+[exit 0]

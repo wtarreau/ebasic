@@ -1,0 +1,48 @@
+/*
+ * ebasic - build-time configuration. Every value may be overridden with -D
+ * or by a port-specific header named by BAS_PORT_CONFIG.
+ */
+#ifndef BAS_CONFIG_H
+#define BAS_CONFIG_H
+
+#ifdef BAS_PORT_CONFIG
+#include BAS_PORT_CONFIG
+#endif
+
+#ifndef BAS_COLS
+#define BAS_COLS     80     /* max screen width kept in the shadow screen */
+#endif
+#ifndef BAS_ROWS
+#define BAS_ROWS     25     /* max screen height */
+#endif
+#ifndef BAS_VSTACK
+#define BAS_VSTACK   24     /* expression value stack entries */
+#endif
+#ifndef BAS_CSTACK
+#define BAS_CSTACK   20     /* FOR/GOSUB/WHILE nesting */
+#endif
+#ifndef BAS_DEPTH
+#define BAS_DEPTH    24     /* nested sub-expressions and FN calls */
+#endif
+#ifndef BAS_FILES
+#define BAS_FILES    4      /* files open at once (#1..#n), 0 disables */
+#endif
+#ifndef BAS_FBUF
+#define BAS_FBUF     32     /* buffer size per open file */
+#endif
+
+/* optional features */
+#ifndef BAS_DOUBLE
+#define BAS_DOUBLE   0      /* all floats are double instead of single */
+#endif
+#ifndef BAS_LIBM
+#define BAS_LIBM     0      /* use the libm for SIN, EXP, LOG... */
+#endif
+#ifndef BAS_LIBC_SETJMP
+#define BAS_LIBC_SETJMP 0   /* setjmp.h instead of __builtin_setjmp */
+#endif
+#ifndef BAS_PEEKPOKE
+#define BAS_PEEKPOKE 1      /* PEEK/POKE, via port_peek()/port_poke() */
+#endif
+
+#endif

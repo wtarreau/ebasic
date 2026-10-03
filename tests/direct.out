@@ -1,0 +1,94 @@
+Ok
+direct 2 
+Ok
+10 PRINT "ten"
+20 PRINT "twenty"
+30 PRINT "thirty"
+Ok
+10 PRINT "ten"
+30 PRINT "thirty"
+Ok
+25 PRINT "x" : REM keeps   spacing
+Ok
+10 PRINT "ten"
+Ok
+25 PRINT "x" : REM keeps   spacing
+30 PRINT "thirty"
+Ok
+15 PRINT "lower"; TAB(3); TOTAL
+Ok
+ten
+lower
+   0 
+x
+thirty
+Ok
+ 10 
+Ok
+ 1  2  3 
+Ok
+x
+thirty
+Ok
+ 0 
+Ok
+ten
+lower
+   0 
+x
+thirty
+Break in 40
+Ok
+after stop
+Ok
+Can't continue
+Ok
+Syntax error
+Ok
+Undefined line number
+Ok
+Undefined line number
+Ok
+Ok
+Ok
+Ok
+Ok
+10 PRINT "ten"
+15 PRINT "lower"; TAB(3); TOTAL
+25 PRINT "x" : REM keeps   spacing
+30 PRINT "thirty"
+40 STOP
+50 PRINT "after stop"
+Ok
+Ok
+Ok
+Ok
+10 A$ = "x"
+15 PRINT "lower"; TAB(3); TOTAL
+20 PRINT "merged"
+25 PRINT "x" : REM keeps   spacing
+30 PRINT "thirty"
+40 STOP
+50 PRINT "after stop"
+Ok
+prog.bas      two.bas       
+Ok
+File not found
+Ok
+Ok
+two.bas       
+Ok
+Ok
+[15]lower
+   0 
+[20]merged
+[25]x
+[30]thirty
+[40]
+Break in 40
+Ok
+Ok
+-1 
+Ok
+Ok
+[exit 0]

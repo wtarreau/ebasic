@@ -1,0 +1,48 @@
+PRINT "direct"; 1 + 1
+20 PRINT "twenty"
+10 PRINT "ten"
+30 PRINT "thirty"
+LIST
+20
+LIST
+25 PRINT "x" : REM keeps   spacing
+LIST 25
+LIST -10
+LIST 25-
+15 print "lower"; tab(3); total
+LIST 15
+RUN
+X = 5: PRINT X * 2
+FOR I = 1 TO 3: PRINT I;: NEXT
+GOTO 25
+PRINT UNDEFINED
+40 STOP
+50 PRINT "after stop"
+RUN
+CONT
+CONT
+PRINT 1 +
+GOTO 99
+99
+SAVE "prog"
+NEW
+LIST
+LOAD "prog"
+LIST
+10 A$ = "x"
+SAVE "two.bas"
+NEW
+20 PRINT "merged"
+MERGE "two"
+LIST
+FILES
+LOAD "nothing"
+KILL "prog.bas"
+FILES "*.bas"
+TRON
+RUN
+TROFF
+?FRE(0) > 1000
+CLEAR
+SYSTEM
+PRINT "not reached"

@@ -1,0 +1,27 @@
+10 REM data, arrays, user functions, types
+20 DIM M(2, 3), N%(4)
+30 FOR I = 0 TO 2: FOR J = 0 TO 3: M(I, J) = I * 10 + J: NEXT J, I
+40 PRINT M(0, 0); M(1, 2); M(2, 3)
+50 FOR I = 0 TO 4: READ N%(I): NEXT: PRINT N%(0); N%(4)
+60 READ A$, B$, C: PRINT A$; "|"; B$; "|"; C
+70 RESTORE 210: READ X, Y: PRINT X; Y
+80 RESTORE: READ X: PRINT X
+90 Q(3) = 7: PRINT Q(3); Q(10)
+100 DEF FNH(X, Y) = SQR(X * X + Y * Y)
+110 DEF FNS$(A$) = A$ + A$
+120 X = 99: PRINT FNH(3, 4); FNS$("ab"); X
+130 DEFINT I-K: I = 2.7: PRINT I
+140 DEFSTR S: S = "str": PRINT S
+150 SWAP M(1, 2), Q(3): PRINT M(1, 2); Q(3)
+160 ERASE Q: DIM Q(2): Q(2) = 5: PRINT Q(2)
+170 A = 1: A! = 2: A% = 3: A$ = "4": PRINT A; A!; A%; A$
+180 LONGVARIABLENAME = 5: TOTAL = 6: NSCORE = 7: PRINT LONGVARIABLENAME + TOTAL + NSCORE
+190 PRINT UNSET; UNSET$; "|"
+200 DATA 1, 2, 3, 4, 5, " quoted, with comma ", unquoted , 3.5
+210 DATA 10, 20: DATA 30
+220 ON ERROR GOTO 300
+230 PRINT M(3, 0)
+240 DIM M(1)
+250 READ X, Y, Z
+260 END
+300 PRINT "error"; ERR; "in"; ERL: RESUME NEXT

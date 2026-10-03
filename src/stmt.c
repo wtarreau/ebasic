@@ -1,0 +1,1256 @@
+/*
+ * ebasic - statements, the run loop, errors and the direct mode.
+ *
+ * The program is executed from its tokenized text. B.tp walks the current
+ * line B.line. The direct mode line is a record placed at the top of the
+ * arena with line number 65535, followed by an empty record, so that it is
+ * executed exactly like a program line (GOTO from it simply continues in
+ * the program).
+ */
+
+#define DLINE 262   /* room for the direct line at the top of the arena */
+
+static const uint8_t endrec[2];
+
+/* packed "<code><message>\0" */
+static const char errmsg[] =
+	"\1NEXT without FOR\0\2Syntax error\0\3RETURN without GOSUB\0"
+	"\4Out of DATA\0\5Illegal function call\0\6Overflow\0\7Out of memory\0"
+	"\10Undefined line number\0\11Subscript out of range\0"
+	"\12Duplicate Definition\0\13Division by zero\0\14Illegal direct\0"
+	"\15Type mismatch\0\16Out of string space\0\17String too long\0"
+	"\20String formula too complex\0\21Can't continue\0"
+	"\22Undefined user function\0\23No RESUME\0\24RESUME without error\0"
+	"\27Line buffer overflow\0\32FOR without NEXT\0\35WHILE without WEND\0"
+	"\36WEND without WHILE\0\64Bad file number\0\65File not found\0"
+	"\66Bad file mode\0\67File already open\0\71Device I/O Error\0"
+	"\72File already exists\0\75Disk full\0\76Input past end\0"
+	"\100Bad file name\0\102Direct statement in file\0\103Too many files\0";
+
+static int in_prog(void)
+{
+	return B.line != B.dline && B.line != endrec;
+}
+
+static void out_uint(unsigned n)
+{
+	char buf[12];
+
+	outs(buf, fmt_uint(buf, n, 10));
+}
+
+/* " in 120" for program lines */
+static void out_in(void)
+{
+	if (in_prog()) {
+		out_str(" in ");
+		out_uint(rd16(B.line + 1));
+	}
+	out_nl();
+}
+
+static void line_start(void)
+{
+	B.och = 0;
+	if (B.cx)
+		out_nl();
+}
+
+static void stop_run(void)
+{
+	B.line = B.tp = (uint8_t *)endrec;
+}
+
+static void err(int code)
+{
+	const char *m = errmsg;
+
+	B.err = code;
+	B.erl = in_prog() ? rd16(B.line + 1) : 65535;
+	B.sp = B.depth = 0;
+	if (B.running && B.onerr && !B.in_err && in_prog()) {
+		uint8_t *p = find_line(B.onerr);
+
+		if (*p && rd16(p + 1) == B.onerr) {
+			B.in_err = 1;
+			B.err_line = B.line;
+			B.err_stmt = B.stmt;
+			B.line = p;
+			B.tp = p + 3;
+			B.sep = 0;
+			LONGJMP(B.rj);
+		}
+	}
+	if (B.tf.h) {
+		port_fs_close(B.tf.h);
+		B.tf.h = NULL;
+	}
+	line_start();
+	while (*m && *m != code)
+		m += strlen(m) + 1;
+	out_str(*m ? m + 1 : "Unprintable error");
+	out_in();
+	B.running = B.in_err = 0;
+	B.cont_line = NULL;
+	LONGJMP(B.jb);
+}
+
+static void do_break(void)
+{
+	line_start();
+	out_str("Break");
+	if (in_prog()) {
+		B.cont_line = B.line;
+		B.cont_tp = B.stmt;
+	}
+	out_in();
+	stop_run();
+}
+
+/* ---- text helpers ---- */
+
+static unsigned linenum(void)
+{
+	unsigned n = 0;
+
+	if (!is_digit(peek()))
+		err(E_SYNTAX);
+	while (is_digit(*B.tp)) {
+		n = n * 10 + *B.tp++ - '0';
+		if (n > LMAX)
+			err(E_SYNTAX);
+	}
+	return n;
+}
+
+static void jump(unsigned n)
+{
+	B.line = goto_line(n);
+	B.tp = B.line + 3;
+	B.sep = 0;
+}
+
+/* skips to the end of the statement */
+static void skip_stmt(void)
+{
+	int c;
+
+	while ((c = *B.tp) && c != ':') {
+		B.tp++;
+		if (c == '"')
+			while (*B.tp && *B.tp++ != '"')
+				;
+	}
+}
+
+static void next_line(int code)
+{
+	B.line += *B.line;
+	if (!*B.line)
+		err(code);
+	B.tp = B.line + 3;
+}
+
+/* Skips to after the <close> token matching an <open> one (FOR/NEXT,
+ * WHILE/WEND), across lines. For NEXT, "NEXT J,I" closes two levels and
+ * B.tp is left on the variable of the level found.
+ */
+static void skip_block(int open, int close, int code)
+{
+	uint8_t *p;
+	int d = 1, c;
+
+	for (;;) {
+		c = *B.tp++;
+		if (!c || c == '\'' || c == T_REM) {
+			next_line(code);
+		} else if (c == '"' || c == T_DATA) {
+			B.tp--;
+			if (c == T_DATA)
+				B.tp++;
+			skip_stmt();
+		} else if (c == open)
+			d++;
+		else if (c == close) {
+			while (--d) {
+				if (close != T_NEXT)
+					break;
+				p = B.tp;
+				while (*p == ' ')
+					p++;
+				while (is_alnum(*p) || *p == '.' || *p == '$' || *p == '%' || *p == '!' || *p == '#')
+					p++;
+				if (*p != ',')
+					break;
+				B.tp = p + 1;
+			}
+			if (!d)
+				return;
+		}
+	}
+}
+
+/* ---- control stack ---- */
+
+static struct cse *cs_push(int type)
+{
+	struct cse *e;
+
+	if (B.csp >= BAS_CSTACK)
+		err(E_MEM);
+	e = &B.cs[B.csp++];
+	e->type = type;
+	e->tp = B.tp;
+	e->line = B.line;
+	return e;
+}
+
+static int for_done(const struct cse *e)
+{
+	if (e->vt == T_INT)
+		return e->step.i >= 0 ? e->var->i > e->lim.i : e->var->i < e->lim.i;
+	return e->step.f >= 0 ? e->var->f > e->lim.f : e->var->f < e->lim.f;
+}
+
+static void st_next(void);
+
+static void st_for(void)
+{
+	struct cse *e;
+	union slot *v, lim, step;
+	int t, i;
+
+	v = var_ref(1, &t);
+	if (t == T_STR)
+		err(E_TYPE);
+	expect('=');
+	expr();
+	assign(v, t);
+	expect(T_TO);
+	expr();
+	push_int(1);
+	if (accept(T_STEP)) {
+		B.sp--;
+		expr();
+	}
+	/* converts the limit and step to the variable's type */
+	assign(&step, t);
+	assign(&lim, t);
+	/* a FOR on the same variable replaces the previous one */
+	for (i = B.csp - 1; i >= 0; i--)
+		if (B.cs[i].type == CS_FOR && B.cs[i].var == v)
+			B.csp = i;
+	e = cs_push(CS_FOR);
+	e->var = v;
+	e->vt = t;
+	e->lim = lim;
+	e->step = step;
+	if (for_done(e)) {
+		B.csp--;
+		skip_block(T_FOR, T_NEXT, E_FORNEXT);
+		/* past our variable in the NEXT list */
+		if (is_alpha(peek()))
+			var_ref(0, &t);
+		if (accept(','))
+			st_next();
+	}
+}
+
+static void st_next(void)
+{
+	union slot *v;
+	struct cse *e;
+	int t, i;
+
+	do {
+		v = NULL;
+		if (is_alpha(peek()))
+			v = var_ref(0, &t);
+		for (i = B.csp - 1; i >= 0 && B.cs[i].type == CS_FOR; i--)
+			if (!v || B.cs[i].var == v)
+				break;
+		if (i < 0 || B.cs[i].type != CS_FOR)
+			err(E_NEXT);
+		B.csp = i + 1;
+		e = &B.cs[i];
+		v = e->var;
+		if (e->vt == T_INT) {
+			if (__builtin_add_overflow(v->i, e->step.i, &v->i))
+				err(E_OV);
+		} else
+			v->f += e->step.f;
+		if (!for_done(e)) {
+			B.tp = e->tp;
+			B.line = e->line;
+			return;
+		}
+		B.csp = i;
+	} while (accept(','));
+}
+
+/* ---- PRINT, INPUT ---- */
+
+static int out_col(void)
+{
+	return B.och ? och_file()->col : B.cx;
+}
+
+static void print_val(void)
+{
+	struct val *v = top();
+	char buf[32], *p;
+	unsigned n;
+
+	if (TYPE(v->t) == T_STR) {
+		p = (char *)top_str(&n);
+		outs(p, n);
+	} else {
+		n = v->t == T_INT ? fmt_int(buf, v->v.i) : fmt_num(buf, v->v.f);
+		if (*buf != '-')
+			outc(' ');
+		outs(buf, n);
+		outc(' ');
+	}
+	B.sp--;
+}
+
+static void st_print(void)
+{
+	int c, nl = 1, n;
+
+	if (accept('#')) {
+		file_out(eval_int());
+		expect(',');
+	}
+	for (;;) {
+		c = peek();
+		if (eos(c))
+			break;
+		nl = 0;
+		B.tp++;
+		if (c == ';')
+			continue;
+		if (c == ',') {
+			do
+				outc(' ');
+			while (out_col() % 14);
+			continue;
+		}
+		nl = 1;
+		if (c == T_TAB || c == T_SPC) {
+			expect('(');
+			n = eval_range(0, 255);
+			expect(')');
+			if (c == T_TAB && out_col() > --n)
+				out_nl();
+			while (c == T_TAB ? out_col() < n : n-- > 0)
+				outc(' ');
+			continue;
+		}
+		B.tp--;
+		expr();
+		print_val();
+	}
+	if (nl)
+		out_nl();
+	B.och = 0;
+}
+
+/* Parses one item of an INPUT line, a DATA statement or a file into the
+ * value stack: a quoted or unquoted string, or a number (an empty one is
+ * 0). Returns 0 if the item is followed by something else than <stop>,
+ * ',' or the end.
+ */
+static int parse_item(const uint8_t **pp, int t, int stop)
+{
+	const uint8_t *p = *pp, *q;
+	struct val *v;
+	int n, neg;
+
+	while (*p == ' ')
+		p++;
+	if (t == T_STR) {
+		if (*p == '"') {
+			q = ++p;
+			while (*p && *p != '"')
+				p++;
+			n = p - q;
+			if (*p)
+				p++;
+		} else {
+			q = p;
+			while (*p && *p != ',' && *p != stop)
+				p++;
+			for (n = p - q; n && q[n - 1] == ' '; n--)
+				;
+		}
+		push_bytes(q, n);
+	} else {
+		neg = *p == '-';
+		if (*p == '-' || *p == '+')
+			p++;
+		v = push(T_INT);
+		v->v.i = 0;
+		parse_num(&p, v);
+		if (neg) {
+			if (v->t == T_INT)
+				v->v.i = -v->v.i;
+			else
+				v->v.f = -v->v.f;
+		}
+	}
+	while (*p == ' ')
+		p++;
+	*pp = p;
+	return !*p || *p == ',' || *p == stop;
+}
+
+/* reads a line from the console for INPUT, ^C breaks the program */
+static int input_line(void)
+{
+	int n = con_line();
+
+	if (n == -1)
+		err(E_PASTEND);
+	if (n == -2) {
+		do_break();
+		B.sep = 0;
+	}
+	return n;
+}
+
+/* INPUT [;]["prompt";|,] vars and LINE INPUT [;]["prompt";] var */
+static void st_input(int line)
+{
+	const uint8_t *p, *prompt = NULL;
+	uint8_t *vars;
+	union slot *v;
+	int t, qm = !line, plen = 0, ok, more;
+
+	if (accept('#')) {
+		file_input(line);
+		return;
+	}
+	accept(';');
+	if (peek() == '"') {
+		prompt = ++B.tp;
+		while (*B.tp && *B.tp != '"')
+			B.tp++;
+		plen = B.tp - prompt;
+		if (*B.tp)
+			B.tp++;
+		if (accept(','))
+			qm = 0;
+		else
+			expect(';');
+	}
+	vars = B.tp;
+	for (;;) {
+		outs((const char *)prompt, plen);
+		if (qm)
+			outs("? ", 2);
+		if (input_line() < 0)
+			return;
+		B.tp = vars;
+		p = (const uint8_t *)B.lbuf;
+		if (line) {
+			v = var_ref(1, &t);
+			if (t != T_STR)
+				err(E_TYPE);
+			push_bytes(p, strlen(B.lbuf));
+			assign(v, t);
+			return;
+		}
+		do {
+			v = var_ref(1, &t);
+			ok = parse_item(&p, t, 0);
+			if (!ok) {
+				B.sp--;
+				break;
+			}
+			assign(v, t);
+			more = accept(',');
+			if (*p == ',')
+				p++;
+			else if (more)
+				ok = 0;
+		} while (ok && more);
+		if (ok && !*p)
+			return;
+		out_str("?Redo from start\n");
+	}
+}
+
+/* ---- DATA ---- */
+
+static void st_read(void)
+{
+	union slot *v;
+	uint8_t *save;
+	int t, c;
+
+	do {
+		v = var_ref(1, &t);
+		save = B.tp;
+		/* looks for the next item */
+		B.tp = B.data_tp ? B.data_tp : B.data_line + 3;
+		while (!B.data_in) {
+			if (!*B.data_line)
+				err(E_DATA);
+			c = *B.tp++;
+			if (c == '"') {
+				while (*B.tp && *B.tp++ != '"')
+					;
+			} else if (!c || c == T_REM || c == '\'') {
+				B.data_line += *B.data_line;
+				B.tp = B.data_line + 3;
+			} else if (c == T_DATA)
+				B.data_in = 1;
+		}
+		if (!parse_item((const uint8_t **)&B.tp, t, ':'))
+			err(E_SYNTAX);
+		if (!accept(','))
+			B.data_in = 0;
+		B.data_tp = B.tp;
+		B.tp = save;
+		assign(v, t);
+	} while (accept(','));
+}
+
+static void st_restore(void)
+{
+	B.data_line = is_digit(peek()) ? find_line(linenum()) : B.mem;
+	B.data_tp = NULL;
+	B.data_in = 0;
+}
+
+/* ---- program lines ---- */
+
+/* [a][-[b]] */
+static void get_range(unsigned *a, unsigned *b)
+{
+	*a = 0;
+	*b = LMAX;
+	if (is_digit(peek()))
+		*a = *b = linenum();
+	if (accept('-'))
+		*b = is_digit(peek()) ? linenum() : LMAX;
+}
+
+static void st_list(void)
+{
+	unsigned a, b;
+	uint8_t *p;
+
+	get_range(&a, &b);
+	for (p = find_line(a); *p && rd16(p + 1) <= b; p += *p) {
+		list_line(p);
+		if (poll_break())
+			break;
+	}
+}
+
+/* ---- the run loop ---- */
+
+static void st_run(void)
+{
+	unsigned n = 0;
+
+	if (peek() == '"') {
+		st_load(1);
+		return;
+	}
+	if (is_digit(peek()))
+		n = linenum();
+	clear_vars();
+	files_close();
+	B.line = n ? goto_line(n) : B.mem;
+	B.tp = B.line + 3;
+	B.sep = 0;
+	if (!*B.line)
+		stop_run();
+}
+
+static void st_if(void)
+{
+	int c, d = 0, cond;
+
+	expr();
+	cond = pop_num() != 0;
+	c = peek();
+	if (c != T_THEN && c != T_GOTO)
+		err(E_SYNTAX);
+	B.tp++;
+	if (!cond) {
+		/* looks for the matching ELSE on the line */
+		for (;;) {
+			c = *B.tp;
+			if (!c)
+				return;
+			B.tp++;
+			if (c == '"') {
+				while (*B.tp && *B.tp++ != '"')
+					;
+			} else if (c == T_REM || c == '\'') {
+				B.tp--;
+				return;
+			} else if (c == T_IF)
+				d++;
+			else if (c == T_ELSE && !d--)
+				break;
+		}
+	}
+	B.sep = 0;
+	if (is_digit(peek()))
+		jump(linenum());
+}
+
+static void st_on(void)
+{
+	unsigned n, i, l, target = 0;
+	int c;
+
+	if (accept(T_ERROR)) {
+		expect(T_GOTO);
+		B.onerr = linenum();
+		if (!B.onerr && B.in_err) {
+			B.in_err = 0;
+			err(B.err);
+		}
+		return;
+	}
+	n = eval_range(0, 255);
+	c = peek();
+	if (c != T_GOTO && c != T_GOSUB)
+		err(E_SYNTAX);
+	B.tp++;
+	for (i = 1;; i++) {
+		l = linenum();
+		if (i == n)
+			target = l;
+		if (!accept(','))
+			break;
+	}
+	if (!target)
+		return;
+	if (c == T_GOSUB)
+		cs_push(CS_GOSUB);
+	jump(target);
+}
+
+static void st_def(void)
+{
+	uint8_t name[NAMELEN];
+	union slot *fn;
+	int t, n;
+
+	if (!in_prog())
+		err(E_DIRECT);
+	expect(T_FN);
+	n = get_name(name, &t);
+	fn = var_get(V_FN | t, name, n, 1);
+	fn->i = B.tp - B.mem;
+	/* creates the parameters now so that calls never create variables */
+	if (accept('(')) {
+		do
+			var_ref(1, &t);
+		while (accept(','));
+		expect(')');
+	}
+	expect('=');
+	skip_stmt();
+}
+
+static void st_dim(void)
+{
+	uint8_t name[NAMELEN];
+	int32_t dim[MAXDIM];
+	int t, n, nd;
+
+	do {
+		n = get_name(name, &t);
+		expect('(');
+		nd = 0;
+		do {
+			if (nd == MAXDIM)
+				err(E_SUBS);
+			dim[nd++] = eval_int();
+		} while (accept(','));
+		expect(')');
+		if (ent_find(t, name, n, B.arrs, B.arr_end))
+			err(E_DUP);
+		arr_new(t, name, n, nd, dim);
+	} while (accept(','));
+}
+
+static void st_erase(void)
+{
+	uint8_t name[NAMELEN], *p;
+	int t, n, sz;
+
+	do {
+		n = get_name(name, &t);
+		p = ent_find(t, name, n, B.arrs, B.arr_end);
+		if (!p)
+			err(E_FUNC);
+		sz = ENT_SIZE(p);
+		memmove(p, p + sz, B.mem + B.arr_end - p - sz);
+		B.arr_end -= sz;
+	} while (accept(','));
+}
+
+static void st_swap(void)
+{
+	union slot *a, *b, tmp;
+	uint8_t *save = B.tp, *end;
+	int ta, tb;
+
+	var_ref(1, &ta);
+	expect(',');
+	b = var_ref(1, &tb);
+	if (ta != tb)
+		err(E_TYPE);
+	/* the second one may have moved the arrays */
+	end = B.tp;
+	B.tp = save;
+	a = var_ref(1, &ta);
+	B.tp = end;
+	tmp = *a;
+	*a = *b;
+	*b = tmp;
+}
+
+static void st_deftype(int t)
+{
+	int a, b;
+
+	do {
+		a = peek();
+		if (!is_alpha(a))
+			err(E_SYNTAX);
+		b = a;
+		B.tp++;
+		if (accept('-')) {
+			b = peek();
+			if (!is_alpha(b))
+				err(E_SYNTAX);
+			B.tp++;
+		}
+		for (; a <= b; a++)
+			B.deftype[a - 'A'] = t;
+	} while (accept(','));
+}
+
+static void st_resume(void)
+{
+	int c = peek();
+
+	if (!B.in_err)
+		err(E_RESUME);
+	B.in_err = 0;
+	if (is_digit(c) && c != '0') {
+		jump(linenum());
+		return;
+	}
+	B.line = B.err_line;
+	B.tp = B.err_stmt;
+	B.sep = 0;
+	if (c == T_NEXT) {
+		B.tp++;
+		skip_stmt();
+		B.sep = 1;
+	}
+}
+
+/* MID$(v$, start [, len]) = string */
+static void st_mid(void)
+{
+	union slot *v;
+	unsigned len, n, m;
+	int t;
+	uint8_t *p, *s;
+
+	expect('(');
+	v = var_ref(1, &t);
+	if (t != T_STR)
+		err(E_TYPE);
+	expect(',');
+	n = eval_range(1, 255);
+	m = 255;
+	if (accept(','))
+		m = eval_range(0, 255);
+	expect(')');
+	expect('=');
+	expr();
+	top_str(&len);
+	len = v->s.len;
+	if (n > len)
+		err(E_FUNC);
+	if (v->s.off < B.str_bot || v->s.off >= B.str_top) {
+		/* not in the string space: makes it a copy first */
+		p = str_alloc(len);
+		memcpy(p, B.mem + v->s.off, len);
+		v->s.off = p - B.mem;
+	}
+	s = top_str(&len);
+	if (m > len)
+		m = len;
+	if (m > v->s.len - n + 1)
+		m = v->s.len - n + 1;
+	memmove(B.mem + v->s.off + n - 1, s, m);
+	B.sp--;
+}
+
+static void st_sleep(void)
+{
+	unsigned long end;
+
+	if (eos(peek())) {
+		con_key(-1);
+		return;
+	}
+	end = port_ms() + (unsigned long)(eval_num() * 1000);
+	while ((long)(end - port_ms()) > 0) {
+		if (poll_break()) {
+			do_break();
+			return;
+		}
+		port_sleep_ms(10);
+	}
+}
+
+static void st_write(void)
+{
+	int c;
+
+	if (accept('#')) {
+		file_out(eval_int());
+		expect(',');
+	}
+	while (!eos(peek())) {
+		expr();
+		if (TYPE(top()->t) == T_STR) {
+			outc('"');
+			print_val();
+			outc('"');
+		} else {
+			char buf[32];
+			struct val *v = top();
+
+			outs(buf, v->t == T_INT ? fmt_int(buf, v->v.i) : fmt_num(buf, v->v.f));
+			B.sp--;
+		}
+		c = peek();
+		if (c == ',' || c == ';') {
+			B.tp++;
+			outc(',');
+		}
+	}
+	out_nl();
+	B.och = 0;
+}
+
+static void st_color(void)
+{
+	int f = -1, b = -1;
+
+	if (peek() != ',')
+		f = eval_range(0, 31);
+	if (accept(','))
+		b = eval_range(0, 15);
+	con_color(f, b);
+}
+
+static void st_locate(void)
+{
+	int r = B.cy + 1, c = B.cx + 1;
+
+	if (peek() != ',')
+		r = eval_range(1, B.rows);
+	if (accept(',') && !eos(peek()))
+		c = eval_range(1, B.cols);
+	while (accept(','))
+		expr(), B.sp--;
+	con_locate(r - 1, c - 1);
+}
+
+static void statement(int c)
+{
+	union slot *v;
+	struct cse *e;
+	int t;
+
+	switch (c) {
+	case T_END:
+		files_close();
+		B.cont_line = NULL;
+		stop_run();
+		break;
+	case T_STOP:
+		B.stmt = B.tp;
+		do_break();
+		break;
+	case T_FOR:
+		st_for();
+		break;
+	case T_NEXT:
+		st_next();
+		break;
+	case T_DATA:
+		skip_stmt();
+		break;
+	case T_INPUT:
+		st_input(0);
+		break;
+	case T_LINE:
+		expect(T_INPUT);
+		st_input(1);
+		break;
+	case T_DIM:
+		st_dim();
+		break;
+	case T_READ:
+		st_read();
+		break;
+	case T_LET:
+		v = var_ref(1, &t);
+		expect('=');
+		expr();
+		assign(v, t);
+		break;
+	case T_GOTO:
+		jump(linenum());
+		break;
+	case T_RUN:
+		st_run();
+		break;
+	case T_IF:
+		st_if();
+		break;
+	case T_RESTORE:
+		st_restore();
+		break;
+	case T_GOSUB:
+		t = linenum();
+		cs_push(CS_GOSUB);
+		jump(t);
+		break;
+	case T_RETURN:
+		while (B.csp && B.cs[B.csp - 1].type != CS_GOSUB)
+			B.csp--;
+		if (!B.csp)
+			err(E_RETURN);
+		e = &B.cs[--B.csp];
+		if (is_digit(peek()))
+			jump(linenum());
+		else {
+			B.tp = e->tp;
+			B.line = e->line;
+		}
+		break;
+	case T_REM:
+		while (*B.tp)
+			B.tp++;
+		break;
+	case T_PRINT:
+		st_print();
+		break;
+	case T_CLEAR:
+		while (!eos(peek()))
+			B.tp++;
+		files_close();
+		clear_vars();
+		break;
+	case T_LIST:
+		st_list();
+		break;
+	case T_NEW:
+		files_close();
+		prog_new();
+		stop_run();
+		break;
+	case T_ON:
+		st_on();
+		break;
+	case T_DEF:
+		st_def();
+		break;
+#if BAS_PEEKPOKE
+	case T_POKE:
+		t = eval_int();
+		expect(',');
+		if (port_poke((unsigned long)t, eval_range(0, 255)) < 0)
+			err(E_FUNC);
+		break;
+#endif
+	case T_CONT:
+		if (!B.cont_line)
+			err(E_CONT);
+		B.line = B.cont_line;
+		B.tp = B.cont_tp;
+		B.sep = 0;
+		break;
+	case T_CLS:
+		con_cls();
+		break;
+	case T_LOCATE:
+		st_locate();
+		break;
+	case T_COLOR:
+		st_color();
+		break;
+	case T_BEEP:
+		outc(7);
+		break;
+	case T_TRON:
+	case T_TROFF:
+		B.trace = c == T_TRON;
+		break;
+	case T_SYSTEM:
+		B.quit = 1;
+		stop_run();
+		break;
+	case T_WHILE:
+		expr();
+		if (pop_num() != 0) {
+			e = cs_push(CS_WHILE);
+			e->tp = B.stmt;
+		} else
+			skip_block(T_WHILE, T_WEND, E_WHILE);
+		break;
+	case T_WEND:
+		if (!B.csp || B.cs[B.csp - 1].type != CS_WHILE)
+			err(E_WEND);
+		e = &B.cs[--B.csp];
+		B.tp = e->tp;
+		B.line = e->line;
+		B.sep = 0;
+		break;
+	case T_SWAP:
+		st_swap();
+		break;
+	case T_ERASE:
+		st_erase();
+		break;
+	case T_RANDOMIZE:
+		B.seed = eos(peek()) ? port_ms() : (uint32_t)(eval_num() * 1000) * 2654435761u;
+		B.seed |= 1;
+		break;
+	case T_ERROR:
+		err(eval_range(1, 255));
+	case T_RESUME:
+		st_resume();
+		break;
+	case T_DEFINT:
+		st_deftype(T_INT);
+		break;
+	case T_DEFSNG:
+	case T_DEFDBL:
+		st_deftype(T_SNG);
+		break;
+	case T_DEFSTR:
+		st_deftype(T_STR);
+		break;
+	case T_WRITE:
+		st_write();
+		break;
+	case T_SLEEP:
+		st_sleep();
+		break;
+	case T_MIDS:
+		st_mid();
+		break;
+	case T_OPEN:
+		st_open();
+		break;
+	case T_CLOSE:
+		st_close();
+		break;
+	case T_LOAD:
+	case T_MERGE:
+		st_load(c == T_MERGE ? 2 : 0);
+		break;
+	case T_SAVE:
+		st_save();
+		break;
+	case T_FILES:
+		st_files();
+		break;
+	case T_KILL:
+	case T_NAME:
+		st_kill(c);
+		break;
+	default:
+		err(E_SYNTAX);
+	}
+}
+
+static void stmt_loop(void)
+{
+	int c;
+
+	B.running = 1;
+	SETJMP(B.rj);
+	for (;;) {
+		c = peek();
+		if (c == ':') {
+			B.tp++;
+			B.sep = 0;
+			continue;
+		}
+		if (eos(c)) {
+			if (!B.line[*B.line]) {
+				/* end of the program, or END/STOP/break */
+				if (B.line != endrec)
+					B.cont_line = NULL;
+				break;
+			}
+			B.line += *B.line;
+			B.tp = B.line + 3;
+			B.sep = 0;
+			if (B.trace) {
+				outc('[');
+				out_uint(rd16(B.line + 1));
+				outc(']');
+			}
+			continue;
+		}
+		if (B.sep)
+			err(E_SYNTAX);
+		B.stmt = B.tp;
+		if (poll_break()) {
+			do_break();
+			break;
+		}
+		B.sep = 1;
+		if (c >= 0x80) {
+			B.tp++;
+			statement(c);
+		} else {
+			statement(T_LET);
+		}
+	}
+	B.running = 0;
+}
+
+/* ---- direct mode ---- */
+
+/* a typed line or a line of a program file: stored if it starts with a
+ * number, otherwise executed if <exec>.
+ */
+static void do_line(const char *s, int exec)
+{
+	unsigned n = 0;
+	int len;
+
+	while (*s == ' ')
+		s++;
+	if (is_digit(*s)) {
+		while (is_digit(*s)) {
+			n = n * 10 + *s++ - '0';
+			if (n > LMAX)
+				err(E_SYNTAX);
+		}
+		if (*s == ' ')
+			s++;
+		len = crunch(s);
+		while (len && B.cbuf[len - 1] == ' ')
+			len--;
+		store_line(n, B.cbuf, len);
+		B.noprompt = 1;
+		return;
+	}
+	if (!exec)
+		err(*s ? E_DIRSTMT : 0);
+	len = crunch(s);
+	if (len > 255 - 4)
+		err(E_LBUF);
+	B.dline[0] = len + 4;
+	B.dline[1] = B.dline[2] = 0xff;
+	memcpy(B.dline + 3, B.cbuf, len);
+	B.dline[3 + len] = 0;
+	B.dline[4 + len] = 0;
+	B.line = B.dline;
+	B.tp = B.dline + 3;
+	B.sep = 0;
+	stmt_loop();
+}
+
+int bas_repl(void)
+{
+	int n;
+
+	B.quit = 0;
+	if (B.tty) {
+		out_str("ebasic 0.1\n");
+		out_uint(mem_free());
+		out_str(" Bytes free\n");
+	}
+	out_str("Ok\n");
+	for (;;) {
+		if (!SETJMP(B.jb)) {
+			B.noprompt = 0;
+			n = con_line();
+			if (n == -1)
+				break;
+			if (n == -2)
+				continue;
+			do_line(B.lbuf, 1);
+			if (B.noprompt)
+				continue;
+		}
+		if (B.quit)
+			break;
+		line_start();
+		out_str("Ok\n");
+	}
+	con_flush();
+	return B.quit;
+}
+
+void bas_run(void)
+{
+	if (!SETJMP(B.jb))
+		do_line("RUN", 1);
+	con_flush();
+}
+
+int bas_load(const char *text, int len)
+{
+	int n;
+
+	if (SETJMP(B.jb)) {
+		con_flush();
+		return -1;
+	}
+	prog_new();
+	while (len > 0) {
+		for (n = 0; n < len && text[n] != '\n'; n++)
+			;
+		load_text_line(text, n);
+		text += n + 1;
+		len -= n + 1;
+	}
+	return 0;
+}
+
+int bas_init(void *arena, unsigned int size, struct bas_stream *con)
+{
+	if (size < 1024 || size > 65535)
+		return -1;
+	memset(&B, 0, sizeof(B));
+	B.mem = arena;
+	B.size = size;
+	B.str_top = size - DLINE;
+	B.dline = B.mem + B.str_top;
+	B.seed = 1;
+	bas_console(con);
+	prog_new();
+	return 0;
+}
+
+void bas_console(struct bas_stream *con)
+{
+	B.con = con;
+	con_init();
+}

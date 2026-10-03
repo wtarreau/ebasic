@@ -1,0 +1,351 @@
+/*
+ * ebasic - files: LOAD, SAVE, MERGE, FILES, KILL, NAME, and sequential
+ * files (OPEN, CLOSE, PRINT #, WRITE #, INPUT #, LINE INPUT #, EOF, LOF).
+ * Programs are stored as text, as with GW-BASIC's SAVE "name",A.
+ */
+
+static struct bfile *och_file(void)
+{
+	return B.och < 0 ? &B.tf : &B.files[B.och - 1];
+}
+
+static int file_getc(struct bfile *f)
+{
+	int n;
+
+	if (f->pos == f->len) {
+		n = port_fs_read(f->h, f->buf, sizeof(f->buf));
+		if (n <= 0)
+			return -1;
+		f->len = n;
+		f->pos = 0;
+	}
+	return f->buf[f->pos++];
+}
+
+static void file_flush(struct bfile *f)
+{
+	int n = f->len;
+
+	f->len = 0;
+	if (n && port_fs_write(f->h, f->buf, n) != n)
+		err(E_DISKFULL);
+}
+
+static void file_putc(struct bfile *f, int c)
+{
+	f->col = c == '\n' ? 0 : f->col + 1;
+	f->buf[f->len++] = c;
+	if (f->len == sizeof(f->buf))
+		file_flush(f);
+}
+
+static void file_close(struct bfile *f)
+{
+	void *h = f->h;
+
+	if (!h)
+		return;
+	if (f->mode != 'I')
+		file_flush(f);
+	f->h = NULL;
+	port_fs_close(h);
+}
+
+static void files_close(void)
+{
+	int i;
+
+	for (i = 0; i < BAS_FILES; i++)
+		file_close(&B.files[i]);
+}
+
+/* opens <name> into f with mode 'I', 'O' or 'A' */
+static void file_open(struct bfile *f, const char *name, int mode)
+{
+	if (f->h)
+		err(E_FOPEN);
+	f->h = port_fs_open(name, mode == 'I' ? "r" : mode == 'O' ? "w" : "a");
+	if (!f->h)
+		err(mode == 'I' ? E_NOFILE : E_FNAME);
+	f->mode = mode;
+	f->pos = f->len = f->col = 0;
+}
+
+/* open file #n, of mode 'I' for reading or 'O' for writing, any if 0 */
+static struct bfile *file_get(int n, int mode)
+{
+	struct bfile *f;
+
+	if (n < 1 || n > BAS_FILES || !(f = &B.files[n - 1])->h)
+		err(E_FILENUM);
+	if (mode && (mode == 'I') != (f->mode == 'I'))
+		err(E_FMODE);
+	return f;
+}
+
+static void file_out(int n)
+{
+	file_get(n, 'O');
+	B.och = n;
+}
+
+static num file_func(int fn, int n)
+{
+	struct bfile *f = file_get(n, 0);
+	long sz;
+
+	if (fn == T_EOF) {
+		if (f->mode != 'I')
+			return 0;
+		if (f->pos == f->len) {
+			if (file_getc(f) < 0)
+				return -1;
+			f->pos--;
+		}
+		return 0;
+	}
+	sz = port_fs_size(f->h);
+	return sz < 0 ? 0 : sz + (f->mode == 'I' ? 0 : f->len);
+}
+
+/* evaluates a file name into buf, adding ".bas" if <ext> and no '.' */
+static char *file_name(char *buf, int ext)
+{
+	unsigned n;
+	uint8_t *p;
+
+	expr();
+	p = top_str(&n);
+	B.sp--;
+	if (!n || n > 32 || memchr(p, 0, n))
+		err(E_FNAME);
+	memcpy(buf, p, n);
+	buf[n] = 0;
+	if (ext && !memchr(p, '.', n))
+		memcpy(buf + n, ".bas", 5);
+	return buf;
+}
+
+/* reads a line of f into B.lbuf, returns its length or -1 at the end */
+static int file_line(struct bfile *f)
+{
+	int c, n = 0;
+
+	c = file_getc(f);
+	if (c < 0)
+		return -1;
+	for (; c >= 0 && c != '\n'; c = file_getc(f))
+		if (c != '\r' && n < LINE_MAX)
+			B.lbuf[n++] = c;
+	B.lbuf[n] = 0;
+	return n;
+}
+
+/* INPUT #n, vars / LINE INPUT #n, var$ */
+static void file_input(int line)
+{
+	struct bfile *f = file_get(eval_int(), 'I');
+	const uint8_t *p;
+	union slot *v;
+	int t, c, n, q;
+
+	expect(',');
+	do {
+		v = var_ref(1, &t);
+		if (line) {
+			if (t != T_STR)
+				err(E_TYPE);
+			if ((n = file_line(f)) < 0)
+				err(E_PASTEND);
+			push_bytes(B.lbuf, n);
+			assign(v, t);
+			return;
+		}
+		/* fields end with ',' or a new line, outside quotes */
+		do
+			c = file_getc(f);
+		while (c == ' ' || c == '\r' || c == '\n');
+		if (c < 0)
+			err(E_PASTEND);
+		for (n = q = 0; c >= 0 && (q || (c != ',' && c != '\n' && (c != ' ' || t == T_STR))); c = file_getc(f)) {
+			q ^= c == '"';
+			if (c != '\r' && n < LINE_MAX)
+				B.lbuf[n++] = c;
+		}
+		B.lbuf[n] = 0;
+		p = (const uint8_t *)B.lbuf;
+		parse_item(&p, t, 0);
+		assign(v, t);
+	} while (accept(','));
+}
+
+/* OPEN "name" FOR INPUT|OUTPUT|APPEND AS [#]n, or OPEN "I|O|A", [#]n, "name" */
+static void st_open(void)
+{
+	char name[40];
+	int mode, n, c;
+
+	file_name(name, 0);
+	if (accept(T_FOR)) {
+		c = peek();
+		mode = c == T_INPUT ? 'I' : c == T_OUTPUT ? 'O' : c == T_APPEND ? 'A' : 0;
+		if (!mode)
+			err(E_SYNTAX);
+		B.tp++;
+		expect(T_AS);
+		accept('#');
+		n = eval_int();
+	} else {
+		mode = name[0] & ~32;
+		if (name[1] || (mode != 'I' && mode != 'O' && mode != 'A'))
+			err(E_FMODE);
+		expect(',');
+		accept('#');
+		n = eval_int();
+		expect(',');
+		file_name(name, 0);
+	}
+	if (n < 1 || n > BAS_FILES)
+		err(E_FILENUM);
+	file_open(&B.files[n - 1], name, mode);
+}
+
+static void st_close(void)
+{
+	if (eos(peek()))
+		files_close();
+	else
+		do {
+			accept('#');
+			file_close(file_get(eval_int(), 0));
+		} while (accept(','));
+}
+
+/* a program line from a file: CR and empty lines are ignored */
+static void load_text_line(const char *s, int n)
+{
+	if (n > LINE_MAX)
+		err(E_LBUF);
+	memcpy(B.lbuf, s, n);
+	while (n && (B.lbuf[n - 1] == '\r' || B.lbuf[n - 1] == ' '))
+		n--;
+	B.lbuf[n] = 0;
+	if (n)
+		do_line(B.lbuf, 0);
+}
+
+/* LOAD "name"[,R] (mode 0), RUN "name" (1), MERGE "name" (2) */
+static void st_load(int mode)
+{
+	char name[40];
+	int n;
+
+	file_name(name, 1);
+	if (mode != 2 && accept(',')) {
+		expect('R');
+		mode = 1;
+	}
+	file_open(&B.tf, name, 'I');
+	if (mode != 2) {
+		files_close();
+		prog_new();
+	}
+	while ((n = file_line(&B.tf)) >= 0)
+		load_text_line(B.lbuf, n);
+	file_close(&B.tf);
+	B.noprompt = 0;
+	stop_run();
+	if (mode == 1) {
+		B.tp = (uint8_t *)"";
+		statement(T_RUN);
+	}
+}
+
+static void st_save(void)
+{
+	char name[40];
+	uint8_t *p;
+
+	file_name(name, 1);
+	if (accept(','))
+		expect('A');
+	file_open(&B.tf, name, 'O');
+	B.och = -1;
+	for (p = B.mem; *p; p += *p)
+		list_line(p);
+	B.och = 0;
+	file_close(&B.tf);
+}
+
+/* glob with '*' and '?', backtracking on the last '*' only */
+static int match(const char *p, const char *s)
+{
+	const char *bp = NULL, *bs = NULL;
+
+	while (*s) {
+		if (*p == '*') {
+			bp = ++p;
+			bs = s;
+		} else if (*p == '?' || *p == *s) {
+			p++;
+			s++;
+		} else if (bp) {
+			p = bp;
+			s = ++bs;
+		} else
+			return 0;
+	}
+	while (*p == '*')
+		p++;
+	return !*p;
+}
+
+static const char *files_pat;
+
+static int files_cb(void *arg, const char *name, long size)
+{
+	(void)arg;
+	(void)size;
+	if (match(files_pat, name)) {
+		if (B.cx + strlen(name) >= B.cols)
+			out_nl();
+		out_str(name);
+		do
+			outc(' ');
+		while (B.cx % 14);
+	}
+	return poll_break();
+}
+
+static void st_files(void)
+{
+	char pat[40];
+
+	files_pat = eos(peek()) ? "*" : file_name(pat, 0);
+	port_fs_list(files_cb, NULL);
+	line_start();
+}
+
+/* KILL "name", NAME "old" AS "new" */
+static void st_kill(int c)
+{
+	char a[40], b[40];
+	void *h;
+
+	file_name(a, 0);
+	if (c == T_KILL) {
+		if (port_fs_remove(a))
+			err(E_NOFILE);
+		return;
+	}
+	expect(T_AS);
+	file_name(b, 0);
+	h = port_fs_open(b, "r");
+	if (h) {
+		port_fs_close(h);
+		err(E_EXISTS);
+	}
+	if (port_fs_rename(a, b))
+		err(E_NOFILE);
+}

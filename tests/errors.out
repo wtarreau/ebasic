@@ -1,0 +1,18 @@
+error 11 at 30 
+next
+error 5 at 50 
+error 13 at 60 
+error 8 at 70 
+error 3 at 80 
+error 1 at 90 
+error 5 at 100 
+error 200 at 110 
+error 3 at 120 
+try 1 
+try 2 
+try 3 
+done retries
+now fatal
+Division by zero in 180
+Ok
+[exit 0]
