@@ -2,7 +2,7 @@
 30 RANDOMIZE TIMER
 40 DIM D%(51), H%(4), K%(4), N%(12), R$(12), S$(3), PN$(9), PV(9)
 50 FOR I = 0 TO 12: READ R$(I): NEXT
-60 FOR I = 0 TO 3: S$(I) = MID$("SHDC", I + 1, 1)
+60 FOR I = 0 TO 3: S$(I) = CHR$(VAL(MID$("6345", I + 1, 1))): REM the PC's suits
 70 NEXT
 80 FOR I = 1 TO 9: READ PN$(I), PV(I): NEXT
 90 DATA 2, 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A
@@ -77,7 +77,7 @@
 8855 LOCATE 20, 9 + I * 13: IF K%(I) THEN COLOR 14, 4: PRINT "  HELD   "; ELSE COLOR 15, 2: PRINT SPACE$(9);
 8860 COLOR 15, 2: RETURN
 8870 REM ---- back of a card at column X
-8875 COLOR 15, 1: FOR J = 0 TO 4: LOCATE 14 + J, X: IF J MOD 2 THEN PRINT "\/\/\/\/\"; ELSE PRINT "/\/\/\/\/";
+8875 COLOR 15, 1: FOR J = 0 TO 4: LOCATE 14 + J, X: PRINT STRING$(9, 177);
 8880 NEXT: COLOR 15, 2: RETURN
 8900 REM ---- clears the message line
 8910 LOCATE 23, 3: COLOR 15, 2: PRINT SPACE$(76);: LOCATE 23, 3: RETURN

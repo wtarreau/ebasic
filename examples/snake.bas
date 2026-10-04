@@ -49,12 +49,12 @@
 8010 COLOR 0, CO: LOCATE Y + 3, X * 2 + 5: PRINT "  ";: RETURN
 8100 REM ---- puts food on a free cell
 8110 FX = INT(RND * 36): FY = INT(RND * 19): IF G%(FX, FY) THEN 8110
-8120 G%(FX, FY) = 2: COLOR 12, 0: LOCATE FY + 3, FX * 2 + 5: PRINT "()";: RETURN
+8120 G%(FX, FY) = 2: COLOR 12, 0: LOCATE FY + 3, FX * 2 + 5: PRINT CHR$(3); CHR$(3);: RETURN
 8200 REM ---- score
 8210 COLOR 14, 0: LOCATE 1, 3: PRINT USING "Score #####    Length ###    Best #####"; SC; LN; HS;: RETURN
 8300 REM ---- removes the tail
 8310 G%(XS%(TP), YS%(TP)) = 0: X = XS%(TP): Y = YS%(TP): CO = 0: GOSUB 8000: TP = (TP + 1) MOD 700: RETURN
 8400 REM ---- redraws the cells under the PAUSED label
 8410 Y = 9: FOR X = 15 TO 18: CO = 0: IF G%(X, Y) = 1 THEN CO = 2: IF X = HX AND Y = HY THEN CO = 6
-8420 IF G%(X, Y) = 2 THEN COLOR 12, 0: LOCATE Y + 3, X * 2 + 5: PRINT "()"; ELSE GOSUB 8000
+8420 IF G%(X, Y) = 2 THEN COLOR 12, 0: LOCATE Y + 3, X * 2 + 5: PRINT CHR$(3); CHR$(3); ELSE GOSUB 8000
 8430 NEXT: RETURN

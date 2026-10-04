@@ -2,7 +2,7 @@
 30 RANDOMIZE TIMER
 40 DIM D%(51), P%(11), Q%(11), R$(12), S$(3)
 50 FOR I = 0 TO 12: READ R$(I): NEXT
-60 FOR I = 0 TO 3: S$(I) = MID$("SHDC", I + 1, 1)
+60 FOR I = 0 TO 3: S$(I) = CHR$(VAL(MID$("6345", I + 1, 1))): REM the PC's suits
 70 NEXT
 80 DATA 2, 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A
 90 M = 100: GOSUB 9000: PRINT CHR$(27); "[?25l";
@@ -68,7 +68,7 @@
 8750 IF T > 21 AND AC > 0 THEN T = T - 10: AC = AC - 1: GOTO 8750
 8760 RETURN
 8800 REM ---- draws card C at Y, X (C < 0: its back)
-8810 IF C < 0 THEN COLOR 15, 1: LOCATE Y, X: PRINT "/\/\/\";: LOCATE Y + 1, X: PRINT "\/\/\/";: LOCATE Y + 2, X: PRINT "/\/\/\";: COLOR 15, 2: RETURN
+8810 IF C < 0 THEN COLOR 15, 1: FOR J = 0 TO 2: LOCATE Y + J, X: PRINT STRING$(6, 177);: NEXT: COLOR 15, 2: RETURN
 8820 SU = C \ 13: IF SU = 1 OR SU = 2 THEN COLOR 4, 7 ELSE COLOR 0, 7
 8830 RK$ = R$(C MOD 13): LOCATE Y, X: PRINT LEFT$(RK$ + "      ", 6);
 8840 LOCATE Y + 1, X: PRINT "  "; S$(SU); "   ";: LOCATE Y + 2, X: PRINT RIGHT$("      " + RK$, 6);
