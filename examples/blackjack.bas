@@ -70,7 +70,7 @@
 8800 REM ---- draws card C at Y, X: its face in a single frame, its back (C < 0) in a double one
 8810 IF C >= 0 THEN 8820
 8812 COLOR 15, 1: LOCATE Y, X: PRINT CHR$(201); STRING$(5, 205); CHR$(187);
-8814 FOR J = 1 TO 3: LOCATE Y + J, X: PRINT CHR$(186); STRING$(5, 176); CHR$(186);: NEXT
+8814 FOR J = 1 TO 3: LOCATE Y + J, X: PRINT CHR$(186); MID$("/\/\/\/\", 1 + J MOD 2, 5); CHR$(186);: NEXT
 8816 LOCATE Y + 4, X: PRINT CHR$(200); STRING$(5, 205); CHR$(188);: COLOR 15, 2: RETURN
 8820 SU = C \ 13: F = 0: IF SU = 1 OR SU = 2 THEN F = 4
 8830 RK$ = R$(C MOD 13): COLOR 0, 7: LOCATE Y, X: PRINT CHR$(218); STRING$(5, 196); CHR$(191);: LOCATE Y + 4, X: PRINT CHR$(192); STRING$(5, 196); CHR$(217);
