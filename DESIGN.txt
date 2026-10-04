@@ -235,14 +235,26 @@ consecutive listed lines can be edited in turn.
     pressed on another line.
   - Escape sequences printed by programs (colors...) are passed through
     without being put in the copy.
-  - A character is one byte and one cell, as on ISO-8859-1 terminals:
-    ASCII and 0xA0-0xFF are printable (and can be typed), the C1
-    controls 0x80-0x9F are dropped since some terminals act on them.
-    Multi-byte encodings (UTF-8) were tried first, with one cell per
-    character, but a terminal not decoding them showed each byte and the
-    copy no longer matched the screen; keeping exactly one byte per column
-    is the only assumption that holds for every terminal, so choosing the
-    proper terminal settings is left to the user.
+  - A character is one byte of CP437 and one cell (charset.c). Programs,
+    strings and the shadow screen only contain CP437, so LEN, MID$ and the
+    columns always agree; the console translates to the terminal's set
+    (UTF-8, ISO-8859-1, or none for CP437 terminals) in con_text() on
+    output and con_getc() on input. Printing UTF-8 directly with one cell
+    per character was tried first: terminals not decoding it showed each
+    byte and the copy no longer matched the screen. Translating at the
+    edge keeps one byte per column whatever the terminal.
+  - The terminal's set is detected at first use, after the size probe:
+    an e acute is printed in UTF-8 and the cursor position asked again; a
+    UTF-8 terminal moved one column, a single-byte one two. The screen is
+    cleared afterwards, which hides the probe. CHARSET overrides it.
+  - The glyphs of the control codes (smileys, suits...) are characters
+    except for the codes the console acts on. Typed through UTF-8, such a
+    character has the code of a control key (a heart is ^C), so con_getc()
+    returns it with K_GLYPH to tell it from the key.
+  - Unknown characters become 0xff (a non-breaking space in CP437, which
+    programs hardly use), shown as '?'. The table maps 160 codes to
+    Unicode (320 bytes); BAS_CHARSET=0 removes it all, e.g. for a local
+    display drawing CP437 itself.
   - Keys typed while a program runs are polled every 50 ms for ^C and the
     others kept for INKEY$ and INPUT, up to 16; beyond, polling stops
     reading so that the rest stays in the stream instead of being lost.
@@ -314,9 +326,9 @@ screen editor (~2.7 kB), PRINT USING (1.4 kB) and the error messages
     would speed up big programs if needed.
   - No random access files, no CHAIN, no DATE$/TIME$ (ports may add
     them as extensions).
-  - Characters are single bytes (ISO-8859-1): UTF-8 text printed by
-    programs or SHELL commands takes more columns on a UTF-8 terminal
-    than in the shadow screen.
+  - Box drawing characters are "ambiguous width" in Unicode: terminals
+    set up for CJK locales draw them on two columns, which breaks the
+    layout. Characters missing from CP437 (e.g. the euro sign) become '?'.
   - Possible extensions: ESP8266/ESP32 ports (UART and telnet consoles,
     LittleFS, GPIO/ADC/Wi-Fi extensions), an autorun program, more
     keys in the editor (word moves).

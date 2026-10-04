@@ -295,7 +295,7 @@ def main():
     check(rows[2:4] == ["Ok", "BAUDRATE"] and rows[4] == "9600", t, "BAUDRATE")
 
     # SHELL output goes to the screen copy: a printed line can be entered
-    t.send("\x15CLS\rSHELL \"echo 'PRINT 6*7'; printf '\\351t\\351\\n'\"\r")
+    t.send("\x15CLS\rSHELL \"echo 'PRINT 6*7'; printf '\\303\\251t\\303\\251\\n'\"\r")
     t.wait("Ok")
     check(t.scr.text()[3] == "\u00e9t\u00e9", t, "ISO-8859-1 output")
     r = t.row_of("PRINT 6*7")

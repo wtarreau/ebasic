@@ -13,13 +13,17 @@
 
 #define SCR(y) (B.scr + (y) * B.cols)
 
-/* Characters are single bytes taking one cell, as on ISO-8859-1
- * terminals, so that the shadow screen always matches the terminal. The
- * C1 controls (0x80-0x9f) are dropped since some terminals act on them.
+/* Characters are CP437 bytes taking one cell each, so that the shadow
+ * screen always matches the terminal (see charset.c). The PC's glyphs of
+ * the control codes which the console does not act on (smileys, card
+ * suits, arrows...) are characters too; in CP437 mode they are sent as
+ * they are, which CP437 terminals display. DEL is only shown transliterated.
  */
 static int is_print(int c)
 {
-	return (c >= ' ' && c < 127) || (c >= 0xa0 && c <= 0xff);
+	if (c == 0x7f)
+		return BAS_CHARSET && B.charset;   /* sent as U+2302 */
+	return c >= 0x20 || (c && c != 7 && c != 8 && c != 9 && c != 10 && c != 12 && c != 13 && c != 27);
 }
 
 static void con_setup(void);
@@ -40,6 +44,30 @@ static void con_raw(const char *s, int n)
 			con_flush();
 		B.obuf[B.olen++] = *s++;
 	}
+}
+
+/* characters, transliterated for the terminal */
+static void con_text(const uint8_t *s, int n)
+{
+#if BAS_CHARSET
+	char buf[3];
+	unsigned u;
+
+	if (B.charset) {
+		for (; n--; s++) {
+			u = *s >= ' ' && *s < 0x7f ? *s : *s == 0xff ? '?' : cp_ucs(*s);
+			if (B.charset == CS_LATIN1 && u > 0xff)
+				u = '?';
+			if (B.charset == CS_LATIN1 || u < 0x80) {
+				buf[0] = u;
+				con_raw(buf, 1);
+			} else
+				con_raw(buf, utf8_out(buf, u));
+		}
+		return;
+	}
+#endif
+	con_raw((const char *)s, n);
 }
 
 static void con_esc(const char *s)
@@ -133,22 +161,18 @@ static void con_putc(int c)
 			while (B.cx & 7);
 			return;
 		}
-		if (is_print(c) && B.cx < 255)
-			B.cx++;
-		con_raw(&ch, 1);
+		if (is_print(c)) {
+			if (B.cx < 255)
+				B.cx++;
+			con_text((uint8_t *)&ch, 1);
+		} else
+			con_raw(&ch, 1);
 		return;
 	}
 	if (B.escp) {
 		/* escape sequences printed by the program go to the terminal */
 		con_raw(&ch, 1);
 		B.escp = B.escp == 1 && c == '[' ? 2 : B.escp == 2 && (c < '@' || c > '~') ? 2 : 0;
-		return;
-	}
-	if (is_print(c)) {
-		if (B.cx >= B.cols)
-			row_down(1);
-		SCR(B.cy)[B.cx++] = c;
-		con_raw(&ch, 1);
 		return;
 	}
 	switch (c) {
@@ -185,6 +209,13 @@ static void con_putc(int c)
 		B.escp = 1;
 		con_raw(&ch, 1);
 		break;
+	default:
+		if (is_print(c)) {
+			if (B.cx >= B.cols)
+				row_down(1);
+			SCR(B.cy)[B.cx++] = c;
+			con_text((uint8_t *)&ch, 1);
+		}
 	}
 }
 
@@ -224,7 +255,7 @@ static void con_color(int f, int b)
 /* ---- input ---- */
 
 /* a byte from the console, keys typed while running first */
-static int con_getc(int timeout)
+static int raw_getc(int timeout)
 {
 	int c;
 
@@ -235,6 +266,31 @@ static int con_getc(int timeout)
 	}
 	con_flush();
 	c = B.con->getch(B.con, timeout);
+	return c;
+}
+
+#if BAS_CHARSET
+static int cont_getc(void *arg)
+{
+	(void)arg;
+	return raw_getc(50);
+}
+#endif
+
+/* a character from the console, transliterated to CP437 */
+static int con_getc(int timeout)
+{
+	int c = raw_getc(timeout);
+
+#if BAS_CHARSET
+	if (c >= 0x80 && B.charset == CS_UTF8) {
+		c = utf8_in(c, cont_getc, NULL);
+		if (c < ' ')
+			c |= K_GLYPH;
+	}
+	else if (c >= 0x80 && B.charset == CS_LATIN1)
+		c = c < 0xa0 ? 0xff : cp_find(c);
+#endif
 	return c;
 }
 
@@ -286,13 +342,13 @@ static int wait_key(void)
 
 	do
 		c = con_key(-1);
-	while (c > 255);
+	while (c > 255 && c < K_GLYPH);
 	if (c == 3 && B.tty) {
 		do_break();
 		B.running = 0;
 		LONGJMP(B.jb);
 	}
-	return c;
+	return c & ~K_GLYPH;
 }
 
 /* Called between statements: looks for ^C every 50 ms on interactive
@@ -350,7 +406,7 @@ static void redraw(int y0, int x0, int y1)
 		for (n = B.cols; n > x0 && p[n - 1] == ' '; n--)
 			;
 		con_csi(y0 + 1, x0 + 1, 'H');
-		con_raw((char *)p + x0, n - x0);
+		con_text(p + x0, n - x0);
 		if (n < B.cols)
 			con_esc("\x1b[K");
 	}
@@ -399,7 +455,7 @@ static void ed_put(int c)
 	} else {
 		base[pos] = c;
 		con_goto();
-		con_raw((char *)base + pos, 1);
+		con_text(base + pos, 1);
 		B.ty = B.cy;
 		B.tx = B.cx + 1;
 	}
@@ -485,7 +541,7 @@ static int con_line(void)
 				return n;
 			}
 			if (n < LINE_MAX)
-				B.lbuf[n++] = c;
+				B.lbuf[n++] = c & 0xff;
 		}
 	}
 	/* shows the cursor, a program may have hidden it */
@@ -583,31 +639,56 @@ static int con_line(void)
 			while (B.cx & 7);
 			break;
 		default:
-			if (is_print(c))
+			if (c & K_GLYPH)
+				ed_put(c & 0xff);
+			else if (c >= ' ' && is_print(c))
 				ed_put(c);
 		}
 	}
 }
 
-/* Asks the terminal its size, sets the scrolling region and clears it.
- * Done before the first use since the terminal must be in raw mode.
- */
-static void con_setup(void)
+/* asks the terminal the cursor position, returns 0 without answer */
+static int con_probe(int *r, int *c)
 {
-	int r = 0, c = 0, ch, *v = &r;
+	int ch, *v = r;
 
-	B.cols = BAS_COLS;
-	con_esc("\x1b[999;999H\x1b[6n");
+	*r = *c = 0;
+	con_esc("\x1b[6n");
 	while ((ch = con_getc(500)) >= 0 && ch != 'R') {
 		if (ch == ';')
-			v = &c;
+			v = c;
 		else if (is_digit(ch))
 			*v = *v * 10 + ch - '0';
 		else if (ch != 27 && ch != '[')
-			r = c = 0;
+			*r = *c = 0;
 	}
-	if (!r || !c)
+	return *r && *c;
+}
+
+/* Asks the terminal its size and character set, sets the scrolling region
+ * and clears it, which also hides what the probes printed. Done before
+ * the first use since the terminal must be in raw mode.
+ */
+static void con_setup(void)
+{
+	int r, c;
+
+	B.cols = BAS_COLS;
+	con_esc("\x1b[999;999H");
+	if (!con_probe(&r, &c))
 		r = 24, c = 80;
+#if BAS_CHARSET
+	/* an e acute in UTF-8 moves one column on UTF-8 terminals, two on
+	 * single-byte ones
+	 */
+	else if (B.tty) {
+		int x, y;
+
+		con_raw("\r\xc3\xa9", 3);
+		if (con_probe(&y, &x) && x > 1)
+			B.charset = x == 2 ? CS_UTF8 : CS_LATIN1;
+	}
+#endif
 	B.rows = r < BAS_ROWS ? r : BAS_ROWS;
 	B.cols = c < BAS_COLS ? c : BAS_COLS;
 	con_csi(1, B.rows, 'r');
@@ -629,6 +710,9 @@ static void con_init(void)
 {
 	B.tty = !!(B.con->flags & BAS_STREAM_TTY);
 	B.cx = B.cy = B.escp = 0;
+#if BAS_CHARSET
+	B.charset = CS_UTF8;
+#endif
 	/* an interactive terminal is set up on first use */
 	B.cols = B.tty ? 0 : BAS_COLS;
 	B.rows = BAS_ROWS;

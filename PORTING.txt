@@ -144,6 +144,9 @@ Set these with "-D..." or in a header named by
   "BAS_PEEKPOKE"     1        PEEK and POKE
   "BAS_DOUBLE"       0        double precision for all floats
   "BAS_LIBM"         0        use the libm's sqrt, exp, log, sin, atan
+  "BAS_CHARSET"      1        console translated between the internal
+                              CP437 and UTF-8 or ISO-8859-1, detected
+                              at startup, and CHARSET (about 1.2 kB)
   "BAS_LIBC_SETJMP"  0        setjmp.h instead of __builtin_setjmp (for
                               compilers lacking it, e.g. clang on RISC-V)
 
@@ -246,7 +249,11 @@ function call", 2: "Syntax error", 13: "Type mismatch"...).
   "bas_ret_str()"
   "bas_error()"       raises a BASIC error (ON ERROR can catch it)
   "bas_print()"       prints text like PRINT does (screen editor,
-                      telnet console, PRINT # redirection)
+                      telnet console, PRINT # redirection); text is
+                      CP437 as everywhere in the interpreter
+  "bas_print_utf8()"  the same for UTF-8 text, e.g. from the host
+  "bas_arg_str_utf8()"  bas_arg_str() converted to UTF-8, e.g. for a
+                      command or a name given to the host
   "bas_break()"       polls for ^C during long operations; returns 1 if
                       pressed, the program then stops with "Break"
 

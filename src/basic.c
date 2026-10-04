@@ -9,6 +9,7 @@
 #include "num.c"
 #include "mem.c"
 #include "tok.c"
+#include "charset.c"
 #include "con.c"
 #include "eval.c"
 #include "file.c"

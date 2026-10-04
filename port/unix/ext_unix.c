@@ -60,7 +60,7 @@ static void x_shell(int func)
 		argv[1] = NULL;
 		ustream_mode(unix_console, 0);
 	} else {
-		bas_arg_str(cmd, sizeof(cmd));
+		bas_arg_str_utf8(cmd, sizeof(cmd));
 		if (pipe(p))
 			bas_error(5);
 	}
@@ -93,7 +93,7 @@ static void x_shell(int func)
 			for (i = j = 0; i < n; i++)
 				if (buf[i] != '\r')
 					buf[j++] = buf[i];
-			bas_print(buf, j);
+			bas_print_utf8(buf, j);
 		}
 		close(p[0]);
 	}

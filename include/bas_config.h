@@ -38,6 +38,9 @@
 #ifndef BAS_LIBM
 #define BAS_LIBM     0      /* use the libm for SIN, EXP, LOG... */
 #endif
+#ifndef BAS_CHARSET
+#define BAS_CHARSET  1      /* console in UTF-8 or ISO-8859-1, CHARSET */
+#endif
 #ifndef BAS_LIBC_SETJMP
 #define BAS_LIBC_SETJMP 0   /* setjmp.h instead of __builtin_setjmp */
 #endif

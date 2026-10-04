@@ -94,12 +94,36 @@ The terminal size is queried at startup (80x25 at most by default) and
 the scrolling region is limited to it, so larger windows work too. The
 screen is redrawn from the interpreter's copy with ^L, for example after
 the window was resized. Programs may print their own escape sequences,
-which are passed to the terminal without disturbing the editor. Each
-character is one byte taking one column: ISO-8859-1 accented letters
-(0xA0-0xFF) can be typed and printed, so use a terminal set to ISO-8859-1
-(or plain ASCII); multi-byte UTF-8 sequences would take more columns on
-the terminal than in the interpreter's copy. On non-interactive input
-(pipes, files), lines are simply read one by one without echo.
+which are passed to the terminal without disturbing the editor. On
+non-interactive input (pipes, files), lines are simply read one by one
+without echo.
+
+Character set
+~~~~~~~~~~~~~
+
+As in GW-BASIC, every character is one byte of the PC's code page 437:
+accented letters, box drawing (CHR$(201) is a corner), blocks (CHR$(219)),
+Greek and math symbols, and the glyphs of the control codes, such as the
+card suits CHR$(3) to CHR$(6), smileys and arrows. Only the codes the
+console acts on (7 bell, 8 backspace, 9 tab, 10 and 13 new line, 12 clear
+screen, 27 escape) are not characters. Each character takes exactly one
+column, so the screen editor always knows what the terminal shows.
+
+The terminal does not need to be a PC: the console translates to and from
+its character set, detected at startup (before the screen is cleared):
+
+  set       terminal                      effect
+  --------  ----------------------------  -------------------------------
+  UTF8      most current terminals        all CP437 characters shown and
+                                          typed through UTF-8
+  LATIN1    ISO-8859-1 terminals          accented letters, '?' for the
+                                          others
+  CP437     PC-like terminals (SyncTERM,  bytes sent as they are
+            PuTTY in CP437, the Linux
+            console with its PC font)
+
+CHARSET shows or changes it. Characters which have no CP437 equivalent,
+typed or printed by a SHELL command, become CHR$(255), shown as '?'.
 
 Commands
 --------
@@ -130,6 +154,8 @@ Commands
                         and the port's extensions
   BAUDRATE [speed]      shows or changes the speed of a serial console
                         (Illegal function call if the port cannot)
+  CHARSET ["set"]       shows or changes the terminal's character set:
+                        "UTF8", "LATIN1" or "CP437" (see below)
 
 LOAD, SAVE, MERGE and RUN add ".bas" to names without a '.'. Names may
 include directories separated by '/' when the port supports them, e.g.

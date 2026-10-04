@@ -53,13 +53,18 @@ def main():
         return bool(termios.tcgetattr(fd)[3] & termios.ICANON)
 
     before = canon()
-    # answer the size query at once: the interpreter waits 500 ms for it
+    # answer the size query at once: the interpreter waits 500 ms for it,
+    # then the character set one as a UTF-8 terminal (one column for e)
     out = recv_until(b"\x1b[6n")
     assert out.startswith(b"\xff\xfb\x01\xff\xfb\x03"), out     # negotiation
-    assert b"\x1b[6n" in out, out                               # size query
     s.send(b"\x1b[24;80R")
+    out = recv_until(b"\x1b[6n")
+    assert b"\r\xc3\xa9" in out, out
+    s.send(b"\x1b[24;2R")
     out = recv()
     assert b"\x1b[1;24r" in out and b"Ok" in out, out
+    s.send(b"CHARSET: PRINT CHR$(3); CHR$(130)\r\n")
+    assert "UTF8\r\n\u2665\u00e9".encode() in recv(), "UTF-8 detection" 
     s.send(b"PRINT 6*7\r\n")
     assert b" 42 " in recv()
     s.send(b'SHELL "echo over-telnet"\r\n')

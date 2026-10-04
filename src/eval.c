@@ -359,6 +359,31 @@ int bas_arg_str(char *buf, int size)
 	return n;
 }
 
+int bas_arg_str_utf8(char *buf, int size)
+{
+#if BAS_CHARSET || BAS_FILE_UTF8
+	char u[3];
+	unsigned n, i;
+	int len = 0, k;
+	uint8_t *p;
+
+	expr();
+	p = top_str(&n);
+	B.sp--;
+	for (i = 0; i < n; i++) {
+		k = p[i] >= ' ' && p[i] < 0x7f ? (u[0] = p[i], 1) : utf8_out(u, cp_ucs(p[i]));
+		if (len + k >= size)
+			break;
+		memcpy(buf + len, u, k);
+		len += k;
+	}
+	buf[len] = 0;
+	return len;
+#else
+	return bas_arg_str(buf, size);
+#endif
+}
+
 int bas_arg_next(void)
 {
 	return accept(',');
@@ -396,6 +421,32 @@ void bas_print(const char *s, int len)
 	outs(s, len);
 }
 
+#if BAS_CHARSET || BAS_FILE_UTF8
+struct span {
+	const uint8_t *p, *e;
+};
+
+static int span_getc(void *arg)
+{
+	struct span *s = arg;
+
+	return s->p < s->e ? *s->p++ : -1;
+}
+#endif
+
+void bas_print_utf8(const char *s, int len)
+{
+#if BAS_CHARSET || BAS_FILE_UTF8
+	struct span sp = { (const uint8_t *)s, (const uint8_t *)s + len };
+	int c;
+
+	while ((c = span_getc(&sp)) >= 0)
+		outc(c < 0x80 ? c : utf8_in(c, span_getc, &sp));
+#else
+	outs(s, len);
+#endif
+}
+
 int bas_break(void)
 {
 	if (!poll_break())
@@ -421,7 +472,9 @@ static void func(int f)
 	case T_INKEYS:
 		a = con_key(0);
 		n = 0;
-		if (a >= K_UP) {
+		if (a >= K_GLYPH)
+			a &= 0xff;
+		else if (a >= K_UP) {
 			buf[n++] = 0;
 			a = "HPMKGORS"[a - K_UP];
 		}

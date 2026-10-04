@@ -803,6 +803,47 @@ static void st_baudrate(void)
 	}
 }
 
+#if BAS_CHARSET
+/* CHARSET ["CP437" | "LATIN1" | "UTF8"]: the terminal's character set */
+static void st_charset(void)
+{
+	static const char names[] = "CP437\0LATIN1\0UTF8\0";
+	const char *n = names;
+	char buf[8];
+	unsigned len, i;
+	uint8_t *p;
+	int cs = 0;
+
+	/* after the detection done at the first use of the terminal */
+	if (!B.cols)
+		con_setup();
+	if (eos(peek())) {
+		for (cs = B.charset; cs--; n += strlen(n) + 1)
+			;
+		out_str(n);
+		out_nl();
+		return;
+	}
+	expr();
+	p = top_str(&len);
+	B.sp--;
+	for (i = 0; i < len && i < sizeof(buf) - 1; i++)
+		buf[i] = p[i] >= 'a' && p[i] <= 'z' ? p[i] - 32 : p[i];
+	buf[i] = 0;
+	for (; *n && strcmp(n, buf); n += strlen(n) + 1)
+		cs++;
+	if (!*n || len >= sizeof(buf))
+		err(E_FUNC);
+	B.charset = cs;
+	if (B.tty) {
+		/* shows the screen in the new character set */
+		con_esc("\x1b[H\x1b[J");
+		redraw(0, 0, B.rows - 1);
+		con_goto();
+	}
+}
+#endif
+
 /* DELETE [a][-[b]] */
 static void st_delete(void)
 {
@@ -1361,6 +1402,11 @@ static void statement(int c)
 	case T_HELP:
 		st_help();
 		break;
+#if BAS_CHARSET
+	case T_CHARSET:
+		st_charset();
+		break;
+#endif
 	case T_BAUDRATE:
 		st_baudrate();
 		break;

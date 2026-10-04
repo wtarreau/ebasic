@@ -47,14 +47,18 @@ typedef float bas_num;
 long    bas_arg_int(void);                /* integer expression */
 bas_num bas_arg_num(void);                /* numeric expression */
 int     bas_arg_str(char *buf, int size); /* string expression, returns its length */
+int     bas_arg_str_utf8(char *buf, int size); /* the same, converted to UTF-8 */
 int     bas_arg_next(void);               /* skips a ',' if present, returns 1 if so */
 int     bas_arg_end(void);                /* 1 at the end of the arguments */
 void    bas_ret_int(long v);
 void    bas_ret_num(bas_num v);
 void    bas_ret_str(const char *s, int len);
 void    bas_error(int code) __attribute__((noreturn));  /* GW-BASIC error number */
-/* output through the interpreter (screen editor, telnet, PRINT #...) */
+/* output through the interpreter (screen editor, telnet, PRINT #...),
+ * of CP437 text, or of UTF-8 text converted to CP437
+ */
 void    bas_print(const char *s, int len);
+void    bas_print_utf8(const char *s, int len);
 /* for long operations: returns 1 if ^C was pressed, the program then
  * stops after the statement with "Break"
  */

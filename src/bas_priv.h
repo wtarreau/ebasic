@@ -95,7 +95,8 @@ struct val { union slot v; uint8_t t; };
 	X(RANDOMIZE, "RANDOMIZe") X(ERROR, "ERROr") X(RESUME, "RESUMe") \
 	X(DEFINT, "DEFINt") X(DEFSNG, "DEFSNg") X(DEFDBL, "DEFDBl") \
 	X(DEFSTR, "DEFSTr") X(LINE, "LINe") X(WRITE, "WRITe") X(SLEEP, "SLEEp") \
-	X(MIDS, "MID$") X(HELP, "HELp") X(BAUDRATE, "BAUDRATe") \
+	X(MIDS, "MID$") X(HELP, "HELp") X(BAUDRATE, "BAUDRATe")\
+	X(CHARSET, "CHARSEt") \
 	/* not statements */ \
 	X(ELSE, "ELSe") X(THEN, "THEn") X(TO, "To") X(STEP, "STEp") \
 	X(FN, "Fn") X(USING, "USINg") X(AS, "As") X(OUTPUT, "OUTPUt") \
@@ -145,8 +146,15 @@ struct bfile {
 	uint8_t buf[BAS_FBUF];
 };
 
+/* terminal character sets, the interpreter's one being CP437 */
+enum { CS_CP437, CS_LATIN1, CS_UTF8 };
+
 /* keys returned by con_key() besides bytes */
 enum { K_UP = 256, K_DOWN, K_RIGHT, K_LEFT, K_HOME, K_END, K_INS, K_DEL };
+/* a typed character whose CP437 code is that of a control key (e.g. the
+ * card suits, 3 to 6) is returned with this flag, to tell it from ^C...
+ */
+#define K_GLYPH 0x200
 
 struct bas {
 	uint8_t *mem;                    /* arena */
@@ -180,6 +188,7 @@ struct bas {
 	uint8_t tty, cx, cy, cols, rows, ins, in_row, in_col;
 	uint8_t tx, ty;                  /* terminal's cursor if ty != 0xff */
 	uint8_t olen, ka_len, autoon, escp, inpart;
+	uint8_t charset;                 /* CS_*: terminal's character set */
 	unsigned autonum, autoinc;
 	unsigned long brk_ms;
 	uint8_t obuf[64];                /* output buffer */
