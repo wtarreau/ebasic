@@ -1,11 +1,10 @@
 10 REM BLACKJACK - dealer stands on 17, blackjack pays 3:2, double on two cards
-20 REM U=1 shows the suits in UTF-8, set U=0 for letters (S H D C)
-30 U = 1: RANDOMIZE TIMER
+30 RANDOMIZE TIMER
 40 DIM D%(51), P%(11), Q%(11), R$(12), S$(3)
 50 FOR I = 0 TO 12: READ R$(I): NEXT
-60 FOR I = 0 TO 3: READ V: S$(I) = MID$("SHDC", I + 1, 1): IF U THEN S$(I) = CHR$(226) + CHR$(153) + CHR$(V)
+60 FOR I = 0 TO 3: S$(I) = MID$("SHDC", I + 1, 1)
 70 NEXT
-80 DATA 2, 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A, 160, 165, 166, 163
+80 DATA 2, 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A
 90 M = 100: GOSUB 9000: PRINT CHR$(27); "[?25l";
 100 REM ---- a new round
 110 GOSUB 8000

@@ -287,9 +287,8 @@ in the spirit of the 80s, in color, for an 80x24 terminal:
     LOAD "examples/slots"       ' a three-reel slot machine
     LOAD "examples/snake"       ' arrows or W A S D
 
-The card games show the suits in UTF-8; set U = 0 at their beginning for
-letters on terminals without UTF-8. The others are mandel (ASCII
-Mandelbrot set), sieve, hanoi, guess and clock.
+The card games show the suits as red or black letters (S, H, D, C). The
+others are mandel (ASCII Mandelbrot set), sieve, hanoi, guess and clock.
 
 Layout
 ------

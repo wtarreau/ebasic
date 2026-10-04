@@ -1,12 +1,11 @@
 10 REM VIDEO POKER - Jacks or Better: hold cards with 1-5, then draw
-20 REM U=1 shows the suits in UTF-8, set U=0 for letters (S H D C)
-30 U = 1: RANDOMIZE TIMER
+30 RANDOMIZE TIMER
 40 DIM D%(51), H%(4), K%(4), N%(12), R$(12), S$(3), PN$(9), PV(9)
 50 FOR I = 0 TO 12: READ R$(I): NEXT
-60 FOR I = 0 TO 3: READ V: S$(I) = MID$("SHDC", I + 1, 1): IF U THEN S$(I) = CHR$(226) + CHR$(153) + CHR$(V)
+60 FOR I = 0 TO 3: S$(I) = MID$("SHDC", I + 1, 1)
 70 NEXT
 80 FOR I = 1 TO 9: READ PN$(I), PV(I): NEXT
-90 DATA 2, 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A, 160, 165, 166, 163
+90 DATA 2, 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A
 100 DATA Jacks or better, 1, Two pair, 2, Three of a kind, 3, Straight, 4
 110 DATA Flush, 6, Full house, 9, Four of a kind, 25, Straight flush, 50
 120 DATA Royal flush, 250
