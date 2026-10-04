@@ -121,8 +121,8 @@ a letter or '$' (FN excepted), so names like TOTAL, SCORE or NAME$ work,
 at the price of requiring spaces in "FOR I=1 TO 9". Names are upper-cased,
 numbers and spaces are kept as typed, so LIST is a trivial detokenizer
 and spacing is preserved. Strings, REM, ' comments and DATA are copied
-verbatim (they may contain UTF-8; the list and skip routines track quotes
-and these raw areas). '?' becomes PRINT.
+verbatim (they may contain any byte above 127; the list and skip routines
+track quotes and these raw areas). '?' becomes PRINT.
 
 Numbers and line numbers stay in text form, as in 6502 Microsoft BASIC:
 parsing them at run time is fast enough, and RENUM can rewrite references
@@ -234,8 +234,15 @@ consecutive listed lines can be edited in turn.
     adjusted when scrolling) and take only what follows, unless Enter is
     pressed on another line.
   - Escape sequences printed by programs (colors...) are passed through
-    without being put in the copy. A UTF-8 character takes one cell
-    (stored as '?'), its continuation bytes go to the terminal only.
+    without being put in the copy.
+  - A character is one byte and one cell, as on ISO-8859-1 terminals:
+    ASCII and 0xA0-0xFF are printable (and can be typed), the C1
+    controls 0x80-0x9F are dropped since some terminals act on them.
+    Multi-byte encodings (UTF-8) were tried first, with one cell per
+    character, but a terminal not decoding them showed each byte and the
+    copy no longer matched the screen; keeping exactly one byte per column
+    is the only assumption that holds for every terminal, so choosing the
+    proper terminal settings is left to the user.
   - Keys typed while a program runs are polled every 50 ms for ^C and the
     others kept for INKEY$ and INPUT, up to 16; beyond, polling stops
     reading so that the rest stays in the stream instead of being lost.
@@ -307,8 +314,9 @@ screen editor (~2.7 kB), PRINT USING (1.4 kB) and the error messages
     would speed up big programs if needed.
   - No random access files, no CHAIN, no DATE$/TIME$ (ports may add
     them as extensions).
-  - The shadow screen holds one byte per cell: UTF-8 characters are
-    displayed, but read back as '?' by the editor.
+  - Characters are single bytes (ISO-8859-1): UTF-8 text printed by
+    programs or SHELL commands takes more columns on a UTF-8 terminal
+    than in the shadow screen.
   - Possible extensions: ESP8266/ESP32 ports (UART and telnet consoles,
     LittleFS, GPIO/ADC/Wi-Fi extensions), an autorun program, more
     keys in the editor (word moves).

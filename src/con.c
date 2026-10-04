@@ -13,6 +13,15 @@
 
 #define SCR(y) (B.scr + (y) * B.cols)
 
+/* Characters are single bytes taking one cell, as on ISO-8859-1
+ * terminals, so that the shadow screen always matches the terminal. The
+ * C1 controls (0x80-0x9f) are dropped since some terminals act on them.
+ */
+static int is_print(int c)
+{
+	return (c >= ' ' && c < 127) || (c >= 0xa0 && c <= 0xff);
+}
+
 static void con_setup(void);
 
 static void con_flush(void)
@@ -124,7 +133,7 @@ static void con_putc(int c)
 			while (B.cx & 7);
 			return;
 		}
-		if (c >= ' ' && (c < 0x80 || c >= 0xc0) && B.cx < 255)
+		if (is_print(c) && B.cx < 255)
 			B.cx++;
 		con_raw(&ch, 1);
 		return;
@@ -135,16 +144,10 @@ static void con_putc(int c)
 		B.escp = B.escp == 1 && c == '[' ? 2 : B.escp == 2 && (c < '@' || c > '~') ? 2 : 0;
 		return;
 	}
-	if ((c >= ' ' && c < 127) || c >= 0xc0) {
-		/* a UTF-8 character takes one cell, seen as '?' by the editor */
+	if (is_print(c)) {
 		if (B.cx >= B.cols)
 			row_down(1);
-		SCR(B.cy)[B.cx++] = c < 127 ? c : '?';
-		con_raw(&ch, 1);
-		return;
-	}
-	if (c >= 0x80) {
-		/* UTF-8 continuation byte */
+		SCR(B.cy)[B.cx++] = c;
 		con_raw(&ch, 1);
 		return;
 	}
@@ -580,7 +583,7 @@ static int con_line(void)
 			while (B.cx & 7);
 			break;
 		default:
-			if (c >= ' ' && c < 127)
+			if (is_print(c))
 				ed_put(c);
 		}
 	}

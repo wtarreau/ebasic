@@ -94,10 +94,12 @@ The terminal size is queried at startup (80x25 at most by default) and
 the scrolling region is limited to it, so larger windows work too. The
 screen is redrawn from the interpreter's copy with ^L, for example after
 the window was resized. Programs may print their own escape sequences,
-which are passed to the terminal without disturbing the editor. UTF-8
-text is displayed, but each non-ASCII character is seen as '?' by the
-editor, and only ASCII can be typed. On non-interactive input (pipes,
-files), lines are simply read one by one without echo.
+which are passed to the terminal without disturbing the editor. Each
+character is one byte taking one column: ISO-8859-1 accented letters
+(0xA0-0xFF) can be typed and printed, so use a terminal set to ISO-8859-1
+(or plain ASCII); multi-byte UTF-8 sequences would take more columns on
+the terminal than in the interpreter's copy. On non-interactive input
+(pipes, files), lines are simply read one by one without echo.
 
 Commands
 --------

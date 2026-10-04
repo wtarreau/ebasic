@@ -117,13 +117,13 @@ class Term:
                 data = os.read(self.fd, 65536)
             except OSError:
                 return False
-            self.scr.feed(data.decode(errors="replace"))
+            self.scr.feed(data.decode("latin-1"))   # single-byte terminal
         return bool(r)
 
     def send(self, s):
         for part in s.split("\x1b")[:1] + ["\x1b" + p for p in s.split("\x1b")[1:]]:
             if part:
-                os.write(self.fd, part.encode())
+                os.write(self.fd, part.encode("latin-1"))
                 time.sleep(0.02)
                 while self.pump(0.02):
                     pass
@@ -295,13 +295,20 @@ def main():
     check(rows[2:4] == ["Ok", "BAUDRATE"] and rows[4] == "9600", t, "BAUDRATE")
 
     # SHELL output goes to the screen copy: a printed line can be entered
-    t.send("\x15CLS\rSHELL \"echo 'PRINT 6*7'; printf '\\303\\2511\\n'\"\r")
+    t.send("\x15CLS\rSHELL \"echo 'PRINT 6*7'; printf '\\351t\\351\\n'\"\r")
     t.wait("Ok")
-    check(t.scr.text()[3] == "\u00e91", t, "UTF-8 output")
+    check(t.scr.text()[3] == "\u00e9t\u00e9", t, "ISO-8859-1 output")
     r = t.row_of("PRINT 6*7")
     t.goto(r, 0)
     t.send("\r")
     t.wait(" 42")
+    # ISO-8859-1 characters can be typed and survive editing
+    t.send("\x15CLS\r70 PRINT \"caf\u00e9\"\rLIST 70\r")
+    r = t.row_of("70 PRINT")
+    t.goto(r, 14)
+    t.send(INS + "s" + INS + "\r\x15RUN 70\r")
+    t.wait("caf\u00e9s")
+
     # ^C kills a command
     t.send("\x15CLS\rSHELL \"sleep 5\"\r")
     start = time.time()
