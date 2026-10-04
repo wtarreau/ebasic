@@ -55,8 +55,8 @@
 8030 COLOR 7, 2: LOCATE 23, 3: PRINT "Blackjack pays 3:2 - the dealer stands on 17";: COLOR 15, 2: RETURN
 8500 REM ---- shows the hands
 8510 FOR K = 0 TO QN - 1: C = Q%(K): IF K = 1 AND HID THEN C = -1
-8520 Y = 5: X = 3 + (K MOD 9) * 8: GOSUB 8800: NEXT
-8530 FOR K = 0 TO PN - 1: C = P%(K): Y = 13: X = 3 + (K MOD 9) * 8: GOSUB 8800: NEXT
+8520 Y = 4: X = 3 + (K MOD 9) * 8: GOSUB 8800: NEXT
+8530 FOR K = 0 TO PN - 1: C = P%(K): Y = 12: X = 3 + (K MOD 9) * 8: GOSUB 8800: NEXT
 8540 W = 0: GOSUB 8700: LOCATE 11, 8: PRINT "("; MID$(STR$(T), 2); ")  ";
 8550 LOCATE 3, 10: IF HID THEN PRINT "     "; ELSE W = 1: GOSUB 8700: PRINT "("; MID$(STR$(T), 2); ")  ";
 8560 RETURN
@@ -67,12 +67,15 @@
 8740 T = T + V: NEXT
 8750 IF T > 21 AND AC > 0 THEN T = T - 10: AC = AC - 1: GOTO 8750
 8760 RETURN
-8800 REM ---- draws card C at Y, X (C < 0: its back)
-8810 IF C < 0 THEN COLOR 15, 1: FOR J = 0 TO 2: LOCATE Y + J, X: PRINT STRING$(6, 177);: NEXT: COLOR 15, 2: RETURN
-8820 SU = C \ 13: IF SU = 1 OR SU = 2 THEN COLOR 4, 7 ELSE COLOR 0, 7
-8830 RK$ = R$(C MOD 13): LOCATE Y, X: PRINT LEFT$(RK$ + "      ", 6);
-8840 LOCATE Y + 1, X: PRINT "  "; S$(SU); "   ";: LOCATE Y + 2, X: PRINT RIGHT$("      " + RK$, 6);
-8850 COLOR 15, 2: RETURN
+8800 REM ---- draws card C at Y, X: its face in a single frame, its back (C < 0) in a double one
+8810 IF C >= 0 THEN 8820
+8812 COLOR 15, 1: LOCATE Y, X: PRINT CHR$(201); STRING$(5, 205); CHR$(187);
+8814 FOR J = 1 TO 3: LOCATE Y + J, X: PRINT CHR$(186); STRING$(5, 176); CHR$(186);: NEXT
+8816 LOCATE Y + 4, X: PRINT CHR$(200); STRING$(5, 205); CHR$(188);: COLOR 15, 2: RETURN
+8820 SU = C \ 13: F = 0: IF SU = 1 OR SU = 2 THEN F = 4
+8830 RK$ = R$(C MOD 13): COLOR 0, 7: LOCATE Y, X: PRINT CHR$(218); STRING$(5, 196); CHR$(191);: LOCATE Y + 4, X: PRINT CHR$(192); STRING$(5, 196); CHR$(217);
+8840 FOR J = 1 TO 3: LOCATE Y + J, X: PRINT CHR$(179);: COLOR F, 7: IF J = 1 THEN PRINT LEFT$(RK$ + "    ", 5); ELSE IF J = 2 THEN PRINT "  "; S$(SU); "  "; ELSE PRINT RIGHT$("    " + RK$, 5);
+8850 COLOR 0, 7: PRINT CHR$(179);: NEXT: COLOR 15, 2: RETURN
 8900 REM ---- clears the message line
 8910 LOCATE 20, 3: COLOR 15, 2: PRINT SPACE$(76);: LOCATE 20, 3: RETURN
 9000 REM ---- shuffles the deck
