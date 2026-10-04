@@ -134,9 +134,9 @@ Commands
   NEW                   erases the program
   CONT                  continues after STOP or ^C
   CLEAR                 clears the variables and closes the files
-  LOAD "f"[,R]          loads a program (",R" runs it)
-  SAVE "f"              saves the program as text
-  MERGE "f"             adds the lines of a file to the program
+  LOAD "f"[,R][,U]      loads a program (",R" runs it)
+  SAVE "f"[,U]          saves the program as text
+  MERGE "f"[,U]         adds the lines of a file to the program
   FILES ["pattern"]     lists the files ('*' and '?' wildcards) and
                         directories (shown with a trailing '/'); FILES
                         "dir" lists a directory, FILES "dir/*.bas" too
@@ -157,7 +157,11 @@ Commands
   CHARSET ["set"]       shows or changes the terminal's character set:
                         "UTF8", "LATIN1" or "CP437" (see below)
 
-LOAD, SAVE, MERGE and RUN add ".bas" to names without a '.'. Names may
+Programs are stored in CP437, like GW-BASIC's, so that old programs load
+as they are. ",U" converts from or to UTF-8 instead, for files edited
+with today's editors (RUN "f",U too); there is no guessing, since a CP437
+file may look like UTF-8. LOAD, SAVE, MERGE and RUN add ".bas" to names
+without a '.'. Names may
 include directories separated by '/' when the port supports them, e.g.
 LOAD "examples/clock".
 

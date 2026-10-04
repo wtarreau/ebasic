@@ -147,6 +147,8 @@ Set these with "-D..." or in a header named by
   "BAS_CHARSET"      1        console translated between the internal
                               CP437 and UTF-8 or ISO-8859-1, detected
                               at startup, and CHARSET (about 1.2 kB)
+  "BAS_FILE_UTF8"    1        LOAD/SAVE/MERGE "file",U converting the
+                              files from/to UTF-8 (shares the table)
   "BAS_LIBC_SETJMP"  0        setjmp.h instead of __builtin_setjmp (for
                               compilers lacking it, e.g. clang on RISC-V)
 

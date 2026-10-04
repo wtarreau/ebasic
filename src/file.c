@@ -32,13 +32,35 @@ static void file_flush(struct bfile *f)
 		err(E_DISKFULL);
 }
 
-static void file_putc(struct bfile *f, int c)
+static void file_byte(struct bfile *f, int c)
 {
-	f->col = c == '\n' ? 0 : f->col + 1;
 	f->buf[f->len++] = c;
 	if (f->len == sizeof(f->buf))
 		file_flush(f);
 }
+
+static void file_putc(struct bfile *f, int c)
+{
+	f->col = c == '\n' ? 0 : f->col + 1;
+#if BAS_FILE_UTF8
+	if (f->utf && ((c < 0x20 && c != '\n' && c != '\t') || c >= 0x7f)) {
+		char b[3];
+		int i, n = utf8_out(b, cp_ucs(c));
+
+		for (i = 0; i < n; i++)
+			file_byte(f, (uint8_t)b[i]);
+		return;
+	}
+#endif
+	file_byte(f, c);
+}
+
+#if BAS_FILE_UTF8
+static int file_getc_v(void *f)
+{
+	return file_getc(f);
+}
+#endif
 
 static void file_close(struct bfile *f)
 {
@@ -69,7 +91,7 @@ static void file_open(struct bfile *f, const char *name, int mode)
 	if (!f->h)
 		err(mode == 'I' ? E_NOFILE : E_FNAME);
 	f->mode = mode;
-	f->pos = f->len = f->col = 0;
+	f->pos = f->len = f->col = f->utf = 0;
 }
 
 /* open file #n, of mode 'I' for reading or 'O' for writing, any if 0 */
@@ -148,9 +170,14 @@ static int file_line(struct bfile *f)
 	c = file_getc(f);
 	if (c < 0)
 		return -1;
-	for (; c >= 0 && c != '\n'; c = file_getc(f))
+	for (; c >= 0 && c != '\n'; c = file_getc(f)) {
+#if BAS_FILE_UTF8
+		if (f->utf && c >= 0x80)
+			c = utf8_in(c, file_getc_v, f);
+#endif
 		if (c != '\r' && n < LINE_MAX)
 			B.lbuf[n++] = c;
+	}
 	B.lbuf[n] = 0;
 	return n;
 }
@@ -252,14 +279,22 @@ static void load_text_line(const char *s, int n)
 static void st_load(int mode)
 {
 	char name[FNAME_MAX];
-	int n;
+	int n, c, utf = 0;
 
 	file_name(name, 1);
-	if (mode != 2 && accept(',')) {
-		expect('R');
-		mode = 1;
+	/* ,R runs it, ,U converts it from UTF-8 */
+	while (accept(',')) {
+		c = peek();
+		if (c == 'U' && BAS_FILE_UTF8)
+			utf = 1;
+		else if (c == 'R' && mode != 2)
+			mode = 1;
+		else
+			err(E_SYNTAX);
+		B.tp++;
 	}
 	file_open(&B.tf, name, 'I');
+	B.tf.utf = utf;
 	if (mode != 2) {
 		files_close();
 		prog_new();
@@ -280,10 +315,20 @@ static void st_save(void)
 	char name[FNAME_MAX];
 	uint8_t *p;
 
+	int c, utf = 0;
+
 	file_name(name, 1);
-	if (accept(','))
-		expect('A');
+	/* ,A is the text format (the only one), ,U converts it to UTF-8 */
+	while (accept(',')) {
+		c = peek();
+		if (c == 'U' && BAS_FILE_UTF8)
+			utf = 1;
+		else if (c != 'A')
+			err(E_SYNTAX);
+		B.tp++;
+	}
 	file_open(&B.tf, name, 'O');
+	B.tf.utf = utf;
 	B.och = -1;
 	for (p = B.mem; *p; p += *p)
 		list_line(p);

@@ -1,0 +1,40 @@
+Ok
+café ♥╔═╗ 9  130  3 
+Ok
+Ok
+Ok
+   1   0       A   $       =       "   c   a   f 303 251     342
+ 231 245 342 225 224 342 225 220 342 225 227   "  \n   2   0    
+   P   R   I   N   T       A   $   ;       L   E   N   (   A   $
+   )   ;       A   S   C   (   M   I   D   $   (   A   $   ,    
+   4   ,       1   )   )   ;       A   S   C   (   M   I   D   $
+   (   A   $   ,       6   ,       1   )   )  \n
+Ok
+ 31 30 20 41 24 20 3d 20 22 63 61 66 82 20 03 c9
+ cd bb 22 0a 32 30 20 50 52 49 4e 54 20 41 24 3b
+ 20 4c 45 4e 28 41 24 29 3b 20 41 53 43 28 4d 49
+ 44 24 28 41 24 2c 20 34 2c 20 31 29 29 3b 20 41
+ 53 43 28 4d 49 44 24 28 41 24 2c 20 36 2c 20 31
+ 29 29 0a
+Ok
+Ok
+Ok
+10 A$ = "café ♥╔═╗"
+20 PRINT A$; LEN(A$); ASC(MID$(A$, 4, 1)); ASC(MID$(A$, 6, 1))
+Ok
+Ok
+café ♥╔═╗ 9  130  3 
+Ok
+UTF-8 from a command: été ?
+Ok
+UTF8
+Ok
+Ok
+caf� ???? 9  130  3 
+Ok
+Illegal function call
+Ok
+Ok
+Syntax error
+Ok
+[exit 0]

@@ -41,6 +41,9 @@
 #ifndef BAS_CHARSET
 #define BAS_CHARSET  1      /* console in UTF-8 or ISO-8859-1, CHARSET */
 #endif
+#ifndef BAS_FILE_UTF8
+#define BAS_FILE_UTF8 1     /* LOAD/SAVE/MERGE "file",U in UTF-8 */
+#endif
 #ifndef BAS_LIBC_SETJMP
 #define BAS_LIBC_SETJMP 0   /* setjmp.h instead of __builtin_setjmp */
 #endif

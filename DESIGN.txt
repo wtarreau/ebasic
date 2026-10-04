@@ -267,8 +267,14 @@ echo, which makes tests and piped scripts simple.
 --------
 
 Programs are saved as text with LIST's output, which keeps them portable
-and editable. Sequential files are buffered (BAS_FBUF bytes each); the
-same structure, B.tf, serves LOAD and SAVE and is closed on errors.
+and editable. Their bytes are CP437 unless ",U" asks for UTF-8: the
+conversion is explicit because guessing would mistake some CP437 files for
+UTF-8. It is a separate switch (BAS_FILE_UTF8) from the console's, since
+e.g. a device with its own CP437 display may still want UTF-8 files on its
+SD card. Unknown characters (0xff) are saved as U+00A0, which CP437 maps
+back to 0xff, so that files round-trip. Sequential files are buffered
+(BAS_FBUF bytes each); the same structure, B.tf, serves LOAD and SAVE and
+is closed on errors.
 
 
 9. Port extensions

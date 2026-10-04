@@ -1,0 +1,19 @@
+10 A$ = "café ♥╔═╗"
+20 PRINT A$; LEN(A$); ASC(MID$(A$, 4, 1)); ASC(MID$(A$, 6, 1))
+RUN
+SAVE "u",U
+SAVE "c"
+SHELL "od -An -c u.bas"
+SHELL "od -An -tx1 c.bas"
+NEW
+LOAD "u",U
+LIST
+LOAD "c"
+RUN
+SHELL "echo 'UTF-8 from a command: été €'"
+CHARSET
+CHARSET "latin1"
+RUN
+CHARSET "unknown"
+CHARSET "utf8"
+LOAD "u",X

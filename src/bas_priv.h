@@ -143,6 +143,7 @@ struct cse {
 struct bfile {
 	void *h;
 	uint8_t mode, col, pos, len;     /* mode 'I', 'O', 'A' */
+	uint8_t utf;                     /* transliterated to/from UTF-8 */
 	uint8_t buf[BAS_FBUF];
 };
 
