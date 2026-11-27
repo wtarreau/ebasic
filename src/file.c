@@ -372,7 +372,7 @@ static int files_cb(void *pat, const char *name, long size)
 			outc('/');
 		do
 			outc(' ');
-		while (B.cx % 14);
+		while (B.cx % 14 && B.cx < B.cols - 1);
 	}
 	return poll_break();
 }
