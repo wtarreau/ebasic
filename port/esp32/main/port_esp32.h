@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef PORT_ESP32_H
 #define PORT_ESP32_H
 

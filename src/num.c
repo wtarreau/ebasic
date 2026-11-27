@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - numbers: parsing, formatting and math functions. Everything is
  * done with plain arithmetic so that neither printf nor the libm are

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - graphics (BAS_GRAPHICS): PSET, PRESET, LINE, CIRCLE, PAINT,
  * DRAW, PALETTE, SCREEN and POINT, drawing in a framebuffer given by the

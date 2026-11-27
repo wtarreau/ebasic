@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - statements, the run loop, errors and the direct mode.
  *

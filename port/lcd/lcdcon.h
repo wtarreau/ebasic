@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - LCD console: a console stream which draws the text on the
  * graphics framebuffer (see bas_gfx()), for boards with a display, while

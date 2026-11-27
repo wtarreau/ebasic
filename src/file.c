@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - files: LOAD, SAVE, MERGE, FILES, KILL, NAME, and sequential
  * files (OPEN, CLOSE, PRINT #, WRITE #, INPUT #, LINE INPUT #, EOF, LOF).

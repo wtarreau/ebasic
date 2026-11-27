@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Serves the console over telnet from a pseudo-terminal: checks a session
 and that SHELL leaves the local terminal's mode alone."""
 import os

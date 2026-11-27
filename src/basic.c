@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - a small GW-BASIC-like interpreter for small systems.
  *

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - internal definitions. The core is built as a single compilation
  * unit (basic.c includes the other .c files), so everything is static.

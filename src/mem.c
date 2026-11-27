@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - the arena: program lines, variables, arrays and strings.
  *

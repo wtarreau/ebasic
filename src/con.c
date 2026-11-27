@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - console: output, keys, ^C polling and the full-screen editor.
  *

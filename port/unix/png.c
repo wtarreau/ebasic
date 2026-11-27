@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - Unix port: the framebuffer written as a PNG file, without
  * zlib: an indexed image whose data is stored in uncompressed deflate

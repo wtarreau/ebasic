@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 #ifndef PORT_UNIX_H
 #define PORT_UNIX_H
 

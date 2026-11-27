@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - build-time configuration. Every value may be overridden with -D
  * or by a port-specific header named by BAS_PORT_CONFIG.

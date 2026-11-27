@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: MIT
 # Runs every test through ./ebasic in a scratch directory and compares
 # stdout+stderr with the matching .out file. Set UPDATE=1 to regenerate.
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Runs the screen editor against a UTF-8 terminal: the character set must
 be detected, CP437 glyphs shown as UTF-8 one column each, and UTF-8 typed
 characters stored as CP437."""

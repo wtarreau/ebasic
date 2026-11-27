@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 menu "ebasic"
 
 config EBASIC_MEMORY

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - keywords: crunching typed lines into tokens, and listing them.
  *

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - character set. Internally every character is one byte of the
  * IBM PC's code page 437, like in GW-BASIC programs: one byte is one

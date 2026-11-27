@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Runs "ebasic -L", which draws the text on the graphics screen like the
 # LCD console of the boards, types a session on its input, then reads the
 # characters back from the PNG by matching the font's glyphs, and compares

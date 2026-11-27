@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # Draws with "ebasic -g WxH -o file.png", decodes the PNG (zlib, indexed
 # 8-bit) and checks its size, palette and pixels.
 import os, subprocess, sys, tempfile, zlib, struct

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - ESP-IDF and ESP8266_RTOS_SDK entry point: the console on UART0
  * or on the USB Serial/JTAG port, or on a display with the keys from

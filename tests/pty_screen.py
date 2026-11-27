@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
 """Drives ebasic through a pseudo-terminal with a small VT100 emulator to
 test the full-screen editor: editing listed lines, insert mode, wrapped
 lines, EDIT, AUTO, INPUT, ^C."""

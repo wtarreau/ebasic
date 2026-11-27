@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - expressions. Values live on an explicit stack (B.vs) so that
  * the string garbage collector sees the temporary strings.

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - ESP-IDF port: ILI9341 320x240 display on the SPI bus shared
  * with the SD card. The interpreter draws in a framebuffer of palette

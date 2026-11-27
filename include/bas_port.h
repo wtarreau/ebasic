@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - the interface a port must provide. Nothing else from the
  * platform is used by the core besides memcpy/memmove/memset/memcmp.

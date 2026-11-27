@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 set(srcs "main.c" "port_esp32.c" "ext_esp32.c" "../../../src/basic.c")
 set(incs "." "../../../include")
 set(defs "")

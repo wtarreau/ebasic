@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - Unix port: time, flat file system in the current directory,
  * PEEK/POKE on a simulated 64 kB memory, and console streams for stdio

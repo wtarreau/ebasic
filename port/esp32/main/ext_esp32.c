@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - ESP-IDF and ESP8266_RTOS_SDK port extensions:
  *

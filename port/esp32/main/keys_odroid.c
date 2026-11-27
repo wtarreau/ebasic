@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 /*
  * ebasic - ESP-IDF port: the ODROID-GO buttons as keys. The cross is read
  * on two ADC inputs (GPIO34 left/right, GPIO35 up/down), the other
