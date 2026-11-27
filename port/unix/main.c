@@ -1,12 +1,16 @@
 /*
  * ebasic - Unix entry point.
  *
- *   ebasic [-d dir] [-m size] [-g WxH [-o file.png]] [program.bas]
+ *   ebasic [-d dir] [-m size] [-g WxH [-o file.png]] [-L] [program.bas]
  *   ebasic [-d dir] [-m size] -l port     serve the console to telnet clients
  */
 #include "compat.h"
 #include "basic.h"
 #include "port_unix.h"
+#if BAS_GRAPHICS
+#include "lcdcon.h"
+static struct lcdcon lcd;
+#endif
 
 static struct ustream con_u;
 static struct bas_stream con_s;
@@ -22,6 +26,7 @@ static void usage(void)
 #if BAS_GRAPHICS
 		"  -g WxH   graphics screen of W x H pixels (default 320x240)\n"
 		"  -o file  writes the graphics screen to this PNG file on exit\n"
+		"  -L       text drawn on the graphics screen, as on an LCD (tests)\n"
 #endif
 		"A program given on the command line is loaded and run.\n");
 	exit(2);
@@ -86,8 +91,10 @@ int main(int argc, char **argv)
 	const char *dir = NULL, *png = NULL;
 	char *text = NULL, *arena, *fb = NULL;
 	int opt, port = -1, size = 32767, len, gw = 320, gh = 240, pfd = -1, ret;
+	struct bas_stream *con = &con_s;
+	int lcd_mode = 0;
 
-	while ((opt = getopt(argc, argv, "d:g:l:m:o:h")) != -1) {
+	while ((opt = getopt(argc, argv, "d:g:l:m:o:Lh")) != -1) {
 		switch (opt) {
 		case 'd': dir = optarg; break;
 		case 'l': port = atoi(optarg); break;
@@ -100,6 +107,7 @@ int main(int argc, char **argv)
 				usage();
 			break;
 		case 'o': png = optarg; break;
+		case 'L': lcd_mode = 1; break;
 #endif
 		default: usage();
 		}
@@ -128,14 +136,18 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	ustream_init_stdio(&con_u, &con_s);
+#if BAS_GRAPHICS
+	fb = malloc(BAS_GFX_BPP == 4 ? ((size_t)gw * gh + 1) / 2 : (size_t)gw * gh);
+	if (fb && lcd_mode)
+		con = lcdcon_init(&lcd, fb, gw, gh, &con_s, NULL);
+#endif
 	arena = malloc(size > 0 ? size : 1);
-	if (!arena || bas_init(arena, size, &con_s) < 0) {
+	if (!arena || bas_init(arena, size, con) < 0) {
 		fprintf(stderr, "ebasic: bad memory size %d\n", size);
 		return 1;
 	}
 	unix_ext_register();
 #if BAS_GRAPHICS
-	fb = malloc(BAS_GFX_BPP == 4 ? ((size_t)gw * gh + 1) / 2 : (size_t)gw * gh);
 	if (!fb || bas_gfx(fb, gw, gh) < 0) {
 		fprintf(stderr, "ebasic: no memory for a %dx%d screen\n", gw, gh);
 		return 1;
@@ -160,6 +172,6 @@ int main(int argc, char **argv)
 		ret = 1;
 	}
 #endif
-	(void)fb, (void)pfd, (void)png, (void)gw, (void)gh;
+	(void)fb, (void)pfd, (void)png, (void)gw, (void)gh, (void)lcd_mode;
 	return ret;
 }

@@ -291,6 +291,11 @@ picture:
 
     ebasic -o sunset.png examples/sunset.bas </dev/null
 
+Boards with a display use it as their screen: the text is drawn on the
+graphics with an 8x8 font (40x30 characters on 320x240) while the keys
+come from the serial line or the board's buttons ("-L" shows it on
+Unix, in the PNG file).
+
 Files
 ~~~~~
 
@@ -407,6 +412,8 @@ Layout
                           and SD card, GPIOs
     port/esp8266/         ESP8266_RTOS_SDK project using port/esp32's
                           sources, with SPIFFS
+    port/lcd/             console drawn on the graphics screen, for
+                          boards with a display, and its CP437 fonts
     tests/                *.bas programs, *.in direct mode sessions,
                           expected *.out, *.py pseudo-terminal tests
                           (screen editor, telnet)

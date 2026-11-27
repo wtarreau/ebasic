@@ -41,7 +41,8 @@ The console is a "struct bas_stream":
     	int  (*getch)(struct bas_stream *s, int timeout_ms);
     	int  (*write)(struct bas_stream *s, const void *buf, int len);
     	/* BAS_STREAM_TTY: VT100 screen editor, ^C polling;
-    	 * BAS_STREAM_CRLF: "\n" -> "\r\n"
+    	 * BAS_STREAM_CRLF: "\n" -> "\r\n";
+    	 * BAS_STREAM_CP437: shows CP437 itself, no charset probe
     	 */
     	int flags;
     	void *priv;
@@ -203,6 +204,26 @@ display, converting the colors (e.g. to RGB565). A port without a
 display passes no framebuffer: the graphics statements then report
 "Illegal function call". The Unix port saves the framebuffer as a PNG
 file on exit ("port/unix/png.c").
+
+LCD console: on a board with a display, port/lcd/ provides a console
+stream which draws the text on the same framebuffer, with a CP437 font
+of 8x8 pixels (40x30 characters on 320x240) or 8x16 (LCD_FONT_H=16,
+40x15), and takes the keys from another stream (UART, USB) and/or from
+a function polled every 20 ms (buttons, keyboard):
+
+    static struct lcdcon lcd;
+    struct bas_stream *con = lcdcon_init(&lcd, fb, 320, 240, &uart, keys);
+    bas_init(arena, size, con);
+    bas_gfx(fb, 320, 240);
+
+It interprets the VT100 subset the core sends (cursor moves, erasing,
+scrolling region, colors, cursor position report), so the screen editor
+works unchanged, and blinks a cursor while waiting for a key. Text and
+graphics share the screen: text scrolls the drawings with it, as with
+GW-BASIC. Build lcdcon.c with one of font8x8.c or font8x16.c, made by
+mkfont.py, and set BAS_ROWS to at least the number of text rows (30).
+It costs about 2 kB of code plus the font (2 or 4 kB). "ebasic -L" uses
+it on Unix, where tests/lcd.py reads the text back from the PNG.
 
 3. Adding statements and functions
 ----------------------------------
