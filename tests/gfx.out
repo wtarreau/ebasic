@@ -1,0 +1,23 @@
+ 0             0            -1            -1 
+ 5  0 
+ 6 
+ 0 
+line 100 
+box 10 
+filled 10 
+ 10  10 
+ 11  11  11  11  0 
+ 12  12  0 
+ 13  13  0 
+ 14  14  4  0 
+ 3  0 
+ 3  3 
+ 0 
+ 2 
+ 7 
+error 5 in 200 
+error 2 in 210 
+error 5 in 220 
+error 5 in 230 
+Ok
+[exit 0]

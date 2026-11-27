@@ -1,7 +1,7 @@
 /*
  * ebasic - Unix entry point.
  *
- *   ebasic [-d dir] [-m size] [program.bas]
+ *   ebasic [-d dir] [-m size] [-g WxH [-o file.png]] [program.bas]
  *   ebasic [-d dir] [-m size] -l port     serve the console to telnet clients
  */
 #include "compat.h"
@@ -19,6 +19,10 @@ static void usage(void)
 		"  -d dir   directory holding the flat file system (default: current)\n"
 		"  -m size  memory for program, variables and strings (default: 32767)\n"
 		"  -l port  serve the console to telnet clients on this TCP port\n"
+#if BAS_GRAPHICS
+		"  -g WxH   graphics screen of W x H pixels (default 320x240)\n"
+		"  -o file  writes the graphics screen to this PNG file on exit\n"
+#endif
 		"A program given on the command line is loaded and run.\n");
 	exit(2);
 }
@@ -79,15 +83,24 @@ static int serve(int port)
 
 int main(int argc, char **argv)
 {
-	const char *dir = NULL;
-	char *text = NULL, *arena;
-	int opt, port = -1, size = 32767, len;
+	const char *dir = NULL, *png = NULL;
+	char *text = NULL, *arena, *fb = NULL;
+	int opt, port = -1, size = 32767, len, gw = 320, gh = 240, pfd = -1, ret;
 
-	while ((opt = getopt(argc, argv, "d:l:m:h")) != -1) {
+	while ((opt = getopt(argc, argv, "d:g:l:m:o:h")) != -1) {
 		switch (opt) {
 		case 'd': dir = optarg; break;
 		case 'l': port = atoi(optarg); break;
 		case 'm': size = atoi(optarg); break;
+#if BAS_GRAPHICS
+		case 'g':
+			gw = atoi(optarg);
+			gh = strchr(optarg, 'x') ? atoi(strchr(optarg, 'x') + 1) : 0;
+			if (gw < 1 || gh < 1 || gw > 32767 || gh > 32767)
+				usage();
+			break;
+		case 'o': png = optarg; break;
+#endif
 		default: usage();
 		}
 	}
@@ -102,6 +115,14 @@ int main(int argc, char **argv)
 			return 1;
 		}
 	}
+	/* the image is named relative to the directory we were started in */
+	if (png) {
+		pfd = open(png, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+		if (pfd < 0) {
+			perror(png);
+			return 1;
+		}
+	}
 	if (dir && chdir(dir)) {
 		perror(dir);
 		return 1;
@@ -113,16 +134,32 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	unix_ext_register();
-	if (port >= 0)
-		return serve(port);
-
-	ustream_mode(&con_u, 1);
-	if (text) {
-		if (bas_load(text, len) == 0)
-			bas_run();
-		free(text);
+#if BAS_GRAPHICS
+	fb = malloc(BAS_GFX_BPP == 4 ? ((size_t)gw * gh + 1) / 2 : (size_t)gw * gh);
+	if (!fb || bas_gfx(fb, gw, gh) < 0) {
+		fprintf(stderr, "ebasic: no memory for a %dx%d screen\n", gw, gh);
+		return 1;
 	}
-	bas_repl();
-	ustream_mode(&con_u, 0);
-	return 0;
+#endif
+	if (port >= 0) {
+		ret = serve(port);
+	} else {
+		ustream_mode(&con_u, 1);
+		if (text) {
+			if (bas_load(text, len) == 0)
+				bas_run();
+			free(text);
+		}
+		bas_repl();
+		ustream_mode(&con_u, 0);
+		ret = 0;
+	}
+#if BAS_GRAPHICS
+	if (pfd >= 0 && unix_png_write(pfd, gw, gh) < 0) {
+		perror(png);
+		ret = 1;
+	}
+#endif
+	(void)fb, (void)pfd, (void)png, (void)gw, (void)gh;
+	return ret;
 }

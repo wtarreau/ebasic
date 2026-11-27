@@ -19,6 +19,8 @@ void ustream_mode(struct ustream *u, int raw);
 void unix_ext_register(void);
 extern struct ustream *unix_console;
 
+int  unix_png_write(int fd, int w, int h);
+
 int  unix_tcp_listen(int port);
 int  unix_tcp_accept(int lsock, char *peer, int peerlen);
 

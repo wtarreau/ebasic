@@ -6,7 +6,10 @@ LDFLAGS  ?=
 # the core is a single compilation unit including the other src/*.c files
 CORE_SRC = src/basic.c
 CORE_DEP = $(wildcard src/*.c src/*.h include/*.h)
-UNIX_SRC = port/unix/port_unix.c port/unix/ext_unix.c port/unix/main.c
+UNIX_SRC = port/unix/port_unix.c port/unix/ext_unix.c port/unix/png.c port/unix/main.c
+
+# the Unix port has the graphics statements, its screen saved as PNG
+CPPFLAGS += -DBAS_GRAPHICS=1
 
 OBJ = $(CORE_SRC:.c=.o) $(UNIX_SRC:.c=.o)
 
@@ -31,7 +34,7 @@ nolibc: ebasic-nolibc
 ebasic-nolibc: $(CORE_DEP) $(UNIX_SRC) port/unix/*.h $(if $(filter .uapi,$(UAPI_INC)),.uapi/linux)
 	@test -e $(NOLIBC_INC)/nolibc.h || { echo "nolibc.h not found in NOLIBC_INC=$(NOLIBC_INC)"; exit 1; }
 	$(CC) $(NOLIBC_CFLAGS) -nostdinc -isystem $(NOLIBC_INC) -isystem $(UAPI_INC) \
-		-include nolibc.h -Iinclude -nostdlib -static -o $@ $(CORE_SRC) $(UNIX_SRC) -lgcc
+		-include nolibc.h $(CPPFLAGS) -nostdlib -static -o $@ $(CORE_SRC) $(UNIX_SRC) -lgcc
 
 .uapi/linux:
 	mkdir -p .uapi

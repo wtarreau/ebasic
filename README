@@ -43,14 +43,16 @@ The nolibc build uses "NOLIBC_INC" (default: "../nolibc/sysroot/include")
 and kernel UAPI headers found in "UAPI_INC" (by default, a directory of
 symlinks to the distribution's headers is created).
 
-    ebasic [-d dir] [-m size] [program]
+    ebasic [-d dir] [-m size] [-g WxH] [-o file.png] [program]
     ebasic [-d dir] [-m size] -l port     # serve the console over telnet
 
 "-d dir" selects the directory holding the files (default: the current
 one; paths may use its subdirectories but not leave it), "-m size" the
 memory for the program, variables and strings (default 32767 bytes, at
 most 65535). A program given on the command line is loaded and run before
-entering the direct mode. The telnet server serves one client at a time
+entering the direct mode. "-g" and "-o" set the size of the graphics
+screen and the PNG file it is saved to on exit (see Graphics). The
+telnet server serves one client at a time
 and keeps the program across connections.
 
 The screen editor
@@ -248,6 +250,47 @@ Functions
 RND or RND(x) returns a number in [0, 1); x < 0 reseeds, x = 0 repeats the
 last one.
 
+Graphics
+~~~~~~~~
+
+Builds with BAS_GRAPHICS (the Unix port, ports with a display) draw in a
+graphics screen of one mode, its size given by the port, with the GW-BASIC
+statements:
+
+  PSET [STEP](x,y)[,c]  PRESET draws in the background color
+  LINE [[STEP](x1,y1)]-[STEP](x2,y2)[,[c][,B|BF]]
+                        a line, a box (B) or a filled box (BF), from the
+                        last point when the first one is omitted; a STEP
+                        of the second point is relative to the first
+  CIRCLE [STEP](x,y),r[,[c][,[start][,[end][,aspect]]]]
+                        arcs from start to end (radians, a negative
+                        angle also draws the radius), ellipses with an
+                        aspect (height / width)
+  PAINT [STEP](x,y)[,[c][,border]]
+                        fills up to the border color (default: c)
+  DRAW s$               U D L R E F G H [n] (up, down... and diagonals),
+                        M x,y (M+x,-y relative), prefixes B (move
+                        without drawing) and N (come back), C n color,
+                        S n scale in quarters of pixels, A n rotation by
+                        n * 90 degrees, TA n by n degrees, P c,b paint
+  PALETTE [n, &HRRGGBB] changes a color, alone restores them all
+  SCREEN [...]          clears the screen, the arguments are ignored
+  POINT(x,y)            color of a pixel, -1 outside the screen
+
+The colors are 0 to 15 (16-color builds, BAS_GFX_BPP=4) or 0 to 255:
+0-15 are the CGA colors of COLOR, 16-79 the 64 colors of 4 levels of red,
+green and blue (16 + 16 * r + 4 * g + b, with r, g, b from 0 to 3), the
+others are black until PALETTE defines them. The default colors are those
+of the last COLOR (white on black at first), CLS also clears the graphics
+screen, and points outside of it are not drawn. y grows downwards and
+angles go counterclockwise from the right, as in GW-BASIC.
+
+On Unix, "-g WxH" sets the size (320x240 by default) and "-o file.png"
+saves the screen when ebasic exits, so that a program can describe a
+picture:
+
+    ebasic -o sunset.png examples/sunset.bas </dev/null
+
 Files
 ~~~~~
 
@@ -314,9 +357,11 @@ run the ESP32 builds in QEMU.
 Differences from GW-BASIC
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-  - No graphics, sound, light pen, joystick, function keys, communication
-    ports nor printer: SCREEN, LINE (graphics), CIRCLE, DRAW, PLAY,
-    SOUND, KEY, LPRINT, ON ... event handlers do not exist.
+  - Graphics only in builds with BAS_GRAPHICS, in a single screen mode
+    (no VIEW, WINDOW, PMAP, GET/PUT of images, PAINT tiling, nor X and
+    "=var;" in DRAW). No sound, light pen, joystick, function keys,
+    communication ports nor printer: PLAY, SOUND, KEY, LPRINT, ON ...
+    event handlers do not exist.
   - No random access files (FIELD, GET, PUT, MKI$/CVI...), no CHAIN,
     COMMON, OPTION BASE, WIDTH, VARPTR, DEF SEG, USR, CALL, BLOAD, BSAVE,
     DATE$, TIME$, ENVIRON, INP, OUT, WAIT. Ports can add what makes sense
