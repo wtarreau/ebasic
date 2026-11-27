@@ -225,6 +225,19 @@ mkfont.py, and set BAS_ROWS to at least the number of text rows (30).
 It costs about 2 kB of code plus the font (2 or 4 kB). "ebasic -L" uses
 it on Unix, where tests/lcd.py reads the text back from the PNG.
 
+Buttons: port/lcd/lcdkeys.c turns a function returning the buttons held
+as a bit mask into the bytes they type (e.g. "\x1b[A" for an arrow, so
+that INKEY$ sees the arrow key), with auto-repeat for chosen buttons;
+its lcdkeys_next() is the key function given to lcdcon_init(). See the
+ODROID-GO (port/esp32/main/keys_odroid.c) and Wio Terminal
+(port/wio/ebasic/port_wio.cpp) ports.
+
+Arduino: a sketch cannot include files outside of its directory by
+relative paths, since the tools copy it elsewhere. port/wio/Makefile
+gives arduino-cli the include paths through build properties, and the
+sketch's core.c only contains #include "basic.c". The headers are
+usable from C++.
+
 3. Adding statements and functions
 ----------------------------------
 

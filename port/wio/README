@@ -1,0 +1,120 @@
+ebasic for the Wio Terminal
+===========================
+
+The Wio Terminal (Seeed Studio, ATSAMD51P19 at 120 MHz, 192 kB of RAM)
+has a 320x240 LCD, a 5-way switch, three buttons, a 4 MB QSPI flash and
+a microSD slot. ebasic uses the LCD as its screen, with the text and the
+graphics statements drawn on it; the keys come from the buttons and from
+a terminal on the USB port, which is still needed to type programs and
+shows nothing.
+
+Files: plain names are on the QSPI flash, names starting with "SD:" on
+the card, both FAT (the flash is formatted the first time). The card is
+mounted on first use and again after an error, so that it may be
+changed between commands. A program saved as "autorun" in the flash is
+run at startup.
+
+
+Installing the tools
+--------------------
+
+The port is built with arduino-cli and Seeed's SAMD core. Everything
+can stay in ~/arduino, out of ~/.arduino15:
+
+    mkdir -p ~/arduino/bin
+    cd ~/arduino
+    curl -L -o cli.tgz \
+        https://downloads.arduino.cc/arduino-cli/arduino-cli_latest_Linux_64bit.tar.gz
+    tar xzf cli.tgz -C bin arduino-cli
+
+Create ~/arduino/arduino-cli.yaml (replace /home/me by your home):
+
+    directories:
+      data: /home/me/arduino/data
+      downloads: /home/me/arduino/data/staging
+      user: /home/me/arduino/user
+    board_manager:
+      additional_urls:
+        - https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
+
+and ~/arduino/env.sh, to source in each new shell:
+
+    export PATH="$HOME/arduino/bin:$PATH"
+    export ARDUINO_CONFIG_FILE="$HOME/arduino/arduino-cli.yaml"
+
+Then install the core (with its compiler and the LCD library) and the
+file system libraries:
+
+    . ~/arduino/env.sh
+    arduino-cli core update-index
+    arduino-cli core install Seeeduino:samd
+    arduino-cli lib install "Seeed Arduino FS" "Seeed Arduino SFUD"
+
+These were tested with arduino-cli 1.6.0, Seeeduino:samd 1.8.6, Seeed
+Arduino FS 2.1.5 and Seeed Arduino SFUD 2.0.2. The libraries are under
+the MIT license or similar terms.
+
+
+Building and flashing
+---------------------
+
+    . ~/arduino/env.sh
+    cd port/wio
+    make
+    make upload PORT=/dev/ttyACM0
+
+The Makefile gives arduino-cli the include paths to the interpreter's
+sources (the files of the sketch only include them) and the options:
+
+    make FONT=16        8x16 font, 40x15 characters (default 8: 40x30)
+    make BPP=4          16 colors, 38.4 kB framebuffer (default 8: 256
+                        colors, 76.8 kB)
+    make MEMORY=49152   memory for program, variables and strings
+                        (default 32767, at most 65535)
+
+If the upload does not find the board, slide the power switch down
+twice quickly: the blue LED pulses and the board waits for a firmware.
+
+Then connect a terminal to the USB port (the speed does not matter):
+
+    picocom /dev/ttyACM0      or      screen /dev/ttyACM0
+
+The program files are not copied to the flash by the build: copy the
+examples to a microSD card, then LOAD "SD:hanoi" and SAVE "hanoi".
+
+
+Buttons
+-------
+
+    5-way switch       arrow keys (repeat when held), pressed: Enter
+    A (top, right)     space
+    B (top, middle)    Esc
+    C (top, left)      Ctrl-C (break)
+
+INKEY$ returns CHR$(0)+"H", "P", "K" or "M" for the arrows, CHR$(13)
+when the switch is pressed. The table is in ebasic/port_wio.cpp.
+
+
+Extensions
+----------
+
+    PIN n, v    drives Arduino pin n (D0-D8 and A0-A8 on the Grove
+                and header pins) to level v (0 or not 0)
+    PIN(n)      reads pin n
+    RESET       restarts the board
+
+PEEK reads the RAM and the internal flash, POKE writes the RAM.
+BAUDRATE has no effect on the USB port ("Illegal function call").
+
+
+Files of the port
+-----------------
+
+    Makefile             arduino-cli invocation and build options
+    ebasic/ebasic.ino    empty: the Arduino tools need it
+    ebasic/port_wio.cpp  time, USB console, display, buttons, files,
+                         PEEK/POKE, extensions, startup
+    ebasic/core.c        includes the interpreter (src/basic.c)
+    ebasic/lcd.c         includes the LCD console of ../lcd and its font
+
+Nothing was run on a board yet: see HWTESTS.txt at the top.

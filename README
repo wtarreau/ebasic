@@ -357,6 +357,11 @@ port/esp8266/ builds the same sources with ESP8266_RTOS_SDK v3.4 for
 ESP8266 boards such as the Wemos D1 mini: console on UART0, files in
 SPIFFS, no SD card yet (see its README).
 
+port/wio/ is the Wio Terminal port, built with arduino-cli: the LCD is
+the screen, the 5-way switch and the buttons act as keys, files are on
+its QSPI flash and on a microSD card ("SD:"), with PIN and RESET as on
+the ESP32 (see its README).
+
 HOWTO-ESP.txt explains step by step how to install both SDKs, build,
 flash the boards (ESP32 DevKit, ESP32-CAM, ODROID-GO, Wemos D1 mini) and
 run the ESP32 builds in QEMU.
@@ -415,7 +420,9 @@ Layout
     port/esp8266/         ESP8266_RTOS_SDK project using port/esp32's
                           sources, with SPIFFS
     port/lcd/             console drawn on the graphics screen, for
-                          boards with a display, and its CP437 fonts
+                          boards with a display, buttons as keys, and
+                          its CP437 fonts
+    port/wio/             Wio Terminal port (arduino-cli)
     tests/                *.bas programs, *.in direct mode sessions,
                           expected *.out, *.py pseudo-terminal tests
                           (screen editor, telnet)

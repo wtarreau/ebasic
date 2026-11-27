@@ -43,7 +43,9 @@ interface. This file explains *why* things are the way they are.
   port/unix/            Unix port (glibc or nolibc), telnet console,
                         example extensions
   port/lcd/             VT100 subset drawn on the framebuffer: the
-                        console of boards with a display
+                        console of boards with a display; buttons as
+                        keys
+  port/esp32/, port/esp8266/, port/wio/   board ports
   tests/                test suite (section 11)
 
 Building everything as one unit lets every internal function be static,

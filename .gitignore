@@ -11,3 +11,4 @@
 /port/esp8266/build/
 /port/esp8266/sdkconfig
 /port/esp8266/sdkconfig.old
+port/wio/build/
