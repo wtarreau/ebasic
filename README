@@ -424,3 +424,12 @@ Layout
 GUIDE.txt is the user guide: how to use ebasic and its language, with a
 reference of every keyword. See PORTING.txt to bring ebasic to a new
 system and DESIGN.txt for the internals.
+
+License
+-------
+
+ebasic is distributed under the MIT license (see LICENSE). The fonts of
+the LCD console (port/lcd/) are generated from the Linux console fonts
+of console-setup, which are in the public domain, and are distributed
+under the same terms as the rest of ebasic. ESP8266_RTOS_SDK's
+spiffsgen.py, copied in port/esp8266/, keeps its Apache 2.0 license.
