@@ -1563,15 +1563,22 @@ static void stmt_loop(void)
 			B.line += *B.line;
 			B.tp = B.line + 3;
 			B.sep = 0;
-			if (B.trace) {
-				outc('[');
-				out_uint(rd16(B.line + 1));
-				outc(']');
-			}
 			continue;
 		}
 		if (B.sep)
 			err(E_SYNTAX);
+		/* TRON: the number of each line entered at its start, however */
+		if (B.trace && in_prog()) {
+			uint8_t *p = B.line + 3;
+
+			while (*p == ' ')
+				p++;
+			if (p == B.tp) {
+				outc('[');
+				out_uint(rd16(B.line + 1));
+				outc(']');
+			}
+		}
 		B.stmt = B.tp;
 		if (poll_break()) {
 			do_break();
