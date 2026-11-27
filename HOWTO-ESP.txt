@@ -80,8 +80,10 @@ Serial/JTAG port of the C3/S3/C6), the SD card wiring and board presets:
 
   ESP32-CAM   SD card on the SD/MMC host, 1-bit bus (keeps the flash LED
               on GPIO4 off)
-  ODROID-GO   SD card on SPI (MOSI 23, MISO 19, SCK 18, CS 22), the LCD
-              (CS 5) kept off the bus
+  ODROID-GO   its display as the screen (text and graphics), its
+              buttons as keys, the SD card on SPI (MOSI 23, MISO 19,
+              SCK 18, CS 22); programs are still typed on a terminal
+              connected to its USB port, which shows nothing
 
 2.4. Flashing
 

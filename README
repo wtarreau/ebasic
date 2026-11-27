@@ -333,7 +333,9 @@ changes the speed of the terminal ebasic runs on (useful on a serial
 port, e.g. ebasic </dev/ttyUSB0 >/dev/ttyUSB0).
 
 The ESP32 and ESP8266 ports (port/esp32/, port/esp8266/, see their
-README) provide PIN n, v and PIN(n) on the GPIOs, and RESET.
+README) provide PIN n, v and PIN(n) on the GPIOs, and RESET. The ESP32
+port can use an ILI9341 display as its screen, such as the ODROID-GO's,
+whose buttons then act as keys.
 
 ESP32 port
 ----------

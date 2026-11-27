@@ -1,7 +1,8 @@
 /*
  * ebasic - ESP-IDF and ESP8266_RTOS_SDK entry point: the console on UART0
- * or on the USB Serial/JTAG port, and the interpreter task. A program
- * named "autorun" in the internal flash is run at startup.
+ * or on the USB Serial/JTAG port, or on a display with the keys from
+ * there and from the buttons, and the interpreter task. A program named
+ * "autorun" in the internal flash is run at startup.
  */
 #include <stdint.h>
 #include <stdlib.h>
@@ -10,6 +11,10 @@
 #include "sdkconfig.h"
 #include "basic.h"
 #include "port_esp32.h"
+#if CONFIG_EBASIC_LCD_ILI9341
+#include "esp_heap_caps.h"
+#include "lcdcon.h"
+#endif
 
 #if CONFIG_EBASIC_CONSOLE_USB
 #include "driver/usb_serial_jtag.h"
@@ -97,17 +102,50 @@ static struct bas_stream con = {
 	con_getch, con_write, BAS_STREAM_TTY | BAS_STREAM_CRLF, NULL, con_ctl
 };
 
+#if CONFIG_EBASIC_LCD_ILI9341
+static struct lcdcon lcd;
+
+/* the display becomes the console, the keys still come from <con> */
+static struct bas_stream *lcd_console(void **fb)
+{
+	*fb = heap_caps_malloc(BAS_GFX_BPP == 4 ? 320 * 240 / 2 : 320 * 240,
+	                       MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+	if (!*fb || esp_lcd_init(*fb) < 0) {
+		con_write(&con, "No display\r\n", 12);
+		free(*fb);
+		*fb = NULL;
+		return &con;
+	}
+#if CONFIG_EBASIC_BUTTONS_ODROID_GO
+	if (esp_buttons_init() == 0)
+		return lcdcon_init(&lcd, *fb, 320, 240, &con, esp_buttons_key);
+#endif
+	return lcdcon_init(&lcd, *fb, 320, 240, &con, NULL);
+}
+#endif
+
 static void basic_task(void *arg)
 {
-	void *arena = malloc(CONFIG_EBASIC_MEMORY);
+	struct bas_stream *cons = &con;
+	void *arena, *fb = NULL;
 
 	con_init();
+#if CONFIG_EBASIC_LCD_ILI9341
+	/* the framebuffer first, while the heap is not fragmented */
+	cons = lcd_console(&fb);
+#endif
+	arena = malloc(CONFIG_EBASIC_MEMORY);
 	if (esp_fs_init() < 0)
-		con_write(&con, "No file system\r\n", 16);
-	if (!arena || bas_init(arena, CONFIG_EBASIC_MEMORY, &con) < 0) {
-		con_write(&con, "Not enough memory\r\n", 19);
+		cons->write(cons, "No file system\r\n", 16);
+	if (!arena || bas_init(arena, CONFIG_EBASIC_MEMORY, cons) < 0) {
+		cons->write(cons, "Not enough memory\r\n", 19);
 		vTaskDelete(NULL);
 	}
+#if CONFIG_EBASIC_LCD_ILI9341
+	if (fb)
+		bas_gfx(fb, 320, 240);
+#endif
+	(void)fb;
 	esp_ext_register();
 	if (esp_fs_exists("autorun.bas"))
 		bas_exec("RUN \"autorun\"");

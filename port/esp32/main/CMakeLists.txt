@@ -1,9 +1,27 @@
+set(srcs "main.c" "port_esp32.c" "ext_esp32.c" "../../../src/basic.c")
+set(incs "." "../../../include")
+set(defs "")
+
+# a display: the graphics statements and the LCD console
+if(CONFIG_EBASIC_LCD_ILI9341)
+	list(APPEND srcs "lcd_esp32.c" "keys_odroid.c" "../../lcd/lcdcon.c")
+	list(APPEND incs "../../lcd")
+	if(CONFIG_EBASIC_LCD_FONT_16)
+		list(APPEND srcs "../../lcd/font8x16.c")
+		list(APPEND defs "LCD_FONT_H=16")
+	else()
+		list(APPEND srcs "../../lcd/font8x8.c")
+	endif()
+	list(APPEND defs "BAS_GRAPHICS=1" "BAS_GFX_BPP=${CONFIG_EBASIC_LCD_BPP}" "BAS_ROWS=30")
+endif()
+
 idf_component_register(
-	SRCS "main.c" "port_esp32.c" "ext_esp32.c" "../../../src/basic.c"
-	INCLUDE_DIRS "." "../../../include"
+	SRCS ${srcs}
+	INCLUDE_DIRS ${incs}
 	REQUIRES esp_driver_uart esp_driver_gpio esp_driver_usb_serial_jtag
-	         esp_driver_sdmmc esp_driver_sdspi esp_driver_spi fatfs
+	         esp_driver_sdmmc esp_driver_sdspi esp_driver_spi esp_adc fatfs
 	         esp_timer littlefs)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE ${defs})
 
 # prepared files system with the examples, written by "idf.py flash"
 littlefs_create_partition_image(storage ../../../examples FLASH_IN_PROJECT)

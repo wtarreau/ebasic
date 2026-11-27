@@ -30,7 +30,7 @@ config EBASIC_UART_BAUD
 	default 115200
 
 choice EBASIC_BOARD
-	prompt "Board (presets for the SD card)"
+	prompt "Board (presets for the SD card, display and buttons)"
 	default EBASIC_BOARD_GENERIC
 
 config EBASIC_BOARD_GENERIC
@@ -44,7 +44,7 @@ config EBASIC_BOARD_ESP32_CAM
 	  D1 would light up at each access.
 
 config EBASIC_BOARD_ODROID_GO
-	bool "ODROID-GO (SD on SPI, shared with the LCD)"
+	bool "ODROID-GO (LCD, buttons, SD on SPI)"
 	depends on IDF_TARGET_ESP32
 endchoice
 
@@ -92,19 +92,22 @@ config EBASIC_SDMMC_D3
 	default 13
 endif
 
-if EBASIC_SD_SPI
-config EBASIC_SD_MOSI
-	int "MOSI GPIO"
+if EBASIC_SD_SPI || EBASIC_LCD_ILI9341
+config EBASIC_SPI_MOSI
+	int "SPI bus MOSI GPIO (SD card and LCD)"
 	default 23 if IDF_TARGET_ESP32
 	default 6
-config EBASIC_SD_MISO
-	int "MISO GPIO"
+config EBASIC_SPI_MISO
+	int "SPI bus MISO GPIO (SD card and LCD)"
 	default 19 if IDF_TARGET_ESP32
 	default 5
-config EBASIC_SD_SCK
-	int "SCK GPIO"
+config EBASIC_SPI_SCK
+	int "SPI bus SCK GPIO (SD card and LCD)"
 	default 18 if IDF_TARGET_ESP32
 	default 4
+endif
+
+if EBASIC_SD_SPI
 config EBASIC_SD_CS
 	int "CS GPIO"
 	default 22 if EBASIC_BOARD_ODROID_GO
@@ -113,11 +116,81 @@ config EBASIC_SD_CS
 
 config EBASIC_SD_SPI_OTHER_CS
 	int "CS GPIO of another device on the bus, kept high (-1: none)"
-	default 5 if EBASIC_BOARD_ODROID_GO
+	default 5 if EBASIC_BOARD_ODROID_GO && !EBASIC_LCD_ILI9341
 	default -1
 	help
 	  Deselects another SPI device sharing the bus with the card, such
-	  as the LCD of the ODROID-GO, so that it does not answer.
+	  as the LCD of the ODROID-GO when it is not used, so that it does
+	  not answer. Leave it to -1 for the LCD configured below.
 endif
+
+choice EBASIC_LCD
+	prompt "Display (the screen of the interpreter)"
+	default EBASIC_LCD_ILI9341 if EBASIC_BOARD_ODROID_GO
+	default EBASIC_LCD_NONE
+	help
+	  With a display, the text and the graphics statements are drawn
+	  on it, the keys still coming from the console (and the buttons).
+
+config EBASIC_LCD_NONE
+	bool "none"
+
+config EBASIC_LCD_ILI9341
+	bool "ILI9341 320x240 on SPI"
+endchoice
+
+if EBASIC_LCD_ILI9341
+config EBASIC_LCD_CS
+	int "LCD CS GPIO"
+	default 5
+config EBASIC_LCD_DC
+	int "LCD DC GPIO"
+	default 21
+config EBASIC_LCD_BL
+	int "LCD backlight GPIO (-1: none)"
+	default 14 if EBASIC_BOARD_ODROID_GO
+	default -1
+config EBASIC_LCD_MHZ
+	int "LCD SPI clock (MHz)"
+	range 1 80
+	default 40
+config EBASIC_LCD_MADCTL
+	hex "LCD memory access control (orientation, RGB/BGR)"
+	default 0xa8 if EBASIC_BOARD_ODROID_GO
+	default 0x28
+	help
+	  The ILI9341's MADCTL register: 0x20 swaps rows and columns (the
+	  landscape mode, required), 0x40 mirrors horizontally, 0x80
+	  vertically, 0x08 selects BGR panels. Try 0xe8, 0x28 or 0x68 if
+	  the picture is mirrored or upside down, remove 0x08 if red and
+	  blue are swapped.
+
+choice EBASIC_LCD_FONT
+	prompt "Font"
+	default EBASIC_LCD_FONT_8
+
+config EBASIC_LCD_FONT_8
+	bool "8x8 (40x30 characters)"
+
+config EBASIC_LCD_FONT_16
+	bool "8x16 (40x15 characters)"
+endchoice
+
+config EBASIC_LCD_BPP
+	int "Bits per pixel in memory (4: 16 colors, 8: 256)"
+	range 4 8
+	default 8
+	help
+	  The framebuffer takes 76.8 kB of RAM at 8 bits per pixel, 38.4 kB
+	  at 4.
+endif
+
+config EBASIC_BUTTONS_ODROID_GO
+	bool "ODROID-GO buttons as keys"
+	default y if EBASIC_BOARD_ODROID_GO
+	depends on IDF_TARGET_ESP32 && EBASIC_LCD_ILI9341
+	help
+	  The cross gives the arrow keys, A Enter, B space, SELECT Esc,
+	  START Tab, MENU Ctrl-C (break) and VOLUME backspace.
 
 endmenu

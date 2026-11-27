@@ -4,8 +4,9 @@
  *
  * Plain names are files of the internal flash (LittleFS on ESP32, SPIFFS
  * on ESP8266, flat names as on the diskettes of the time), names starting
- * with "SD:" are on the SD card (FAT, with directories). The card is mounted on first use, and
- * again after an I/O error, so that it may be changed between commands.
+ * with "SD:" are on the SD card (FAT, with directories). The card is
+ * mounted on first use, and again after an I/O error, so that it may be
+ * changed between commands.
  */
 #include <string.h>
 #include <strings.h>
@@ -37,12 +38,42 @@
 #include "driver/sdmmc_host.h"
 #else
 #include "driver/sdspi_host.h"
-#include "driver/spi_master.h"
-#include "driver/gpio.h"
 #endif
 #define HAVE_SD 1
 #else
 #define HAVE_SD 0
+#endif
+
+#if CONFIG_EBASIC_SD_SPI || CONFIG_EBASIC_LCD_ILI9341
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+
+/* the SPI bus shared by the SD card and the LCD, initialized once. On the
+ * ESP32, VSPI's native pins (MOSI 23, MISO 19, SCK 18, CS 5) avoid the
+ * GPIO matrix and its speed limits.
+ */
+#if CONFIG_IDF_TARGET_ESP32
+#define SPI_HOST_ID SPI3_HOST
+#else
+#define SPI_HOST_ID SPI2_HOST
+#endif
+
+int esp_spi_bus(void)
+{
+	static int state;	/* 0: not yet, 1: ready, -1: failed */
+	spi_bus_config_t bus = {
+		.mosi_io_num = CONFIG_EBASIC_SPI_MOSI,
+		.miso_io_num = CONFIG_EBASIC_SPI_MISO,
+		.sclk_io_num = CONFIG_EBASIC_SPI_SCK,
+		.quadwp_io_num = -1,
+		.quadhd_io_num = -1,
+		.max_transfer_sz = 16384,
+	};
+
+	if (!state)
+		state = spi_bus_initialize(SPI_HOST_ID, &bus, SPI_DMA_CH_AUTO) == ESP_OK ? 1 : -1;
+	return state > 0 ? SPI_HOST_ID : -1;
+}
 #endif
 
 #define FLASH_DIR "/f"
@@ -144,27 +175,16 @@ static int sd_mount(void)
 #endif
 	e = esp_vfs_fat_sdmmc_mount(SD_DIR, &host, &slot, &mc, &sd_card);
 #else
-	static int bus_ok;
 	sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
 
 	host = (sdmmc_host_t)SDSPI_HOST_DEFAULT();
-	if (!bus_ok) {
 #if CONFIG_EBASIC_SD_SPI_OTHER_CS >= 0
-		gpio_set_direction(CONFIG_EBASIC_SD_SPI_OTHER_CS, GPIO_MODE_OUTPUT);
-		gpio_set_level(CONFIG_EBASIC_SD_SPI_OTHER_CS, 1);
+	gpio_set_direction(CONFIG_EBASIC_SD_SPI_OTHER_CS, GPIO_MODE_OUTPUT);
+	gpio_set_level(CONFIG_EBASIC_SD_SPI_OTHER_CS, 1);
 #endif
-		spi_bus_config_t bus = {
-			.mosi_io_num = CONFIG_EBASIC_SD_MOSI,
-			.miso_io_num = CONFIG_EBASIC_SD_MISO,
-			.sclk_io_num = CONFIG_EBASIC_SD_SCK,
-			.quadwp_io_num = -1,
-			.quadhd_io_num = -1,
-			.max_transfer_sz = 4000,
-		};
-		if (spi_bus_initialize(host.slot, &bus, SDSPI_DEFAULT_DMA) != ESP_OK)
-			return -1;
-		bus_ok = 1;
-	}
+	if (esp_spi_bus() < 0)
+		return -1;
+	host.slot = esp_spi_bus();
 	slot.gpio_cs = CONFIG_EBASIC_SD_CS;
 	slot.host_id = host.slot;
 	e = esp_vfs_fat_sdspi_mount(SD_DIR, &host, &slot, &mc, &sd_card);

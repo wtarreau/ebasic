@@ -64,16 +64,28 @@ Configuration ("idf.py menuconfig", menu "ebasic")
   console                 UART0     or the USB Serial/JTAG port of the
                                     C3/S3/C6 (BAUDRATE has no effect there)
   UART0 speed             115200
-  board                   generic   presets for the SD card, see below
+  board                   generic   presets for the SD card, display
+                                    and buttons, see below
   SD card                 none      SD/MMC host (ESP32, S3...) or SPI
   SD/MMC bus width        1         1 or 4 data lines
   SD/MMC pins                       CLK, CMD, D0-D3 where the chip routes
                                     them (fixed on the ESP32: CLK 14,
                                     CMD 15, D0 2, D1 4, D2 12, D3 13)
-  SPI pins                          MOSI, MISO, SCK, CS (ESP32 default:
-                                    23, 19, 18, 5)
+  SPI bus pins                      MOSI, MISO, SCK, shared by the SD
+                                    card and the display (ESP32: 23, 19,
+                                    18, VSPI's own pins)
+  SD card CS              5         (22 on the ODROID-GO)
   other SPI CS            -1        a device sharing the bus with the
                                     card, deselected (kept high)
+  display                 none      ILI9341 320x240 on SPI
+  LCD CS, DC, backlight   5, 21     backlight -1 (none), 14 on ODROID-GO
+  LCD SPI clock           40 MHz
+  LCD MADCTL              0x28      orientation and RGB/BGR order (0xa8
+                                    on ODROID-GO), see below
+  font                    8x8       40x30 characters, or 8x16 (40x15)
+  bits per pixel          8         256 colors (76.8 kB of RAM), or 4:
+                                    16 colors (38.4 kB)
+  ODROID-GO buttons       on        the buttons as keys (ODROID-GO)
 
 Board presets:
 
@@ -82,9 +94,32 @@ Board presets:
               board has no USB: connect a 3.3V serial adapter to U0TXD
               (GPIO1) and U0RXD (GPIO3), and tie GPIO0 to GND at reset to
               flash it.
-  ODROID-GO   SD card on SPI (MOSI 23, MISO 19, SCK 18, CS 22), sharing
-              the bus with the LCD whose CS (GPIO5) is kept high. The
-              console is its USB port (UART0).
+  ODROID-GO   The display is the screen: ILI9341 on SPI (MOSI 23, SCK
+              18, CS 5, DC 21, backlight 14), sharing the bus with the
+              SD card (MISO 19, CS 22). The keys come from its USB port
+              (UART0, a terminal is still needed to type programs) and
+              from the buttons:
+                  cross        arrow keys (repeat when held)
+                  A            Enter
+                  B            space
+                  SELECT       Esc
+                  START        Tab
+                  MENU         Ctrl-C (break)
+                  VOLUME       backspace
+              INKEY$ returns CHR$(0)+"H", "P", "K" or "M" for the
+              cross, CHR$(13) for A, " " for B. The table is in
+              main/keys_odroid.c.
+
+With a display, the text and the graphics are drawn on it, the UART
+being only used for the keys: a terminal shows nothing. If the picture
+is mirrored, upside down or red and blue are swapped, change the LCD
+MADCTL value (0x20 swaps rows and columns, the landscape mode; 0x40
+mirrors horizontally, 0x80 vertically; 0x08 selects BGR panels): try
+0xe8, 0x28 or 0x68. When the display cannot be set up (no memory, SPI
+error), the console stays on the UART, which prints "No display".
+
+In QEMU, which has no display nor ADC, the buttons' ADC reads never
+return: disable the buttons to run a display build there.
 
 "sdkconfig.defaults" sets 1 ms FreeRTOS ticks (for SLEEP and the
 editor's timeouts), keeps only error messages from the system on the
@@ -99,12 +134,17 @@ besides the memory above, and LittleFS 23 kB. SD support adds about
 Files of the port
 -----------------
 
-    main/main.c          console streams (UART0, USB Serial/JTAG) and the
-                         interpreter task
+    main/main.c          console streams (UART0, USB Serial/JTAG, LCD)
+                         and the interpreter task
+    main/lcd_esp32.c     ILI9341 display: port_gfx_flush() in RGB565
+    main/keys_odroid.c   the ODROID-GO buttons as keys
     main/port_esp32.c    time, file systems (LittleFS, FAT on SD), PEEK
                          and POKE
     main/ext_esp32.c     PIN and RESET
     main/Kconfig.projbuild  the "ebasic" configuration menu
+
+The LCD console itself (text drawn on the framebuffer, CP437 fonts) is
+in ../lcd, shared with the other ports.
 
 The ESP8266 project in ../esp8266 builds these same sources (the
 differences are under CONFIG_IDF_TARGET_ESP8266).
