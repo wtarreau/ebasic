@@ -56,6 +56,13 @@ int   port_fs_rename(const char *from, const char *to);  /* 0 on success */
  */
 int   port_fs_list(const char *dir, int (*cb)(void *arg, const char *name, long size), void *arg);
 
+#if BAS_GRAPHICS
+/* the rectangle of the framebuffer (see bas_gfx()) changed since the
+ * last call, to be sent to the display
+ */
+void  port_gfx_flush(int x, int y, int w, int h);
+#endif
+
 #if BAS_PEEKPOKE
 int   port_peek(unsigned long addr);                     /* <0: illegal address */
 int   port_poke(unsigned long addr, int val);            /* <0: illegal address */

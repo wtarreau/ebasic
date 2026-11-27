@@ -1258,6 +1258,11 @@ static void st_color(void)
 		f = eval_range(0, 31);
 	if (accept(','))
 		b = eval_range(0, 15);
+#if BAS_GRAPHICS
+	/* also the default colors of the graphics statements */
+	B.gfg = f < 0 ? 15 : f & 15;
+	B.gbg = b < 0 ? 0 : b;
+#endif
 	con_color(f, b);
 }
 
@@ -1303,9 +1308,27 @@ static void statement(int c)
 		st_input(0);
 		break;
 	case T_LINE:
+#if BAS_GRAPHICS
+		if (!accept(T_INPUT)) {
+			st_graphics(c);
+			break;
+		}
+#else
 		expect(T_INPUT);
+#endif
 		st_input(1);
 		break;
+#if BAS_GRAPHICS
+	case T_PSET:
+	case T_PRESET:
+	case T_CIRCLE:
+	case T_PAINT:
+	case T_DRAW:
+	case T_PALETTE:
+	case T_SCREEN:
+		st_graphics(c);
+		break;
+#endif
 	case T_DIM:
 		st_dim();
 		break;
@@ -1744,6 +1767,11 @@ int bas_init(void *arena, unsigned int size, struct bas_stream *con)
 	B.dline = B.mem + B.str_top;
 	B.seed = 1;
 	B.line = (uint8_t *)endrec;
+#if BAS_GRAPHICS
+	B.gfg = 15;
+	B.dx0 = B.dy0 = 0xffff;
+	gfx_palette_reset();
+#endif
 	bas_console(con);
 	prog_new();
 	return 0;

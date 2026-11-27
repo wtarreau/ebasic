@@ -149,6 +149,10 @@ Set these with "-D..." or in a header named by
   "BAS_FBUF"         32       buffer per open file
   "BAS_USING"        1        PRINT USING (about 1.4 kB of code)
   "BAS_PEEKPOKE"     1        PEEK and POKE
+  "BAS_GRAPHICS"     0        PSET, LINE, CIRCLE, PAINT, DRAW, PALETTE,
+                              SCREEN, POINT (about 3.3 kB)
+  "BAS_GFX_BPP"      8        graphics colors: 4 (16) or 8 (256, the
+                              palette takes 1 kB of RAM)
   "BAS_DOUBLE"       0        double precision for all floats
   "BAS_LIBM"         0        use the libm's sqrt, exp, log, sin, atan
   "BAS_CHARSET"      1        console translated between the internal
@@ -186,6 +190,19 @@ The compiler must not contract the floating point operations of
 "prod_err()" (in src/num.c) into fused multiply-adds: it is marked for
 GCC and clang, other compilers may need -ffp-contract=off. It only
 affects the last printed digit.
+
+Graphics: with BAS_GRAPHICS, the port gives a framebuffer after
+bas_init() with "bas_gfx(fb, w, h)": w * h bytes (BAS_GFX_BPP=8) or
+w * h / 2 bytes (4, two pixels per byte, the left one in the high
+nibble), 76.8 or 38.4 kB for 320x240. Pixels are indexes in the palette
+of 0xRRGGBB values returned by "bas_gfx_palette()". The interpreter
+calls "port_gfx_flush(x, y, w, h)" with the rectangle changed since the
+last call whenever it flushes the console output (before waiting for a
+key, every 50 ms while running...), for the port to send it to the
+display, converting the colors (e.g. to RGB565). A port without a
+display passes no framebuffer: the graphics statements then report
+"Illegal function call". The Unix port saves the framebuffer as a PNG
+file on exit ("port/unix/png.c").
 
 3. Adding statements and functions
 ----------------------------------

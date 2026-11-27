@@ -64,6 +64,21 @@ void    bas_print_utf8(const char *s, int len);
  */
 int     bas_break(void);
 
+#if BAS_GRAPHICS
+#include <stdint.h>
+
+/* Graphics: gives the framebuffer of <w> x <h> pixels, w * h / 2 bytes
+ * with BAS_GFX_BPP=4 (16 colors, two pixels per byte, the left one in
+ * the high nibble), w * h bytes with 8 (256 colors). NULL removes it.
+ * Returns <0 if the size is invalid. Changed areas are reported with
+ * port_gfx_flush(), the colors of the pixels are indexes in the palette
+ * of 0xRRGGBB values, which PALETTE changes.
+ */
+int  bas_gfx(void *fb, int w, int h);
+const uint32_t *bas_gfx_palette(void);
+int  bas_gfx_get(int x, int y);      /* color of a pixel, -1 outside */
+#endif
+
 /* the interactive loop. Returns when the console reaches end of file
  * (returns 0) or on SYSTEM (returns 1).
  */

@@ -38,6 +38,7 @@ interface. This file explains *why* things are the way they are.
   src/con.c             console output, keys, the screen editor
   src/eval.c            expressions, functions, extension calls
   src/file.c            program files and sequential files
+  src/gfx.c             graphics statements (BAS_GRAPHICS)
   src/stmt.c            statements, run loop, errors, direct mode
   port/unix/            Unix port (glibc or nolibc), telnet console,
                         example extensions
@@ -276,6 +277,24 @@ back to 0xff, so that files round-trip. Sequential files are buffered
 (BAS_FBUF bytes each); the same structure, B.tf, serves LOAD and SAVE and
 is closed on errors.
 
+
+8b. Graphics
+------------
+
+The graphics statements draw in a framebuffer owned by the port, so that
+POINT, PAINT and drawing over anything work the same whether the display
+can be read back or not (most SPI displays cannot). The core tracks the
+rectangle changed since the last flush (four coordinates updated by
+every pixel) and hands it to the port with the console output, so a
+display is updated at the moments a terminal would be, and a loop
+drawing thousands of points costs one transfer. Everything is drawn with
+pixels, lines (Bresenham) and boxes: circles and arcs are polygons of
+2-pixel segments computed with the interpreter's own sine, which keeps
+CIRCLE small and handles arcs and aspects the same way. PAINT is a
+scanline fill whose stack of seeds lives in the free memory between the
+arrays and the strings, which is unused during a statement; "Out of
+memory" when that space is too small. The palette (16 or 256 0xRRGGBB
+entries) belongs to the core so that PALETTE works without the port.
 
 9. Port extensions
 ------------------

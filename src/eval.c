@@ -709,6 +709,17 @@ static void func(int f)
 			b = pop_int();
 		memset(push_str(a), b, a);
 		break;
+#if BAS_GRAPHICS
+	case T_POINT:
+		/* POINT(x, y): color of the pixel, -1 outside */
+		a = pop_int();
+		expect(',');
+		b = eval_int();
+		if (!B.fb)
+			err(E_FUNC);
+		push_int(gfx_get(a, b));
+		break;
+#endif
 	case T_INPUTS:
 		/* INPUT$(n [, [#]f]) */
 		a = pop_int();

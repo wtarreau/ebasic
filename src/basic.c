@@ -12,6 +12,7 @@
 #include "charset.c"
 #include "con.c"
 #include "eval.c"
+#include "gfx.c"
 #include "file.c"
 #include "stmt.c"
 

@@ -79,6 +79,17 @@ struct val { union slot v; uint8_t t; };
 /* Keywords. The table is a single string where the last character of each
  * keyword is in lower case, or is '$'. Tokens are 0x80 + index.
  */
+#if BAS_GRAPHICS
+#define KW_GFX(X) \
+	X(PSET, "PSEt") X(PRESET, "PRESEt") X(CIRCLE, "CIRCLe") \
+	X(PAINT, "PAINt") X(DRAW, "DRAw") X(PALETTE, "PALETTe") \
+	X(SCREEN, "SCREEn")
+#define KW_GFXF(X) X(POINT, "POINt")
+#else
+#define KW_GFX(X)
+#define KW_GFXF(X)
+#endif
+
 #define KEYWORDS(X) \
 	X(END, "ENd") X(FOR, "FOr") X(NEXT, "NEXt") X(DATA, "DATa") \
 	X(INPUT, "INPUt") X(DIM, "DIm") X(READ, "REAd") X(LET, "LEt") \
@@ -96,7 +107,7 @@ struct val { union slot v; uint8_t t; };
 	X(DEFINT, "DEFINt") X(DEFSNG, "DEFSNg") X(DEFDBL, "DEFDBl") \
 	X(DEFSTR, "DEFSTr") X(LINE, "LINe") X(WRITE, "WRITe") X(SLEEP, "SLEEp") \
 	X(MIDS, "MID$") X(HELP, "HELp") X(BAUDRATE, "BAUDRATe")\
-	X(CHARSET, "CHARSEt") \
+	X(CHARSET, "CHARSEt") KW_GFX(X) \
 	/* not statements */ \
 	X(ELSE, "ELSe") X(THEN, "THEn") X(TO, "To") X(STEP, "STEp") \
 	X(FN, "Fn") X(USING, "USINg") X(AS, "As") X(OUTPUT, "OUTPUt") \
@@ -116,7 +127,7 @@ struct val { union slot v; uint8_t t; };
 	/* other functions */ \
 	X(LEN, "LEn") X(ASC, "ASc") X(VAL, "VAl") X(LEFTS, "LEFT$") \
 	X(RIGHTS, "RIGHT$") X(INSTR, "INSTr") X(STRINGS, "STRING$") \
-	X(INPUTS, "INPUT$")
+	X(INPUTS, "INPUT$") KW_GFXF(X)
 
 #define X(id, s) T_##id,
 enum { T_FIRST = 0x7f, KEYWORDS(X) T_LAST };
@@ -200,6 +211,14 @@ struct bas {
 	uint8_t cbuf[LINE_MAX + 1];      /* crunched line */
 	struct bfile files[BAS_FILES ? BAS_FILES : 1];
 	struct bfile tf;                 /* LOAD, SAVE */
+#if BAS_GRAPHICS
+	uint8_t *fb;                     /* framebuffer, NULL without */
+	uint16_t gw, gh;                 /* its size */
+	uint16_t dx0, dy0, dx1, dy1;     /* changed area, empty if dx0 > dx1 */
+	int lx, ly;                      /* last point */
+	uint8_t gfg, gbg;                /* COLOR's, the default colors */
+	uint32_t pal[1 << BAS_GFX_BPP];  /* 0xRRGGBB */
+#endif
 };
 
 static struct bas B;
@@ -233,6 +252,16 @@ static void out_str(const char *s);
 static void stop_run(void);
 static void do_break(void);
 static void con_cls(void);
+#if BAS_GRAPHICS
+static void gfx_flush(void);
+static void gfx_cls(void);
+static void gfx_palette_reset(void);
+static int  gfx_get(int x, int y);
+static void st_graphics(int c);
+#else
+#define gfx_flush()
+#define gfx_cls()
+#endif
 static void con_locate(int r, int c);
 static void con_color(int f, int b);
 

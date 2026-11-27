@@ -50,6 +50,12 @@
 #ifndef BAS_USING
 #define BAS_USING    1      /* PRINT USING */
 #endif
+#ifndef BAS_GRAPHICS
+#define BAS_GRAPHICS 0      /* PSET, LINE, CIRCLE... in a framebuffer */
+#endif
+#ifndef BAS_GFX_BPP
+#define BAS_GFX_BPP  8      /* framebuffer depth: 4 (16 colors) or 8 (256) */
+#endif
 #ifndef BAS_PEEKPOKE
 #define BAS_PEEKPOKE 1      /* PEEK/POKE, via port_peek()/port_poke() */
 #endif

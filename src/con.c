@@ -30,6 +30,7 @@ static void con_setup(void);
 
 static void con_flush(void)
 {
+	gfx_flush();
 	if (B.olen)
 		B.con->write(B.con, B.obuf, B.olen);
 	B.olen = 0;
@@ -138,6 +139,7 @@ static void con_cls(void)
 	memset(B.cont, 0, sizeof(B.cont));
 	con_esc("\x1b[H\x1b[J");
 	B.cx = B.cy = 0;
+	gfx_cls();
 }
 
 static void con_putc(int c)
