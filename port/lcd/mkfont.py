@@ -9,7 +9,9 @@
 #   python3 mkfont.py 16 >font8x16.c
 #
 # The fonts are taken from /usr/share/consolefonts unless other files are
-# given after the height. The few 8x8 glyphs the fonts lack are drawn here.
+# given after the height. In the 8x8 font, the glyphs the fonts lack or
+# draw wrong are drawn here, and the box drawing characters mixing single
+# and double lines are made from their strokes.
 import gzip, os, re, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -28,7 +30,8 @@ fonts = {
 # alternatives for glyphs found under another code point
 alt = {0x25ba: 0x25b6, 0x25c4: 0x25c0}
 # drawn glyphs, rows from the top, bit 7 on the left: those the fonts lack,
-# and the Greek row whose 8x8 bitmaps are wrong in the fonts above
+# the Greek row whose 8x8 bitmaps are wrong in the fonts above, and a few
+# symbols they draw with thinner lines than the other characters
 drawn = {
     0x9e: [0xf8, 0xcc, 0xcc, 0xfa, 0xc6, 0xcf, 0xc6, 0xc7],   # peseta
     0xa9: [0x00, 0x00, 0x00, 0xfc, 0xc0, 0xc0, 0x00, 0x00],   # reversed not
@@ -49,7 +52,81 @@ drawn = {
     0xee: [0x38, 0x60, 0xc0, 0xf8, 0xc0, 0x60, 0x38, 0x00],   # epsilon
     0xef: [0x78, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0x00],   # intersection
     0xf0: [0x00, 0xfc, 0x00, 0xfc, 0x00, 0xfc, 0x00, 0x00],   # identical to
+    0xf4: [0x0e, 0x1b, 0x1b, 0x18, 0x18, 0x18, 0x18, 0x18],   # top half integral
+    0xf5: [0x18, 0x18, 0x18, 0x18, 0x18, 0xd8, 0xd8, 0x70],   # bottom half integral
+    0xf7: [0x00, 0x76, 0xdc, 0x00, 0x76, 0xdc, 0x00, 0x00],   # almost equal
+    0xfb: [0x0f, 0x0c, 0x0c, 0x0c, 0xec, 0x6c, 0x3c, 0x1c],   # square root
+    0xfc: [0x78, 0x6c, 0x6c, 0x6c, 0x6c, 0x00, 0x00, 0x00],   # superscript n
 }
+
+# 8x8 box drawing characters mixing single and double lines, which the
+# fonts above draw with thinner lines than the others: (up, down, left,
+# right), 1 for a single line, 2 for a double one
+mixed = {
+    0xb5: (1, 1, 2, 0), 0xb6: (2, 2, 1, 0), 0xb7: (0, 2, 1, 0),
+    0xb8: (0, 1, 2, 0), 0xbd: (2, 0, 1, 0), 0xbe: (1, 0, 2, 0),
+    0xc6: (1, 1, 0, 2), 0xc7: (2, 2, 0, 1), 0xcf: (1, 0, 2, 2),
+    0xd0: (2, 0, 1, 1), 0xd1: (0, 1, 2, 2), 0xd2: (0, 2, 1, 1),
+    0xd3: (2, 0, 0, 1), 0xd4: (1, 0, 0, 2), 0xd5: (0, 1, 0, 2),
+    0xd6: (0, 2, 0, 1), 0xd7: (2, 2, 1, 1), 0xd8: (1, 1, 2, 2),
+}
+
+def box8(up, down, left, right):
+    """the strokes of a box drawing character, with the geometry of the
+    other 8x8 ones: vertical lines on columns 3-4 (single) or 2-3 and 5-6
+    (double), horizontal ones on row 4 (single) or rows 2 and 4 (double).
+    A single line crossing the cell goes through. Otherwise an arm stops
+    at the nearest line of a stroke crossing the cell, and joins all the
+    lines of one ending there (corners).
+    """
+    vlines = {0: [], 1: [[3, 4]], 2: [[2, 3], [5, 6]]}
+    hlines = {0: [], 1: [[4]], 2: [[2], [4]]}
+    v, h = vlines[max(up, down)], hlines[max(left, right)]
+    rows = [0] * 8
+
+    def extent(w, through, cross_through, cross, near, far):
+        """[start, end] of an arm from the edge (near = first line met)"""
+        if not cross or (w == 1 and through):
+            return far
+        return near if cross_through else far
+
+    for w, edge in ((up, 0), (down, 7)):
+        if not w:
+            continue
+        hl = [y for l in h for y in l]
+        if edge == 0:
+            span = extent(w, up and down, left and right, h,
+                          max(h[0]) if h else 7, max(hl) if hl else 7)
+            ys = range(0, span + 1)
+        else:
+            span = extent(w, up and down, left and right, h,
+                          min(h[-1]) if h else 0, min(hl) if hl else 0)
+            ys = range(span, 8)
+        if not h:
+            ys = range(8)
+        for y in ys:
+            for l in vlines[w]:
+                for x in l:
+                    rows[y] |= 128 >> x
+    for w, edge in ((left, 0), (right, 7)):
+        if not w:
+            continue
+        vl = [x for l in v for x in l]
+        if edge == 0:
+            span = extent(w, left and right, up and down, v,
+                          max(v[0]) if v else 7, max(vl) if vl else 7)
+            xs = range(0, span + 1)
+        else:
+            span = extent(w, left and right, up and down, v,
+                          min(v[-1]) if v else 0, min(vl) if vl else 0)
+            xs = range(span, 8)
+        if not v:
+            xs = range(8)
+        for l in hlines[w]:
+            for y in l:
+                for x in xs:
+                    rows[y] |= 128 >> x
+    return rows
 
 def load_psf1(fn, height):
     d = gzip.open(fn).read()
@@ -76,6 +153,8 @@ def glyph(c, maps, height):
         return [0] * height
     if height == 8 and c in drawn:
         return drawn[c]
+    if height == 8 and c in mixed:
+        return box8(*mixed[c])
     for m in maps:
         for u in (ucs(c), alt.get(ucs(c))):
             if u in m:
