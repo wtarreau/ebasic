@@ -683,7 +683,7 @@ static void con_setup(void)
 	/* an e acute in UTF-8 moves one column on UTF-8 terminals, two on
 	 * single-byte ones
 	 */
-	else if (B.tty) {
+	else if (B.tty && !(B.con->flags & BAS_STREAM_CP437)) {
 		int x, y;
 
 		con_raw("\r\xc3\xa9", 3);
@@ -713,7 +713,7 @@ static void con_init(void)
 	B.tty = !!(B.con->flags & BAS_STREAM_TTY);
 	B.cx = B.cy = B.escp = 0;
 #if BAS_CHARSET
-	B.charset = CS_UTF8;
+	B.charset = B.con->flags & BAS_STREAM_CP437 ? CS_CP437 : CS_UTF8;
 #endif
 	/* an interactive terminal is set up on first use */
 	B.cols = B.tty ? 0 : BAS_COLS;

@@ -19,6 +19,7 @@ enum {
 /* stream flags */
 #define BAS_STREAM_TTY   1   /* interactive VT100: screen editor, ^C polling */
 #define BAS_STREAM_CRLF  2   /* translate "\n" to "\r\n" on output */
+#define BAS_STREAM_CP437 4   /* shows CP437 itself (e.g. an LCD): no detection */
 
 /* The console (UART, telnet socket, stdin/stdout...) */
 struct bas_stream {
