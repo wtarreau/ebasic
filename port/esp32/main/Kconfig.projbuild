@@ -1,0 +1,123 @@
+menu "ebasic"
+
+config EBASIC_MEMORY
+	int "Memory for program, variables and strings (bytes)"
+	range 1024 65535
+	default 32767
+
+config EBASIC_STACK
+	int "Interpreter task stack (bytes)"
+	default 8192
+
+choice EBASIC_CONSOLE
+	prompt "Console"
+	default EBASIC_CONSOLE_UART
+
+config EBASIC_CONSOLE_UART
+	bool "UART0"
+
+config EBASIC_CONSOLE_USB
+	bool "USB Serial/JTAG"
+	depends on SOC_USB_SERIAL_JTAG_SUPPORTED
+	help
+	  The built-in USB port of the ESP32-C3/S3/C6... BAUDRATE has no
+	  effect on it.
+endchoice
+
+config EBASIC_UART_BAUD
+	int "UART0 speed at startup"
+	depends on EBASIC_CONSOLE_UART
+	default 115200
+
+choice EBASIC_BOARD
+	prompt "Board (presets for the SD card)"
+	default EBASIC_BOARD_GENERIC
+
+config EBASIC_BOARD_GENERIC
+	bool "generic"
+
+config EBASIC_BOARD_ESP32_CAM
+	bool "ESP32-CAM (SD/MMC, 1 bit)"
+	depends on IDF_TARGET_ESP32
+	help
+	  The 1-bit bus leaves GPIO4 alone: on 4 bits, the flash LED on
+	  D1 would light up at each access.
+
+config EBASIC_BOARD_ODROID_GO
+	bool "ODROID-GO (SD on SPI, shared with the LCD)"
+	depends on IDF_TARGET_ESP32
+endchoice
+
+choice EBASIC_SD
+	prompt "SD card (FAT, names starting with SD:)"
+	default EBASIC_SD_SDMMC if EBASIC_BOARD_ESP32_CAM
+	default EBASIC_SD_SPI if EBASIC_BOARD_ODROID_GO
+	default EBASIC_SD_NONE
+
+config EBASIC_SD_NONE
+	bool "none"
+
+config EBASIC_SD_SDMMC
+	bool "SD/MMC host"
+	depends on SOC_SDMMC_HOST_SUPPORTED
+
+config EBASIC_SD_SPI
+	bool "SPI"
+endchoice
+
+config EBASIC_SDMMC_WIDTH
+	int "SD/MMC bus width (1 or 4)"
+	depends on EBASIC_SD_SDMMC
+	range 1 4
+	default 1
+
+if EBASIC_SD_SDMMC && SOC_SDMMC_USE_GPIO_MATRIX
+config EBASIC_SDMMC_CLK
+	int "CLK GPIO"
+	default 14
+config EBASIC_SDMMC_CMD
+	int "CMD GPIO"
+	default 15
+config EBASIC_SDMMC_D0
+	int "D0 GPIO"
+	default 2
+config EBASIC_SDMMC_D1
+	int "D1 GPIO (4-bit bus)"
+	default 4
+config EBASIC_SDMMC_D2
+	int "D2 GPIO (4-bit bus)"
+	default 12
+config EBASIC_SDMMC_D3
+	int "D3 GPIO (4-bit bus)"
+	default 13
+endif
+
+if EBASIC_SD_SPI
+config EBASIC_SD_MOSI
+	int "MOSI GPIO"
+	default 23 if IDF_TARGET_ESP32
+	default 6
+config EBASIC_SD_MISO
+	int "MISO GPIO"
+	default 19 if IDF_TARGET_ESP32
+	default 5
+config EBASIC_SD_SCK
+	int "SCK GPIO"
+	default 18 if IDF_TARGET_ESP32
+	default 4
+config EBASIC_SD_CS
+	int "CS GPIO"
+	default 22 if EBASIC_BOARD_ODROID_GO
+	default 5 if IDF_TARGET_ESP32
+	default 7
+
+config EBASIC_SD_SPI_OTHER_CS
+	int "CS GPIO of another device on the bus, kept high (-1: none)"
+	default 5 if EBASIC_BOARD_ODROID_GO
+	default -1
+	help
+	  Deselects another SPI device sharing the bus with the card, such
+	  as the LCD of the ODROID-GO, so that it does not answer.
+endif
+
+endmenu

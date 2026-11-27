@@ -1,0 +1,119 @@
+/*
+ * ebasic - ESP-IDF entry point: the console on UART0 or on the USB
+ * Serial/JTAG port, and the interpreter task. A program named "autorun"
+ * in the internal flash is run at startup.
+ */
+#include <stdint.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_heap_caps.h"
+#include "sdkconfig.h"
+#include "basic.h"
+#include "port_esp32.h"
+
+#if CONFIG_EBASIC_CONSOLE_USB
+#include "driver/usb_serial_jtag.h"
+
+static int con_getch(struct bas_stream *s, int to)
+{
+	uint8_t ch;
+
+	return usb_serial_jtag_read_bytes(&ch, 1, to < 0 ? portMAX_DELAY : pdMS_TO_TICKS(to)) == 1 ? ch : BAS_TIMEOUT;
+}
+
+/* without a host reading, the output is dropped after a short wait */
+static int con_write(struct bas_stream *s, const void *buf, int len)
+{
+	return usb_serial_jtag_write_bytes(buf, len, pdMS_TO_TICKS(100));
+}
+
+static void con_init(void)
+{
+	usb_serial_jtag_driver_config_t cfg = {
+		.rx_buffer_size = 1024,
+		.tx_buffer_size = 1024,
+	};
+
+	usb_serial_jtag_driver_install(&cfg);
+}
+
+#define con_ctl NULL
+
+#else
+#include "driver/uart.h"
+
+#define CON_UART UART_NUM_0
+
+static int con_getch(struct bas_stream *s, int to)
+{
+	uint8_t ch;
+
+	return uart_read_bytes(CON_UART, &ch, 1, to < 0 ? portMAX_DELAY : pdMS_TO_TICKS(to)) == 1 ? ch : BAS_TIMEOUT;
+}
+
+static int con_write(struct bas_stream *s, const void *buf, int len)
+{
+	return uart_write_bytes(CON_UART, buf, len);
+}
+
+/* BAUDRATE */
+static int con_ctl(struct bas_stream *s, int op, long *val)
+{
+	uint32_t baud;
+
+	if (op == BAS_CTL_GET_SPEED) {
+		if (uart_get_baudrate(CON_UART, &baud) != ESP_OK)
+			return -1;
+		/* the driver reports the speed it computed, e.g. 115201 */
+		*val = (baud + 5) / 10 * 10;
+		return 0;
+	}
+	if (*val < 300 || *val > 5000000)
+		return -1;
+	uart_wait_tx_done(CON_UART, portMAX_DELAY);
+	return uart_set_baudrate(CON_UART, *val) == ESP_OK ? 0 : -1;
+}
+
+static void con_init(void)
+{
+	uart_config_t cfg = {
+		.baud_rate = CONFIG_EBASIC_UART_BAUD,
+		.data_bits = UART_DATA_8_BITS,
+		.parity = UART_PARITY_DISABLE,
+		.stop_bits = UART_STOP_BITS_1,
+		.flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+		.source_clk = UART_SCLK_DEFAULT,
+	};
+
+	/* a large input buffer for pasted programs */
+	uart_driver_install(CON_UART, 4096, 2048, 0, NULL, 0);
+	uart_param_config(CON_UART, &cfg);
+}
+#endif
+
+static struct bas_stream con = {
+	con_getch, con_write, BAS_STREAM_TTY | BAS_STREAM_CRLF, NULL, con_ctl
+};
+
+static void basic_task(void *arg)
+{
+	void *arena = heap_caps_malloc(CONFIG_EBASIC_MEMORY, MALLOC_CAP_8BIT);
+
+	con_init();
+	if (esp_fs_init() < 0)
+		con_write(&con, "No file system\r\n", 16);
+	if (!arena || bas_init(arena, CONFIG_EBASIC_MEMORY, &con) < 0) {
+		con_write(&con, "Not enough memory\r\n", 19);
+		vTaskDelete(NULL);
+	}
+	esp_ext_register();
+	if (esp_fs_exists("autorun.bas"))
+		bas_exec("RUN \"autorun\"");
+	for (;;)
+		bas_repl();	/* SYSTEM restarts the interpreter */
+}
+
+void app_main(void)
+{
+	xTaskCreate(basic_task, "basic", CONFIG_EBASIC_STACK, NULL, 1, NULL);
+}

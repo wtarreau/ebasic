@@ -1,0 +1,107 @@
+ebasic for ESP-IDF (ESP32, ESP32-S2/S3, ESP32-C3/C6...)
+=======================================================
+
+Building and flashing
+---------------------
+
+This port needs ESP-IDF 5.x (tested with 5.4). From this directory:
+
+    . $IDF_PATH/export.sh
+    idf.py set-target esp32         # or esp32c3, esp32s3...
+    idf.py menuconfig               # optional, see "ebasic" below
+    idf.py build flash monitor
+
+The first build fetches the LittleFS component (joltwallet/littlefs)
+from the component registry. "idf.py flash" also writes the file system
+with the programs of ../../examples, so that a new board can LOAD "poker"
+at once (this replaces the files saved on the board). Any VT100 terminal
+works as well as "idf.py monitor", e.g. "picocom -b 115200 /dev/ttyUSB0".
+
+Without a board, Espressif's QEMU runs the ESP32 and ESP32-C3 builds:
+
+    idf_tools.py install qemu-xtensa qemu-riscv32
+    idf.py qemu monitor
+
+Files
+-----
+
+Plain names are files of the internal flash, in LittleFS. They are flat
+as on the diskettes of the time: subdirectories work but are not meant to
+be used there. Names starting with "SD:" are on the SD card, in FAT, with
+long names and directories:
+
+    SAVE "game"                 internal flash
+    LOAD "SD:games/poker"       SD card
+    FILES "SD:"                 lists the card
+    FILES "SD:*.txt"
+
+The card is mounted when first used, and again after an I/O error, so it
+may be changed between commands. Without a card, or without SD support
+in the build, these names give "Device unavailable". NAME does not move
+files between the flash and the card.
+
+A program named "autorun" in the internal flash runs at startup.
+
+Commands of this port
+---------------------
+
+    PIN n, v        drives GPIO n to level v (0 or not 0)
+    PIN(n)          reads GPIO n (also the level of a driven pin)
+    RESET           restarts the board
+
+BAUDRATE changes the speed of UART0 (shown rounded to 10 bauds, as the
+driver reports the speed it obtained, e.g. 115201). PEEK and POKE reach
+the internal data RAM only. TIMER counts seconds since startup. SYSTEM
+goes back to the prompt.
+
+Configuration ("idf.py menuconfig", menu "ebasic")
+--------------------------------------------------
+
+  option                  default   meaning
+  ----------------------  --------  ----------------------------------------
+  memory                  32767     program, variables and strings (bytes)
+  task stack              8192      stack of the interpreter task
+  console                 UART0     or the USB Serial/JTAG port of the
+                                    C3/S3/C6 (BAUDRATE has no effect there)
+  UART0 speed             115200
+  board                   generic   presets for the SD card, see below
+  SD card                 none      SD/MMC host (ESP32, S3...) or SPI
+  SD/MMC bus width        1         1 or 4 data lines
+  SD/MMC pins                       CLK, CMD, D0-D3 where the chip routes
+                                    them (fixed on the ESP32: CLK 14,
+                                    CMD 15, D0 2, D1 4, D2 12, D3 13)
+  SPI pins                          MOSI, MISO, SCK, CS (ESP32 default:
+                                    23, 19, 18, 5)
+  other SPI CS            -1        a device sharing the bus with the
+                                    card, deselected (kept high)
+
+Board presets:
+
+  ESP32-CAM   SD/MMC on 1 bit (CLK 14, CMD 15, D0 2): on 4 bits the
+              flash LED on GPIO4 (D1) would light up at each access. The
+              board has no USB: connect a 3.3V serial adapter to U0TXD
+              (GPIO1) and U0RXD (GPIO3), and tie GPIO0 to GND at reset to
+              flash it.
+  ODROID-GO   SD card on SPI (MOSI 23, MISO 19, SCK 18, CS 22), sharing
+              the bus with the LCD whose CS (GPIO5) is kept high. The
+              console is its USB port (UART0).
+
+"sdkconfig.defaults" sets 1 ms FreeRTOS ticks (for SLEEP and the
+editor's timeouts), keeps only error messages from the system on the
+console, enables long file names on FAT and selects "partitions.csv": a
+1.5 MB application and a 384 kB file system on 4 MB of flash.
+
+Sizes (ESP-IDF 5.4, -Os): the application is about 250 kB on ESP32, of
+which the interpreter and this port take 29 kB of flash and 3.8 kB of RAM
+besides the memory above, and LittleFS 23 kB. SD support adds about
+60 kB (FAT, SD/MMC and SPI drivers).
+
+Files of the port
+-----------------
+
+    main/main.c          console streams (UART0, USB Serial/JTAG) and the
+                         interpreter task
+    main/port_esp32.c    time, file systems (LittleFS, FAT on SD), PEEK
+                         and POKE
+    main/ext_esp32.c     PIN and RESET
+    main/Kconfig.projbuild  the "ebasic" configuration menu

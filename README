@@ -284,6 +284,25 @@ On Unix, PEEK and POKE work on a simulated 64 kB memory, and BAUDRATE
 changes the speed of the terminal ebasic runs on (useful on a serial
 port, e.g. ebasic </dev/ttyUSB0 >/dev/ttyUSB0).
 
+The ESP32 port (port/esp32/, see its README) provides PIN n, v and PIN(n)
+on the GPIOs, and RESET.
+
+ESP32 port
+----------
+
+port/esp32/ is an ESP-IDF 5.x project for the ESP32, ESP32-S2/S3 and
+ESP32-C3/C6, with the console on UART0 or on the USB Serial/JTAG port,
+the files in the internal flash (LittleFS) and on an SD card (FAT, names
+starting with "SD:"):
+
+    cd port/esp32
+    idf.py set-target esp32
+    idf.py build flash monitor
+
+Flashing also stores the example programs on the board. Espressif's QEMU
+runs the ESP32 and ESP32-C3 builds without a board ("idf.py qemu
+monitor"). The ESP8266 is not supported yet.
+
 Differences from GW-BASIC
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -331,6 +350,8 @@ Layout
     src/                  the core, built through src/basic.c
     port/unix/            Unix port: console and telnet streams, files,
                           example extensions
+    port/esp32/           ESP-IDF port: UART and USB consoles, LittleFS
+                          and SD card, GPIOs
     tests/                *.bas programs, *.in direct mode sessions,
                           expected *.out, *.py pseudo-terminal tests
                           (screen editor, telnet)
