@@ -4,20 +4,21 @@
  * on two ADC inputs (GPIO34 left/right, GPIO35 up/down), the other
  * buttons on GPIOs, all active low. They are polled by the LCD console
  * every 20 ms; a key pressed gives the bytes a terminal would send, the
- * cross repeating while held.
+ * cross repeating while held (see ../../lcd/lcdkeys.c).
  */
 #include "driver/gpio.h"
 #include "esp_adc/adc_oneshot.h"
 #include "sdkconfig.h"
 #include "basic.h"
 #include "port_esp32.h"
+#include "lcdkeys.h"
 
 #if CONFIG_EBASIC_BUTTONS_ODROID_GO
 
 enum { B_UP, B_DOWN, B_LEFT, B_RIGHT, B_A, B_B, B_SELECT, B_START, B_MENU, B_VOLUME, B_NUM };
 
 /* what each button types */
-static const char *const keys[B_NUM] = {
+static const char *const keys_map[B_NUM] = {
 	"\x1b[A", "\x1b[B", "\x1b[D", "\x1b[C",    /* the cross: arrows */
 	"\r", " ",                                 /* A: Enter, B: space */
 	"\x1b", "\t",                              /* SELECT: Esc, START: Tab */
@@ -26,13 +27,7 @@ static const char *const keys[B_NUM] = {
 
 static const int8_t pins[B_NUM] = { -1, -1, -1, -1, 32, 33, 27, 39, 13, 0 };
 
-#define REPEAT_DELAY  400   /* ms before the cross repeats */
-#define REPEAT_RATE   80    /* ms between repeats */
-
 static adc_oneshot_unit_handle_t adc;
-static unsigned held;          /* buttons down and already reported */
-static unsigned long since;    /* time of the next repeat */
-static const char *out;        /* bytes left to return */
 
 int esp_buttons_init(void)
 {
@@ -81,35 +76,12 @@ static unsigned read_buttons(void)
 	return b;
 }
 
+static struct lcdkeys keys = LCDKEYS_INIT(keys_map, B_NUM, 0xf, read_buttons);
+
 /* the next byte typed with the buttons, <0 if none */
 int esp_buttons_key(void)
 {
-	unsigned b, now;
-	int i;
-
-	if (out && *out)
-		return (unsigned char)*out++;
-	b = read_buttons();
-	now = port_ms();
-	out = NULL;
-	held &= b;	/* released ones */
-	for (i = 0; i < B_NUM; i++) {
-		if (!(b & 1 << i))
-			continue;
-		if (!(held & 1 << i)) {
-			/* newly pressed, another one is seen at the next poll */
-			held |= 1 << i;
-			out = keys[i];
-			since = now + REPEAT_DELAY;
-			break;
-		}
-		if (i <= B_RIGHT && (int)(now - since) >= 0) {
-			out = keys[i];
-			since = now + REPEAT_RATE;
-			break;
-		}
-	}
-	return out ? (unsigned char)*out++ : -1;
+	return lcdkeys_next(&keys);
 }
 
 #endif

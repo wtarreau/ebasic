@@ -5,7 +5,7 @@ set(defs "")
 
 # a display: the graphics statements and the LCD console
 if(CONFIG_EBASIC_LCD_ILI9341)
-	list(APPEND srcs "lcd_esp32.c" "keys_odroid.c" "../../lcd/lcdcon.c")
+	list(APPEND srcs "lcd_esp32.c" "keys_odroid.c" "../../lcd/lcdcon.c" "../../lcd/lcdkeys.c")
 	list(APPEND incs "../../lcd")
 	if(CONFIG_EBASIC_LCD_FONT_16)
 		list(APPEND srcs "../../lcd/font8x16.c")
