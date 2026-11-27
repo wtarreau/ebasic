@@ -25,7 +25,8 @@ static const char errmsg[] =
 	"\36WEND without WHILE\0\64Bad file number\0\65File not found\0"
 	"\66Bad file mode\0\67File already open\0\71Device I/O Error\0"
 	"\72File already exists\0\75Disk full\0\76Input past end\0"
-	"\100Bad file name\0\102Direct statement in file\0\103Too many files\0";
+	"\100Bad file name\0\102Direct statement in file\0\103Too many files\0"
+	"\104Device unavailable\0";
 
 static int in_prog(void)
 {

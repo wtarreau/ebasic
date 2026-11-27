@@ -163,7 +163,8 @@ with today's editors (RUN "f",U too); there is no guessing, since a CP437
 file may look like UTF-8. LOAD, SAVE, MERGE and RUN add ".bas" to names
 without a '.'. Names may
 include directories separated by '/' when the port supports them, e.g.
-LOAD "examples/clock".
+LOAD "examples/clock". Ports with several devices name them with a
+prefix, e.g. "SD:" for the SD card on ESP32 (FILES "SD:*.bas").
 
 Language
 --------

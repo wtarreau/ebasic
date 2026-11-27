@@ -25,7 +25,11 @@ directories (LittleFS), or plain names (SPIFFS). "port_fs_open()" receives
 the top one) and reports subdirectories with a negative size, which FILES
 shows with a trailing '/'. A port exposed to the network should keep paths
 inside a given directory, as the Unix port does by refusing absolute paths
-and "..". A system without a file system may return NULL and -1 from these
+and "..". Other devices are best named with a prefix such as "SD:",
+which FILES keeps apart from the pattern ("SD:*.bas"); the ESP32 port
+maps plain names to the internal flash and "SD:" names to the card, and
+raises "Device unavailable" (bas_error(68)) without a card. A system
+without a file system may return NULL and -1 from these
 functions: LOAD, SAVE and OPEN then report errors. "port_peek()" and
 "port_poke()" return a negative value for addresses which must not be
 accessed ("Illegal function call").

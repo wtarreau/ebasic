@@ -131,13 +131,13 @@ static num file_func(int fn, int n)
 	return sz < 0 ? 0 : sz + (f->mode == 'I' ? 0 : f->len);
 }
 
-/* the part of a path after the last '/' */
+/* the part of a path after the last '/' or a device name ("SD:") */
 static char *base_name(char *s)
 {
 	char *b = s;
 
 	for (; *s; s++)
-		if (*s == '/')
+		if (*s == '/' || *s == ':')
 			b = s + 1;
 	return b;
 }
@@ -389,6 +389,11 @@ static void st_files(void)
 		/* a directory without pattern lists it all */
 		if (*b && !strchr(b, '*') && !strchr(b, '?') && port_fs_list(path, files_cb, pat) >= 0)
 			goto done;
+		if (b > path && b[-1] == ':') {
+			/* keep the device name, "SD:*.bas" -> "SD:", "*.bas" */
+			memmove(b + 1, b, strlen(b) + 1);
+			b++;
+		}
 		pat = *b ? b : pat;
 		if (b > path)
 			b[-1] = 0;
