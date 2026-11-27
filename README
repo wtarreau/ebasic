@@ -307,6 +307,10 @@ port/esp8266/ builds the same sources with ESP8266_RTOS_SDK v3.4 for
 ESP8266 boards such as the Wemos D1 mini: console on UART0, files in
 SPIFFS, no SD card yet (see its README).
 
+HOWTO-ESP.txt explains step by step how to install both SDKs, build,
+flash the boards (ESP32 DevKit, ESP32-CAM, ODROID-GO, Wemos D1 mini) and
+run the ESP32 builds in QEMU.
+
 Differences from GW-BASIC
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 

@@ -1,0 +1,230 @@
+Building and flashing ebasic on ESP32 and ESP8266
+=================================================
+
+This is a step by step guide for Linux, from installing the tools to a
+board running ebasic. The ESP32 family and the ESP8266 need two
+different SDKs. They can both be installed, but must never be used from
+the same shell: open one terminal for each.
+
+The paths below are those used during development:
+
+    ~/espressif/esp32/esp-idf          ESP-IDF 5.4 (ESP32 family)
+    ~/.espressif/                      ESP-IDF's compilers, QEMU, Python
+    ~/espressif/esp8266/               ESP8266_RTOS_SDK and its own tools
+
+Any other place works if the commands are changed accordingly.
+
+
+1. Common preparation
+---------------------
+
+Packages needed by both SDKs (Debian/Ubuntu names):
+
+    sudo apt install git wget flex bison gperf python3 python3-venv \
+        python3-pip cmake ninja-build ccache libffi-dev libssl-dev \
+        dfu-util libusb-1.0-0
+
+For Espressif's QEMU (ESP32 emulation, optional):
+
+    sudo apt install libsdl2-2.0-0 libslirp0
+
+The boards appear as /dev/ttyUSB0 (CP210x, CH340 adapters) or
+/dev/ttyACM0 (built-in USB of the ESP32-C3/S3). Accessing them needs the
+"dialout" group, effective after logging in again:
+
+    sudo usermod -aG dialout $USER
+
+Any VT100 terminal can be used as the console instead of "idf.py
+monitor", e.g.:
+
+    picocom -b 115200 /dev/ttyUSB0       # quit with Ctrl-A Ctrl-X
+
+"idf.py monitor" is quit with Ctrl-]. ebasic asks the terminal its size
+and character set at startup: if the screen looks wrong after resizing
+or changing terminal, RESET the board.
+
+
+2. ESP32 family (ESP32, ESP32-S2/S3, ESP32-C3/C6)
+-------------------------------------------------
+
+2.1. Installing ESP-IDF (once)
+
+    mkdir -p ~/espressif/esp32
+    cd ~/espressif/esp32
+    git clone -b v5.4 --recursive https://github.com/espressif/esp-idf
+    cd esp-idf
+    ./install.sh esp32,esp32c3          # add esp32s3... as needed
+
+Then, for QEMU:
+
+    . ./export.sh
+    idf_tools.py install qemu-xtensa qemu-riscv32
+
+2.2. Each new terminal
+
+    . ~/espressif/esp32/esp-idf/export.sh
+
+2.3. Building
+
+    cd ebasic/port/esp32
+    idf.py set-target esp32             # or esp32c3, esp32s3... (once;
+                                        # it resets the configuration)
+    idf.py menuconfig                   # optional: menu "ebasic"
+    idf.py build
+
+The first build downloads the LittleFS component from Espressif's
+component registry, so it needs network access.
+
+The "ebasic" menu sets the memory, the console (UART0 or the USB
+Serial/JTAG port of the C3/S3/C6), the SD card wiring and board presets:
+
+  ESP32-CAM   SD card on the SD/MMC host, 1-bit bus (keeps the flash LED
+              on GPIO4 off)
+  ODROID-GO   SD card on SPI (MOSI 23, MISO 19, SCK 18, CS 22), the LCD
+              (CS 5) kept off the bus
+
+2.4. Flashing
+
+    idf.py -p /dev/ttyUSB0 flash monitor
+
+This writes the bootloader, the application and the file system holding
+the example programs (replacing the files saved on the board).
+
+Board notes:
+
+  ESP32 DevKit, ODROID-GO
+      Plug the USB cable: the board enters the download mode by itself.
+      If flashing does not start, hold BOOT (or IO0) while it connects.
+
+  ESP32-CAM
+      There is no USB port. Use a 3.3V USB-serial adapter:
+          adapter TX  -> U0R (GPIO3)
+          adapter RX  -> U0T (GPIO1)
+          GND         -> GND,  5V -> 5V (the 3.3V pin of most adapters
+                                        is too weak for the camera board)
+      To flash: connect IO0 to GND, press RESET, run "idf.py flash",
+      then remove the IO0 wire and press RESET again to start ebasic.
+      Select the "ESP32-CAM" board preset before building to use the
+      SD card.
+
+  ESP32-C3/S3 with only a USB connector
+      Select "USB Serial/JTAG" as the console in the menu; the port is
+      then /dev/ttyACM0. BAUDRATE has no effect on it.
+
+2.5. Running in QEMU (no board)
+
+    idf.py qemu monitor                 # ESP32 or ESP32-C3 builds
+
+The SD card can be emulated on the ESP32 with an SD/MMC build and a FAT
+image:
+
+    truncate -s 64M sd.img && mkfs.fat -F 32 sd.img
+    idf.py qemu \
+        --qemu-extra-args="-drive file=sd.img,if=sd,format=raw" monitor
+
+Writing to the emulated flash is much slower than on a real board.
+
+
+3. ESP8266 (Wemos D1 mini and other boards with 4 MB of flash)
+--------------------------------------------------------------
+
+3.1. Installing ESP8266_RTOS_SDK (once)
+
+The SDK is older than the Python of current distributions, hence a few
+extra steps. Its tools go to their own directory (IDF_TOOLS_PATH) so
+that they do not mix with ESP-IDF's.
+
+    mkdir -p ~/espressif/esp8266/bin
+    cd ~/espressif/esp8266
+    git clone -b release/v3.4 --recursive \
+        https://github.com/espressif/ESP8266_RTOS_SDK.git
+
+    # the SDK's scripts call "python", which Ubuntu does not provide
+    ln -sf /usr/bin/python3 ~/espressif/esp8266/bin/python
+
+    # the compiler (xtensa-lx106-elf gcc 8.4.0)
+    export IDF_TOOLS_PATH=~/espressif/esp8266/tools
+    export PATH=~/espressif/esp8266/bin:$PATH
+    cd ESP8266_RTOS_SDK
+    ./install.sh
+
+install.sh downloads the compiler, then fails to create the Python
+environment (Ubuntu forbids installing packages system-wide). Create it
+by hand where the SDK expects it, with a setuptools old enough to still
+provide pkg_resources:
+
+    E=~/espressif/esp8266/tools/python_env/rtos3.4_py3.12_env
+    python3 -m venv $E
+    $E/bin/pip install -r \
+        ~/espressif/esp8266/ESP8266_RTOS_SDK/requirements.txt
+    $E/bin/pip install "setuptools<70"
+
+("py3.12" is the version of python3; check with "python3 --version".)
+
+Finally, save the environment in a script:
+
+    cat > ~/espressif/esp8266/env.sh <<'EOF'
+    export IDF_TOOLS_PATH=$HOME/espressif/esp8266/tools
+    export PATH=$HOME/espressif/esp8266/bin:$PATH
+    . $HOME/espressif/esp8266/ESP8266_RTOS_SDK/export.sh
+    EOF
+
+3.2. Each new terminal (not one where ESP-IDF was set up)
+
+    . ~/espressif/esp8266/env.sh
+
+3.3. Building
+
+    cd ebasic/port/esp8266
+    idf.py menuconfig                   # optional: menu "ebasic"
+    idf.py build
+
+3.4. Flashing
+
+    idf.py -p /dev/ttyUSB0 flash monitor
+
+On the D1 mini the USB port (CH340) resets the board into the download
+mode by itself. Flashing writes the 1 MB file system with the examples
+too, which takes about half a minute. At each reset the boot ROM prints
+a line of garbage at 74880 bauds before ebasic clears the screen.
+
+There is no SD card support on the ESP8266 yet, nor any emulator: the
+ESP8266 build is only tested on boards.
+
+
+4. First steps on the board
+---------------------------
+
+    FILES                   the example programs
+    LOAD "poker"            then RUN (or RUN "poker")
+    SAVE "mine"             saved in the internal flash
+    FILES "SD:"             the SD card (ESP32 builds with SD support)
+    PIN 2, 0                drives GPIO2 low (the blue LED of the D1 mini
+                            and of many ESP32 boards)
+    PRINT FRE(0)            free memory
+    RESET                   restarts the board
+
+A program saved as "autorun" runs at startup. See port/esp32/README and
+port/esp8266/README for the details of each port.
+
+
+5. Troubleshooting
+------------------
+
+  "Permission denied" on /dev/ttyUSB0
+      The user is not in the "dialout" group yet (see 1.).
+
+  "Failed to connect" when flashing
+      Hold BOOT/IO0 while flashing starts (ESP32 boards), check the IO0
+      wire (ESP32-CAM), try a lower speed: idf.py -b 115200 flash.
+
+  Odd errors mentioning the other SDK's paths
+      Both SDKs were set up in the same terminal: open a new one.
+
+  Garbage on the screen with picocom
+      Wrong speed: ebasic starts at 115200 (BAUDRATE may have changed it
+      until the next reset).
+
+  "Device unavailable"
+      No card, a card not formatted in FAT, or a build without SD
+      support.
