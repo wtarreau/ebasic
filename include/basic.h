@@ -7,6 +7,10 @@
 
 #include "bas_port.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* Prepares the interpreter to work in <arena> (program, variables and
  * strings, at most 65535 bytes) with console <con>. Returns <0 if the
  * arena is too small.
@@ -84,5 +88,9 @@ int  bas_gfx_get(int x, int y);      /* color of a pixel, -1 outside */
  * (returns 0) or on SYSTEM (returns 1).
  */
 int  bas_repl(void);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

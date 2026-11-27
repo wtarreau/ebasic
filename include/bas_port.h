@@ -8,6 +8,10 @@
 
 #include "bas_config.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define BAS_EOF      (-1)
 #define BAS_TIMEOUT  (-2)
 
@@ -68,6 +72,10 @@ void  port_gfx_flush(int x, int y, int w, int h);
 #if BAS_PEEKPOKE
 int   port_peek(unsigned long addr);                     /* <0: illegal address */
 int   port_poke(unsigned long addr, int val);            /* <0: illegal address */
+#endif
+
+#ifdef __cplusplus
+}
 #endif
 
 #endif

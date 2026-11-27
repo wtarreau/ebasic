@@ -20,6 +20,10 @@
 
 #include "basic.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #ifndef LCD_FONT_H
 #define LCD_FONT_H 8
 #endif
@@ -42,5 +46,9 @@ struct lcdcon {
 
 struct bas_stream *lcdcon_init(struct lcdcon *l, void *fb, int w, int h,
                                struct bas_stream *in, int (*key)(void));
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif
