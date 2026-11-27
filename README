@@ -1,12 +1,12 @@
 ebasic - a small GW-BASIC-like interpreter for small systems
 ============================================================
 
-ebasic brings back the BASICA/GW-BASIC experience, without the graphics
-and sound, to 32-bit microcontrollers (ESP8266/ESP32, Cortex-M, RP2040,
-RISC-V) and to any Unix: connect a VT100 terminal over a serial line or
-telnet, type lines with numbers to write a program, RUN it, LIST it, move
-the cursor up onto any listed line, change it and press Enter to store it
-again.
+ebasic brings back the BASICA/GW-BASIC experience, with optional
+graphics but without sound, to 32-bit microcontrollers (ESP8266/ESP32,
+Cortex-M, RP2040, RISC-V) and to any Unix: connect a VT100 terminal over
+a serial line or telnet, type lines with numbers to write a program, RUN
+it, LIST it, move the cursor up onto any listed line, change it and press
+Enter to store it again.
 
     ebasic 0.1
     32501 Bytes free
@@ -412,5 +412,6 @@ Layout
                           (screen editor, telnet)
     examples/             a few programs
 
-See PORTING.txt to bring ebasic to a new system and DESIGN.txt for the
-internals.
+GUIDE.txt is the user guide: how to use ebasic and its language, with a
+reference of every keyword. See PORTING.txt to bring ebasic to a new
+system and DESIGN.txt for the internals.
