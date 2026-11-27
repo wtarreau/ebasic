@@ -1,0 +1,71 @@
+ebasic for the ESP8266 (ESP8266_RTOS_SDK)
+=========================================
+
+This project builds the sources of ../esp32 with ESP8266_RTOS_SDK v3.4,
+for ESP8266 boards with 4 MB of flash such as the Wemos D1 mini.
+
+Building and flashing
+---------------------
+
+The SDK and its own compiler (xtensa-lx106-elf gcc 8.4.0) are needed;
+ESP-IDF's tools do not work for the ESP8266. With the SDK installed (for
+example by the SDK's install.sh with IDF_TOOLS_PATH pointing to a
+directory of its own, so that it stays apart from ESP-IDF's tools), from
+this directory and in a shell where ESP-IDF's export.sh was not sourced:
+
+    . $IDF_PATH/export.sh            # the SDK's one
+    idf.py build
+    idf.py -p /dev/ttyUSB0 flash monitor
+
+"idf.py flash" also writes the file system with the programs of
+../../examples (this replaces the files saved on the board), so that
+LOAD "poker" works at once. The image is made by "spiffsgen.py", taken
+from ESP-IDF, with the settings of the SDK's SPIFFS.
+
+On the D1 mini the USB port is UART0 (CH340): flashing resets the board
+by itself, and any VT100 terminal works as well as "idf.py monitor",
+e.g. "picocom -b 115200 /dev/ttyUSB0". The boot ROM prints a line of
+garbage at 74880 bauds at reset, which the screen clearing hides.
+
+Files
+-----
+
+Files are in the internal flash, in SPIFFS: 1 MB, flat names of up to 30
+characters. There is no SD card support yet: the SDK has FAT but no
+driver for SD cards, and names starting with "SD:" give "Device
+unavailable". A program named "autorun" runs at startup.
+
+Commands of this port
+---------------------
+
+    PIN n, v        drives GPIO n to level v (0 or not 0)
+    PIN(n)          reads GPIO n (also the level of a driven pin)
+    RESET           restarts the board
+
+GPIO6 to GPIO11 hold the flash and are refused. On the D1 mini, the pins
+named on the board are D0 = GPIO16, D1 = 5, D2 = 4, D3 = 0, D4 = 2 (the
+blue LED, lit at 0), D5 = 14, D6 = 12, D7 = 13, D8 = 15; GPIO1 and 3 are
+the console.
+
+BAUDRATE changes the speed of UART0. PEEK and POKE reach the data RAM
+only (&H3FFE8000 to &H3FFFFFFF). TIMER counts seconds since startup.
+
+Configuration ("idf.py menuconfig", menu "ebasic")
+--------------------------------------------------
+
+  option        default  meaning
+  ------------  -------  ------------------------------------------------
+  memory        16384    program, variables and strings (bytes)
+  task stack    6144     stack of the interpreter task
+  UART0 speed   115200
+
+The static data leave about 85 kB of heap, from which come this memory,
+the task stack, the UART buffers (6 kB) and the SPIFFS caches.
+
+"sdkconfig.defaults" sets 1 ms FreeRTOS ticks, keeps only error messages
+from the system on the console and selects "partitions.csv": a 960 kB
+application and a 1 MB file system at 1 MB.
+
+Sizes (-Os): the application is about 230 kB, of which the interpreter
+and the port take 34 kB of flash and 3.8 kB of RAM besides the memory
+above, and SPIFFS 25 kB.

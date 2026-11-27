@@ -1,9 +1,10 @@
 /*
- * ebasic - ESP-IDF port: time, file systems and PEEK/POKE.
+ * ebasic - ESP-IDF and ESP8266_RTOS_SDK port: time, file systems and
+ * PEEK/POKE.
  *
- * Plain names are files of the internal flash (LittleFS, flat names as on
- * the diskettes of the time), names starting with "SD:" are on the SD
- * card (FAT, with directories). The card is mounted on first use, and
+ * Plain names are files of the internal flash (LittleFS on ESP32, SPIFFS
+ * on ESP8266, flat names as on the diskettes of the time), names starting
+ * with "SD:" are on the SD card (FAT, with directories). The card is mounted on first use, and
  * again after an I/O error, so that it may be changed between commands.
  */
 #include <string.h>
@@ -18,8 +19,14 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_timer.h"
+#if CONFIG_IDF_TARGET_ESP8266
+#include "esp_spiffs.h"
+#include "esp8266/eagle_soc.h"
+#define esp_ptr_byte_accessible(p) IS_DRAM(p)
+#else
 #include "esp_memory_utils.h"
 #include "esp_littlefs.h"
+#endif
 #include "basic.h"
 #include "port_esp32.h"
 
@@ -86,6 +93,16 @@ int port_poke(unsigned long addr, int val)
 
 int esp_fs_init(void)
 {
+#if CONFIG_IDF_TARGET_ESP8266
+	esp_vfs_spiffs_conf_t conf = {
+		.base_path = FLASH_DIR,
+		.partition_label = "storage",
+		.max_files = BAS_FILES + 1,
+		.format_if_mount_failed = true,
+	};
+
+	return esp_vfs_spiffs_register(&conf) == ESP_OK ? 0 : -1;
+#else
 	esp_vfs_littlefs_conf_t conf = {
 		.base_path = FLASH_DIR,
 		.partition_label = "storage",
@@ -93,6 +110,7 @@ int esp_fs_init(void)
 	};
 
 	return esp_vfs_littlefs_register(&conf) == ESP_OK ? 0 : -1;
+#endif
 }
 
 #if HAVE_SD

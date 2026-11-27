@@ -106,7 +106,8 @@ A minimal task for ESP-IDF or ESP8266_RTOS_SDK looks like:
     }
 
 The complete ESP-IDF port in "port/esp32/" adds the USB Serial/JTAG
-console, the file systems and GPIO commands to this. The interpreter
+console, the file systems and GPIO commands to this; "port/esp8266/"
+builds the same files with ESP8266_RTOS_SDK. The interpreter
 blocks while it waits for input, so the ESP8266 NONOS SDK is not
 suitable; use an RTOS SDK. A telnet console is another stream on a
 socket: the Unix port's "ustream_init_telnet()" in "port/unix/port_unix.c"

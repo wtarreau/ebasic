@@ -1,5 +1,5 @@
 /*
- * ebasic - ESP-IDF port extensions:
+ * ebasic - ESP-IDF and ESP8266_RTOS_SDK port extensions:
  *
  *   PIN n, v    drives GPIO n to level v (0 or not 0)
  *   PIN(n)      reads GPIO n (also the level of a driven one)
@@ -13,11 +13,23 @@
 
 static uint64_t outputs;	/* pins driven by PIN n, v */
 
+#if CONFIG_IDF_TARGET_ESP8266
+/* GPIO6-11 are the flash; the input buffer stays on with the output */
+#define PIN_OK(n)      (GPIO_IS_VALID_GPIO(n) && ((n) < 6 || (n) > 11))
+#define PIN_OUT_OK(n)  PIN_OK(n)
+#define PIN_OUT_MODE   GPIO_MODE_OUTPUT
+#define gpio_reset_pin(n)
+#else
+#define PIN_OK(n)      GPIO_IS_VALID_GPIO(n)
+#define PIN_OUT_OK(n)  GPIO_IS_VALID_OUTPUT_GPIO(n)
+#define PIN_OUT_MODE   GPIO_MODE_INPUT_OUTPUT
+#endif
+
 static void x_pin(int func)
 {
 	long n = bas_arg_int();
 
-	if (!GPIO_IS_VALID_GPIO(n))
+	if (n < 0 || !PIN_OK(n))
 		bas_error(5);
 	if (func) {
 		if (!(outputs >> n & 1))
@@ -27,11 +39,11 @@ static void x_pin(int func)
 	}
 	if (!bas_arg_next())
 		bas_error(2);
-	if (!GPIO_IS_VALID_OUTPUT_GPIO(n))
+	if (!PIN_OUT_OK(n))
 		bas_error(5);
 	if (!(outputs >> n & 1)) {
 		gpio_reset_pin(n);
-		gpio_set_direction(n, GPIO_MODE_INPUT_OUTPUT);
+		gpio_set_direction(n, PIN_OUT_MODE);
 		outputs |= 1ULL << n;
 	}
 	gpio_set_level(n, bas_arg_int() != 0);

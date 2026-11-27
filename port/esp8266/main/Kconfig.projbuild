@@ -1,0 +1,20 @@
+menu "ebasic"
+
+config EBASIC_MEMORY
+	int "Memory for program, variables and strings (bytes)"
+	range 1024 65535
+	default 16384
+
+config EBASIC_STACK
+	int "Interpreter task stack (bytes)"
+	default 6144
+
+config EBASIC_CONSOLE_UART
+	bool
+	default y
+
+config EBASIC_UART_BAUD
+	int "UART0 speed at startup"
+	default 115200
+
+endmenu

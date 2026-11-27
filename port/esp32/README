@@ -105,3 +105,6 @@ Files of the port
                          and POKE
     main/ext_esp32.c     PIN and RESET
     main/Kconfig.projbuild  the "ebasic" configuration menu
+
+The ESP8266 project in ../esp8266 builds these same sources (the
+differences are under CONFIG_IDF_TARGET_ESP8266).

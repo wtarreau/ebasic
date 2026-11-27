@@ -8,3 +8,6 @@
 /port/esp32/sdkconfig
 /port/esp32/sdkconfig.old
 /port/esp32/dependencies.lock
+/port/esp8266/build/
+/port/esp8266/sdkconfig
+/port/esp8266/sdkconfig.old

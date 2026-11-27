@@ -1,12 +1,12 @@
 /*
- * ebasic - ESP-IDF entry point: the console on UART0 or on the USB
- * Serial/JTAG port, and the interpreter task. A program named "autorun"
- * in the internal flash is run at startup.
+ * ebasic - ESP-IDF and ESP8266_RTOS_SDK entry point: the console on UART0
+ * or on the USB Serial/JTAG port, and the interpreter task. A program
+ * named "autorun" in the internal flash is run at startup.
  */
 #include <stdint.h>
+#include <stdlib.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "esp_heap_caps.h"
 #include "sdkconfig.h"
 #include "basic.h"
 #include "port_esp32.h"
@@ -82,7 +82,9 @@ static void con_init(void)
 		.parity = UART_PARITY_DISABLE,
 		.stop_bits = UART_STOP_BITS_1,
 		.flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+#if !CONFIG_IDF_TARGET_ESP8266
 		.source_clk = UART_SCLK_DEFAULT,
+#endif
 	};
 
 	/* a large input buffer for pasted programs */
@@ -97,7 +99,7 @@ static struct bas_stream con = {
 
 static void basic_task(void *arg)
 {
-	void *arena = heap_caps_malloc(CONFIG_EBASIC_MEMORY, MALLOC_CAP_8BIT);
+	void *arena = malloc(CONFIG_EBASIC_MEMORY);
 
 	con_init();
 	if (esp_fs_init() < 0)
