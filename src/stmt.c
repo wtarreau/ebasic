@@ -1777,7 +1777,7 @@ int bas_init(void *arena, unsigned int size, struct bas_stream *con)
 	B.line = (uint8_t *)endrec;
 #if BAS_GRAPHICS
 	B.gfg = 15;
-	B.dx0 = B.dy0 = 0xffff;
+	gfx_clean();
 	gfx_palette_reset();
 #endif
 	bas_console(con);

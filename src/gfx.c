@@ -49,14 +49,25 @@ static void gfx_pset(int x, int y, int c)
 #else
 	B.fb[i] = c;
 #endif
-	if (x < B.dx0)
-		B.dx0 = x;
-	if (x > B.dx1)
-		B.dx1 = x;
-	if (y < B.dy0)
-		B.dy0 = y;
-	if (y > B.dy1)
-		B.dy1 = y;
+	i = y >> B.bsh;
+	if (x < B.dx0[i])
+		B.dx0[i] = x;
+	if (x > B.dx1[i])
+		B.dx1[i] = x;
+	if (y < B.dy0[i])
+		B.dy0[i] = y;
+	if (y > B.dy1[i])
+		B.dy1[i] = y;
+}
+
+static void gfx_clean(void)
+{
+	int i;
+
+	for (i = 0; i < GFX_BANDS; i++) {
+		B.dx0[i] = B.dy0[i] = 0xffff;
+		B.dx1[i] = B.dy1[i] = 0;
+	}
 }
 
 /* color of a pixel, -1 outside */
@@ -75,13 +86,40 @@ static int gfx_get(int x, int y)
 }
 
 /* passes the changed area to the port */
+/* Sends the changed bands, those next to each other together when this
+ * does not send many more unchanged pixels (each transfer has a cost).
+ */
 static void gfx_flush(void)
 {
-	if (B.dx0 <= B.dx1) {
-		port_gfx_flush(B.dx0, B.dy0, B.dx1 - B.dx0 + 1, B.dy1 - B.dy0 + 1);
-		B.dx0 = B.dy0 = 0xffff;
-		B.dx1 = B.dy1 = 0;
+	long a, b, u;
+	int i, x0 = 0, y0 = 0, x1 = -1, y1 = 0;
+
+	for (i = 0; i <= GFX_BANDS; i++) {
+		if (i < GFX_BANDS && B.dx0[i] > B.dx1[i])
+			continue;
+		if (x1 >= 0 && i < GFX_BANDS && B.dy0[i] <= y1 + (1 << B.bsh)) {
+			a = (long)(x1 - x0 + 1) * (y1 - y0 + 1);
+			b = (long)(B.dx1[i] - B.dx0[i] + 1) * (B.dy1[i] - B.dy0[i] + 1);
+			u = (long)((x1 > B.dx1[i] ? x1 : B.dx1[i]) - (x0 < B.dx0[i] ? x0 : B.dx0[i]) + 1) *
+			    (B.dy1[i] - y0 + 1);
+			if (u <= a + b + 2048) {
+				x0 = x0 < B.dx0[i] ? x0 : B.dx0[i];
+				x1 = x1 > B.dx1[i] ? x1 : B.dx1[i];
+				y1 = B.dy1[i];
+				continue;
+			}
+		}
+		if (x1 >= 0)
+			port_gfx_flush(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+		x1 = -1;
+		if (i < GFX_BANDS) {
+			x0 = B.dx0[i];
+			x1 = B.dx1[i];
+			y0 = B.dy0[i];
+			y1 = B.dy1[i];
+		}
 	}
+	gfx_clean();
 }
 
 static void gfx_box(int x0, int y0, int x1, int y1, int c)
@@ -499,8 +537,9 @@ int bas_gfx(void *fb, int w, int h)
 	B.gh = fb ? h : 0;
 	B.lx = w / 2;
 	B.ly = h / 2;
-	B.dx0 = B.dy0 = 0xffff;
-	B.dx1 = B.dy1 = 0;
+	for (B.bsh = 0; (B.gh - 1) >> B.bsh >= GFX_BANDS; B.bsh++)
+		;
+	gfx_clean();
 	gfx_cls();
 	return 0;
 }

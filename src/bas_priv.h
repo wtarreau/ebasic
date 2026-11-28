@@ -80,6 +80,8 @@ struct val { union slot v; uint8_t t; };
 /* Keywords. The table is a single string where the last character of each
  * keyword is in lower case, or is '$'. Tokens are 0x80 + index.
  */
+#define GFX_BANDS 32
+
 #if BAS_GRAPHICS
 #define KW_GFX(X) \
 	X(PSET, "PSEt") X(PRESET, "PRESEt") X(CIRCLE, "CIRCLe") \
@@ -216,7 +218,11 @@ struct bas {
 #if BAS_GRAPHICS
 	uint8_t *fb;                     /* framebuffer, NULL without */
 	uint16_t gw, gh;                 /* its size */
-	uint16_t dx0, dy0, dx1, dy1;     /* changed area, empty if dx0 > dx1 */
+	/* changed area of each band of 1 << bsh rows, empty if dx0 > dx1:
+	 * objects far apart are sent separately, not as one big rectangle
+	 */
+	uint8_t bsh;
+	uint16_t dx0[GFX_BANDS], dy0[GFX_BANDS], dx1[GFX_BANDS], dy1[GFX_BANDS];
 	int lx, ly;                      /* last point */
 	uint8_t gfg, gbg;                /* COLOR's, the default colors */
 	uint32_t pal[1 << BAS_GFX_BPP];  /* 0xRRGGBB */

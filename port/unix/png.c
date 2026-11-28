@@ -11,9 +11,15 @@
 #if BAS_GRAPHICS
 
 /* the display is the PNG file: nothing to update while running */
+/* the picture is written at exit; EBASIC_FLUSH=1 logs the areas sent */
 void port_gfx_flush(int x, int y, int w, int h)
 {
-	(void)x, (void)y, (void)w, (void)h;
+	static int log = -1;
+
+	if (log < 0)
+		log = getenv("EBASIC_FLUSH") != NULL;
+	if (log)
+		fprintf(stderr, "flush %d %d %d %d\n", x, y, w, h);
 }
 
 static uint32_t crc_tab[256];
