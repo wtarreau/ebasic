@@ -37,6 +37,11 @@ void bas_console_switch(struct bas_stream *con, void *save, const void *restore)
  */
 void bas_key_set(int n, const char *s);
 
+/* a line shown under the banner at each start, e.g. a key to press; it
+ * ends with "\n" and is not copied
+ */
+void bas_hint(const char *s);
+
 /* replaces the program with <len> bytes of program text */
 int  bas_load(const char *text, int len);
 

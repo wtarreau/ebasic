@@ -1760,6 +1760,8 @@ int bas_repl(void)
 		out_str("ebasic 0.1\n");
 		out_uint(mem_free());
 		out_str(" Bytes free\n");
+		if (B.hint)
+			out_str(B.hint);
 	}
 	out_str("Ok\n");
 	for (;;) {

@@ -191,6 +191,7 @@ static void basic_task(void *arg)
 	bas_key_set(3, "\x1b");
 #if CONFIG_EBASIC_BT_KEYBOARD
 	bas_key_set(4, "BTKEYB\r");
+	bas_hint("START: pair a Bluetooth keyboard\n");
 #else
 	bas_key_set(4, "\t");
 #endif

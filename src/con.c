@@ -279,6 +279,11 @@ void bas_key_set(int n, const char *s)
 	}
 }
 
+void bas_hint(const char *s)
+{
+	B.hint = s;
+}
+
 static void fkey_init(void)
 {
 	const char *s = fkey_def;

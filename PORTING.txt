@@ -233,7 +233,8 @@ ODROID-GO (port/esp32/main/keys_odroid.c) and Wio Terminal
 (port/wio/ebasic/port_wio.cpp) ports. A button may send a function key
 ("\x1bOP" for F1 to "\x1bOS" for F4): its text is then set by the port
 with bas_key_set(n, s) after bas_init(), and changed by programs with
-KEY, as the ODROID-GO does for MENU (Ctrl-C) or START (BTKEYB).
+KEY, as the ODROID-GO does for MENU (Ctrl-C) or START (BTKEYB), which
+it tells with bas_hint(), a line shown under the banner.
 
 Display and terminal: lcdcon also provides a console writing to the
 stream the keys come from. lcdcon_auto() picks the terminal if it

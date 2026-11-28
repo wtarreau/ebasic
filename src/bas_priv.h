@@ -212,6 +212,7 @@ struct bas {
 	uint8_t ka[16];                  /* keys typed while running */
 	uint8_t pb[4], pb_len;           /* bytes read after an Esc, put back */
 	const char *fx;                  /* rest of a function key's text */
+	const char *hint;                /* port's line under the banner */
 	char fkey[10][16];               /* KEY n, "text" */
 	uint8_t scr[BAS_ROWS * BAS_COLS];
 	uint8_t cont[BAS_ROWS];          /* row continues the previous one */
