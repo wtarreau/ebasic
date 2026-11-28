@@ -333,6 +333,20 @@ static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *data)
 		if (p->input.usage == ESP_HID_USAGE_KEYBOARD)
 			key_report(p->input.data, p->input.length);
 		break;
+	case ESP_HIDH_START_EVENT:
+		/* esp_hidh_init() returns before the HID host is enabled: the
+		 * keyboard paired is reconnected only now, else "HH has not
+		 * been initiated"
+		 */
+		if (p->start.status == ESP_OK) {
+			esp_bd_addr_t bda;
+			int n = 1;
+
+			bt_ready = 1;
+			if (esp_bt_gap_get_bond_device_list(&n, &bda) == ESP_OK && n > 0)
+				esp_hidh_dev_open(bda, ESP_HID_TRANSPORT_BT, 0);
+		}
+		break;
 	case ESP_HIDH_CLOSE_EVENT:
 		if (p->close.dev == kb) {
 			kb = NULL;
@@ -347,17 +361,16 @@ static void hidh_cb(void *arg, esp_event_base_t base, int32_t id, void *data)
 	}
 }
 
-/* brings the stack up, then reconnects to the keyboard paired, which is
- * also accepted when it connects by itself
+/* brings the stack up; the keyboard paired is reconnected once the HID
+ * host has started (ESP_HIDH_START_EVENT), and also accepted when it
+ * connects by itself
  */
 static void bt_task(void *arg)
 {
 	esp_bt_controller_config_t cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
 	esp_hidh_config_t hcfg = { .callback = hidh_cb, .event_stack_size = 3072 };
 	esp_bt_io_cap_t iocap = ESP_BT_IO_CAP_OUT;
-	esp_bd_addr_t bda;
 	esp_bt_pin_code_t none = { 0 };
-	int n = 1;
 
 	/* the pairings are kept in the "nvs" partition (the launcher's one
 	 * on the ODROID-GO, never erased here)
@@ -374,9 +387,6 @@ static void bt_task(void *arg)
 	esp_bt_gap_set_security_param(ESP_BT_SP_IOCAP_MODE, &iocap, sizeof(iocap));
 	esp_bt_gap_set_pin(ESP_BT_PIN_TYPE_VARIABLE, 0, none);
 	esp_bt_gap_set_scan_mode(ESP_BT_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
-	bt_ready = 1;
-	if (esp_bt_gap_get_bond_device_list(&n, &bda) == ESP_OK && n > 0)
-		esp_hidh_dev_open(bda, ESP_HID_TRANSPORT_BT, 0);
 out:
 	vTaskDelete(NULL);
 }
@@ -427,6 +437,9 @@ void esp_btkb_x(int func)
 		bas_ret_int(kb ? -1 : 0);
 		return;
 	}
+	/* START may be pressed at once: the stack takes a moment to start */
+	for (i = 0; !bt_ready && i < 100 && !bas_break(); i++)
+		vTaskDelay(pdMS_TO_TICKS(50));
 	if (!bt_ready)
 		bas_error(68);
 	if (!bas_arg_end()) {
