@@ -9,6 +9,7 @@ int  esp_spi_bus(void);
 
 /* the display and the buttons (lcd_esp32.c, keys_odroid.c) */
 int  esp_lcd_init(void *fb);
+int  esp_lcd_brightness(int pct);   /* 0 to 100 */
 int  esp_buttons_init(void);
 int  esp_buttons_key(void);
 

@@ -61,11 +61,33 @@ static void x_reset(int func)
 	esp_restart();
 }
 
+#if CONFIG_EBASIC_LCD_ILI9341
+static int brightness = 100;
+
+/* BRIGHTNESS n sets the backlight from 0 (off) to 100 (the default),
+ * BRIGHTNESS returns it
+ */
+static void x_brightness(int func)
+{
+	long v;
+
+	if (func) {
+		bas_ret_int(brightness);
+		return;
+	}
+	v = bas_arg_int();
+	if (v < 0 || v > 100 || esp_lcd_brightness(v) < 0)
+		bas_error(5);
+	brightness = v;
+}
+#endif
+
 static const struct bas_ext esp_ext[] = {
 	{ "PIN", x_pin },
 	{ "RESET", x_reset },
 #if CONFIG_EBASIC_LCD_ILI9341
 	{ "CONSOLE", lcdcon_x_console },
+	{ "BRIGHTNESS", x_brightness },
 #endif
 };
 

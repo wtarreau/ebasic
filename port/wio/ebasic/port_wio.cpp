@@ -406,6 +406,26 @@ static void x_pin(int func)
 	digitalWrite(n, bas_arg_int() ? HIGH : LOW);
 }
 
+/* BRIGHTNESS n: the backlight pin has no PWM, so 0 turns it off and
+ * any other level on; BRIGHTNESS returns the level set
+ */
+static int brightness = 100;
+
+static void x_brightness(int func)
+{
+	long v;
+
+	if (func) {
+		bas_ret_int(brightness);
+		return;
+	}
+	v = bas_arg_int();
+	if (v < 0 || v > 100)
+		bas_error(5);
+	digitalWrite(LCD_BACKLIGHT, v ? HIGH : LOW);
+	brightness = v;
+}
+
 static void x_reset(int func)
 {
 	if (func)
@@ -417,6 +437,7 @@ static const struct bas_ext wio_ext[] = {
 	{ "PIN", x_pin },
 	{ "RESET", x_reset },
 	{ "CONSOLE", lcdcon_x_console },
+	{ "BRIGHTNESS", x_brightness },
 };
 
 /* ---- startup ---- */

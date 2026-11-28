@@ -107,6 +107,9 @@ Extensions
     CONSOLE "LCD", CONSOLE "SERIAL"
                 moves the text to the LCD or to the USB terminal;
                 CONSOLE returns 1 while on the LCD
+    BRIGHTNESS n
+                backlight: 0 is off, other levels (up to 100) on, the
+                backlight pin having no PWM
 
 PEEK reads the RAM and the internal flash, POKE writes the RAM.
 BAUDRATE has no effect on the USB port ("Illegal function call").

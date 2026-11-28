@@ -398,7 +398,8 @@ LOCATE to choose where, while the terminal stays for typing:
 
 CONSOLE returns 1 while the text is on the display. When coming back
 to a screen, the text continues where it was; on a screen used for the
-first time, it starts on the last row.
+first time, it starts on the last row. BRIGHTNESS n sets the display's
+backlight from 0 (off) to 100.
 
 
 13. Limits

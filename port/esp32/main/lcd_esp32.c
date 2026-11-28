@@ -10,6 +10,7 @@
 #include "freertos/task.h"
 #include "driver/spi_master.h"
 #include "driver/gpio.h"
+#include "driver/ledc.h"
 #include "esp_heap_caps.h"
 #include "sdkconfig.h"
 #include "basic.h"
@@ -146,12 +147,47 @@ int esp_lcd_init(void *fb)
 			vTaskDelay(pdMS_TO_TICKS(120));
 		p += 2 + n;
 	}
-#if CONFIG_EBASIC_LCD_BL >= 0
-	gpio_reset_pin(CONFIG_EBASIC_LCD_BL);
-	gpio_set_direction(CONFIG_EBASIC_LCD_BL, GPIO_MODE_OUTPUT);
-	gpio_set_level(CONFIG_EBASIC_LCD_BL, 1);
-#endif
+	esp_lcd_brightness(100);
 	return 0;
+}
+
+/* The backlight is driven in PWM by the LEDC (timer and channel 0, used
+ * by nothing else here), at 5 kHz. The duty cycle grows with the square
+ * of the level, closer to the perceived brightness. Returns <0 without
+ * backlight pin.
+ */
+int esp_lcd_brightness(int pct)
+{
+#if CONFIG_EBASIC_LCD_BL >= 0
+	static int ready;
+
+	if (!ready) {
+		ledc_timer_config_t t = {
+			.speed_mode = LEDC_LOW_SPEED_MODE,
+			.duty_resolution = LEDC_TIMER_13_BIT,
+			.timer_num = LEDC_TIMER_0,
+			.freq_hz = 5000,
+			.clk_cfg = LEDC_AUTO_CLK,
+		};
+		ledc_channel_config_t c = {
+			.gpio_num = CONFIG_EBASIC_LCD_BL,
+			.speed_mode = LEDC_LOW_SPEED_MODE,
+			.channel = LEDC_CHANNEL_0,
+			.timer_sel = LEDC_TIMER_0,
+			.duty = 0,
+		};
+
+		if (ledc_timer_config(&t) != ESP_OK || ledc_channel_config(&c) != ESP_OK)
+			return -1;
+		ready = 1;
+	}
+	ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, (uint32_t)pct * pct * 8191 / 10000);
+	ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+	return 0;
+#else
+	(void)pct;
+	return -1;
+#endif
 }
 
 #endif

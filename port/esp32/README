@@ -51,6 +51,8 @@ Commands of this port
     CONSOLE "LCD"   with a display: the text goes to the display, or
     CONSOLE "SERIAL"  to the UART terminal; CONSOLE returns 1 while on
                     the display
+    BRIGHTNESS n    with a display: backlight from 0 (off) to 100, in
+                    PWM; BRIGHTNESS returns the level
 
 BAUDRATE changes the speed of UART0 (shown rounded to 10 bauds, as the
 driver reports the speed it obtained, e.g. 115201). PEEK and POKE reach
