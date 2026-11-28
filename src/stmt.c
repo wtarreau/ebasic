@@ -1807,7 +1807,7 @@ int bas_repl(void)
 
 	B.quit = 0;
 	if (B.tty) {
-		out_str("ebasic 0.1\n");
+		out_str("ebasic " BAS_VERSION "\n");
 		out_uint(mem_free());
 		out_str(" Bytes free\n");
 		if (B.hint)

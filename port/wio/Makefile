@@ -13,19 +13,22 @@ MEMORY  ?= 32767    # program, variables and strings
 BUILD   ?= build
 
 TOP     := $(abspath ../..)
-DEFS    := -I$(TOP)/include -I$(TOP)/src -I$(TOP)/port/lcd \
+VERDIR  := $(abspath .version)
+DEFS    := -I$(TOP)/include -I$(TOP)/src -I$(TOP)/port/lcd -I$(VERDIR) -DBAS_VERSION_H \
            -DBAS_GRAPHICS=1 -DBAS_GFX_BPP=$(strip $(BPP)) -DBAS_ROWS=30 \
            -DLCD_FONT_H=$(strip $(FONT)) -DWIO_MEMORY=$(strip $(MEMORY))
 PROPS   := --build-property "compiler.c.extra_flags=$(DEFS)" \
            --build-property "compiler.cpp.extra_flags=$(DEFS)"
 
 all:
+	@mkdir -p $(VERDIR)
+	@sh $(TOP)/tools/version.sh -o $(VERDIR)/bas_version.h
 	arduino-cli compile --fqbn $(FQBN) --build-path $(BUILD) $(PROPS) ebasic
 
 upload: all
 	arduino-cli upload --fqbn $(FQBN) --input-dir $(BUILD) -p $(PORT) ebasic
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf $(BUILD) .version
 
 .PHONY: all upload clean

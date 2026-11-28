@@ -164,6 +164,14 @@ Set these with "-D..." or in a header named by
   "BAS_LIBC_SETJMP"  0        setjmp.h instead of __builtin_setjmp (for
                               compilers lacking it, e.g. clang on RISC-V)
 
+The version shown at startup comes from git: "tools/version.sh -o
+dir/bas_version.h" writes it (the last tag, then the commits since it
+and the current commit, e.g. "0.1-12-a07a4c5"), rewriting the file only
+when it changes so that nothing is rebuilt needlessly. Run it at each
+build and compile the core with -DBAS_VERSION_H and -Idir, as the
+Makefiles and the ESP-IDF CMakeLists.txt do; the version is "unknown"
+otherwise.
+
 Memory: the static state takes about 3.7 kB with the default values,
 2 kB of which are the shadow screen (a 40x16 screen brings it down to
 about 2.3 kB). The arena holds the program, the variables and the strings;

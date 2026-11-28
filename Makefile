@@ -13,6 +13,10 @@ UNIX_SRC = port/unix/port_unix.c port/unix/ext_unix.c port/unix/png.c port/unix/
 # the Unix port has the graphics statements, its screen saved as PNG
 CPPFLAGS += -DBAS_GRAPHICS=1 -Iport/lcd
 
+# the version from git, in a header rewritten only when it changes
+VERSION_H = .version/bas_version.h
+CPPFLAGS += -I.version -DBAS_VERSION_H
+
 OBJ = $(CORE_SRC:.c=.o) $(UNIX_SRC:.c=.o)
 
 # nolibc build: NOLIBC_INC points to nolibc's sysroot, UAPI_INC to kernel
@@ -28,12 +32,16 @@ all: ebasic
 ebasic: $(OBJ)
 	$(CC) $(LDFLAGS) -o $@ $(OBJ)
 
-src/basic.o: $(CORE_DEP)
+src/basic.o: $(CORE_DEP) $(VERSION_H)
+
+$(VERSION_H): FORCE
+	@mkdir -p .version
+	@sh tools/version.sh -o $@
 $(UNIX_SRC:.c=.o): include/*.h port/unix/*.h port/lcd/*.h
 
 nolibc: ebasic-nolibc
 
-ebasic-nolibc: $(CORE_DEP) $(UNIX_SRC) port/unix/*.h port/lcd/*.h $(if $(filter .uapi,$(UAPI_INC)),.uapi/linux)
+ebasic-nolibc: $(CORE_DEP) $(VERSION_H) $(UNIX_SRC) port/unix/*.h port/lcd/*.h $(if $(filter .uapi,$(UAPI_INC)),.uapi/linux)
 	@test -e $(NOLIBC_INC)/nolibc.h || { echo "nolibc.h not found in NOLIBC_INC=$(NOLIBC_INC)"; exit 1; }
 	$(CC) $(NOLIBC_CFLAGS) -nostdinc -isystem $(NOLIBC_INC) -isystem $(UAPI_INC) \
 		-include nolibc.h $(CPPFLAGS) -nostdlib -static -o $@ $(CORE_SRC) $(UNIX_SRC) -lgcc
@@ -69,6 +77,7 @@ size:
 
 clean:
 	rm -f ebasic ebasic-nolibc $(OBJ)
+	rm -rf .version
 	rm -rf .uapi .size
 
-.PHONY: all test test-nolibc nolibc size clean
+.PHONY: all test test-nolibc nolibc size clean FORCE

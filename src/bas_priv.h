@@ -10,6 +10,14 @@
 #include <stddef.h>
 #include "basic.h"
 
+/* the version shown at startup, from git by tools/version.sh */
+#ifdef BAS_VERSION_H
+#include "bas_version.h"
+#endif
+#ifndef BAS_VERSION
+#define BAS_VERSION "unknown"
+#endif
+
 /* only these are used from the libc */
 #if __STDC_HOSTED__
 #include <string.h>

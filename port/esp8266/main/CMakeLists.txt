@@ -5,6 +5,15 @@ idf_component_register(
 	INCLUDE_DIRS "${E}" "../../../include"
 	REQUIRES spiffs esp8266 pthread)
 
+# the version from git, in a header rewritten only when it changes
+set(vh ${CMAKE_CURRENT_BINARY_DIR}/bas_version.h)
+add_custom_target(ebasic_version ALL
+	COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/../../../tools/version.sh -o ${vh}
+	BYPRODUCTS ${vh} VERBATIM)
+add_dependencies(${COMPONENT_LIB} ebasic_version)
+target_include_directories(${COMPONENT_LIB} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_compile_definitions(${COMPONENT_LIB} PRIVATE BAS_VERSION_H)
+
 # prepared file system with the examples, written by "idf.py flash"
 set(img ${CMAKE_BINARY_DIR}/storage.bin)
 add_custom_target(storage_image ALL

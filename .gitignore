@@ -3,6 +3,7 @@
 /ebasic-nolibc
 /.uapi/
 /.size/
+/.version/
 /port/esp32/build/
 /port/esp32/managed_components/
 /port/esp32/sdkconfig
@@ -12,3 +13,4 @@
 /port/esp8266/sdkconfig
 /port/esp8266/sdkconfig.old
 port/wio/build/
+port/wio/.version/

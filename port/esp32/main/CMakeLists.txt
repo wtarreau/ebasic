@@ -30,5 +30,14 @@ idf_component_register(
 	         esp_timer littlefs bt esp_hid nvs_flash)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ${defs})
 
+# the version from git, in a header rewritten only when it changes
+set(vh ${CMAKE_CURRENT_BINARY_DIR}/bas_version.h)
+add_custom_target(ebasic_version ALL
+	COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/../../../tools/version.sh -o ${vh}
+	BYPRODUCTS ${vh} VERBATIM)
+add_dependencies(${COMPONENT_LIB} ebasic_version)
+target_include_directories(${COMPONENT_LIB} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_compile_definitions(${COMPONENT_LIB} PRIVATE BAS_VERSION_H)
+
 # prepared files system with the examples, written by "idf.py flash"
 littlefs_create_partition_image(storage ../../../examples FLASH_IN_PROJECT)

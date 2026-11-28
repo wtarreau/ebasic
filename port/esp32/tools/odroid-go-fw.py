@@ -42,6 +42,15 @@ def font16():
     return [int(x, 16) for x in re.findall(r"0x([0-9a-f]{2})", src)]
 
 
+def version():
+    """the version the build was made with (see tools/version.sh)"""
+    try:
+        m = re.search(r'"(.*)"', open(os.path.join("build", "esp-idf", "main", "bas_version.h")).read())
+        return m.group(1)
+    except (OSError, AttributeError):
+        return "unknown"
+
+
 def tile():
     """a sunset (as examples/sunset.bas) with "ebasic" over it"""
     def rgb(r, g, b):
@@ -124,7 +133,9 @@ def main():
         fail("build/ebasic.bin (%d bytes) does not fit in --app-kb %d" % (len(app), args.app_kb))
     files = littlefs_image(args.files, args.files_kb * 1024)
 
-    fw = HEADER + b"ebasic".ljust(40, b"\0") + tile()
+    # the launcher shows the description: the version of this build
+    desc = "ebasic " + version()
+    fw = HEADER + desc.encode()[:39].ljust(40, b"\0") + tile()
     fw += part(0, 16, args.app_kb * 1024, "ebasic", app)              # app, ota_0
     fw += part(1, 0x83, args.files_kb * 1024, "storage", files)       # data, littlefs
     fw += struct.pack("<I", zlib.crc32(fw))
