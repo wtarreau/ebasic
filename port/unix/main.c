@@ -16,6 +16,7 @@ static struct lcdcon lcd;
 static struct ustream con_u;
 static struct bas_stream con_s;
 struct ustream *unix_console = &con_u;
+struct bas_stream *unix_console_s = &con_s;
 
 static void usage(void)
 {
@@ -59,33 +60,24 @@ static char *load_file(const char *name, int *len)
 	return buf;
 }
 
-/* one client at a time; the program and variables survive reconnections */
-static int serve(int port)
+/* with -l, the local console is only a log on stderr, nothing is typed
+ * on it: the console is that of the telnet clients, one at a time (the
+ * program and variables survive reconnections)
+ */
+static int log_getch(struct bas_stream *s, int timeout_ms)
 {
-	struct ustream u;
-	struct bas_stream s;
-	char peer[64];
-	int l = unix_tcp_listen(port), sock;
-
-	if (l < 0) {
-		perror("listen");
-		return 1;
-	}
-	fprintf(stderr, "ebasic: listening on port %d\n", port);
-	for (;;) {
-		sock = unix_tcp_accept(l, peer, sizeof(peer));
-		if (sock < 0)
-			continue;
-		fprintf(stderr, "ebasic: session from %s\n", peer);
-		ustream_init_telnet(&u, &s, sock);
-		bas_console(&s);
-		if (bas_repl())
-			break;
-		close(sock);
-		fprintf(stderr, "ebasic: session from %s closed\n", peer);
-	}
-	return 0;
+	(void)s;
+	poll(NULL, 0, timeout_ms < 0 ? 1000 : timeout_ms);
+	return BAS_TIMEOUT;
 }
+
+static int log_write(struct bas_stream *s, const void *buf, int len)
+{
+	(void)s;
+	return write(2, buf, len);
+}
+
+static struct bas_stream log_s = { log_getch, log_write, BAS_STREAM_CRLF, NULL, NULL };
 
 int main(int argc, char **argv)
 {
@@ -137,12 +129,15 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	ustream_init_stdio(&con_u, &con_s);
+	if (port >= 0)
+		con = &log_s;
 #if BAS_GRAPHICS
 	fb = malloc(BAS_GFX_BPP == 4 ? ((size_t)gw * gh + 1) / 2 : (size_t)gw * gh);
-	if (fb && lcd_mode)
+	if (fb && lcd_mode && port < 0)
 		con = lcdcon_init(&lcd, fb, gw, gh, &con_s, NULL);
 #endif
 	arena = malloc(size > 0 ? size : 1);
+	unix_console_s = con;
 	if (!arena || bas_init(arena, size, con) < 0) {
 		fprintf(stderr, "ebasic: bad memory size %d\n", size);
 		return 1;
@@ -155,7 +150,13 @@ int main(int argc, char **argv)
 	}
 #endif
 	if (port >= 0) {
-		ret = serve(port);
+		if (bas_listen(port, NULL) < 0) {
+			fprintf(stderr, "ebasic: cannot listen on port %d\n", port);
+			return 1;
+		}
+		fprintf(stderr, "ebasic: listening on port %d\n", port);
+		bas_repl();
+		ret = 0;
 	} else {
 		ustream_mode(&con_u, 1);
 		if (text) {

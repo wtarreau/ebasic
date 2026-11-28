@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * ebasic - Unix port: time, flat file system in the current directory,
- * PEEK/POKE on a simulated 64 kB memory, and console streams for stdio
- * and telnet clients. It builds with a regular libc or with nolibc (see
- * compat.h).
+ * PEEK/POKE on a simulated 64 kB memory, the console stream for stdio,
+ * and TCP for LISTEN and HTTP. It builds with a regular libc or with
+ * nolibc (see compat.h).
  */
 #include "compat.h"
 #include "basic.h"
@@ -211,7 +211,7 @@ int port_fs_list(const char *dir, int (*cb)(void *arg, const char *name, long si
 	return 0;
 }
 
-/* ---- TCP server for the telnet console ---- */
+/* ---- TCP, for LISTEN and HTTP ---- */
 
 static int wait_fd(int fd, int timeout_ms)
 {
@@ -227,7 +227,7 @@ static int wait_fd(int fd, int timeout_ms)
 	return r;
 }
 
-int unix_tcp_listen(int port)
+int port_tcp_listen(int port)
 {
 	struct sockaddr_in sa;
 	int one = 1, s = socket(AF_INET, SOCK_STREAM, 0);
@@ -245,13 +245,16 @@ int unix_tcp_listen(int port)
 	return s;
 }
 
-int unix_tcp_accept(int lsock, char *peer, int peerlen)
+int port_tcp_accept(int lsn, char *peer, int peerlen)
 {
 	struct sockaddr_in sa;
 	socklen_t sl = sizeof(sa);
 	uint32_t a;
-	int s = accept(lsock, (void *)&sa, &sl);
+	int s;
 
+	if (wait_fd(lsn, 0) <= 0)
+		return -1;
+	s = accept(lsn, (void *)&sa, &sl);
 	if (s >= 0 && peer) {
 		a = ntohl(sa.sin_addr.s_addr);
 		snprintf(peer, peerlen, "%u.%u.%u.%u:%u", (unsigned)(a >> 24), (unsigned)(a >> 16) & 255,
@@ -260,52 +263,118 @@ int unix_tcp_accept(int lsock, char *peer, int peerlen)
 	return s;
 }
 
+#ifdef NOLIBC
+/* without a resolver: numeric addresses and "localhost" */
+static int ipv4(const char *s, uint32_t *a)
+{
+	unsigned v, i;
+
+	if (!strcmp(s, "localhost"))
+		s = "127.0.0.1";
+	for (*a = 0, i = 0; i < 4; i++) {
+		if (*s < '0' || *s > '9')
+			return -1;
+		for (v = 0; *s >= '0' && *s <= '9' && v < 256; s++)
+			v = v * 10 + *s - '0';
+		if (v > 255 || *s != (i < 3 ? '.' : 0))
+			return -1;
+		*a = *a << 8 | v;
+		s++;
+	}
+	return 0;
+}
+
+int port_tcp_connect(const char *host, int port)
+{
+	struct sockaddr_in sa;
+	uint32_t a;
+	int s;
+
+	if (ipv4(host, &a))
+		return -1;
+	memset(&sa, 0, sizeof(sa));
+	sa.sin_family = AF_INET;
+	sa.sin_port = htons(port);
+	sa.sin_addr.s_addr = htonl(a);
+	s = socket(AF_INET, SOCK_STREAM, 0);
+	if (s >= 0 && connect(s, (void *)&sa, sizeof(sa))) {
+		close(s);
+		s = -1;
+	}
+	return s;
+}
+#else
+int port_tcp_connect(const char *host, int port)
+{
+	struct addrinfo hints, *ai, *a;
+	char ps[8];
+	int s = -1;
+
+	memset(&hints, 0, sizeof(hints));
+	hints.ai_family = AF_UNSPEC;
+	hints.ai_socktype = SOCK_STREAM;
+	snprintf(ps, sizeof(ps), "%d", port);
+	if (getaddrinfo(host, ps, &hints, &ai))
+		return -1;
+	for (a = ai; a; a = a->ai_next) {
+		s = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
+		if (s < 0)
+			continue;
+		if (!connect(s, a->ai_addr, a->ai_addrlen))
+			break;
+		close(s);
+		s = -1;
+	}
+	freeaddrinfo(ai);
+	return s;
+}
+#endif
+
+int port_tcp_read(int h, void *buf, int len, int ms)
+{
+	int n = wait_fd(h, ms);
+
+	if (n == 0)
+		return BAS_TIMEOUT;
+	if (n < 0)
+		return -1;
+	do
+		n = read(h, buf, len);
+	while (n < 0 && errno == EINTR);
+	return n;
+}
+
+int port_tcp_write(int h, const void *buf, int len)
+{
+	const char *p = buf;
+	int done = 0, n;
+
+	while (done < len) {
+		n = send(h, p + done, len - done, MSG_NOSIGNAL);
+		if (n < 0 && errno == EINTR)
+			continue;
+		if (n <= 0)
+			return -1;
+		done += n;
+	}
+	return done;
+}
+
+void port_tcp_close(int h)
+{
+	close(h);
+}
+
 /* ---- console streams ---- */
 
 static int us_getc(struct bas_stream *s, int timeout_ms)
 {
 	struct ustream *u = s->priv;
-	unsigned char ch;
 	int n;
 
 	for (;;) {
-		while (u->pos < u->len) {
-			ch = u->buf[u->pos++];
-			if (!u->telnet)
-				return ch;
-			/* strip telnet commands, and the LF or NUL after CR */
-			switch (u->tstate) {
-			case 0:
-				if (ch == 13)
-					u->tstate = 5;
-				if (ch != 255)
-					return ch;
-				u->tstate = 1;
-				break;
-			case 1:
-				if (ch == 255) {
-					u->tstate = 0;
-					return ch;
-				}
-				u->tstate = ch == 250 ? 3 : (ch >= 251 ? 2 : 0);
-				break;
-			case 2:
-				u->tstate = 0;
-				break;
-			case 3:
-				if (ch == 255)
-					u->tstate = 4;
-				break;
-			case 4:
-				u->tstate = ch == 240 ? 0 : 3;
-				break;
-			case 5:
-				u->tstate = 0;
-				if (ch != 10 && ch != 0)
-					u->pos--;
-				break;
-			}
-		}
+		if (u->pos < u->len)
+			return u->buf[u->pos++];
 		n = wait_fd(u->in, timeout_ms);
 		if (n == 0)
 			return BAS_TIMEOUT;
@@ -326,7 +395,7 @@ static int us_write(struct bas_stream *s, const void *buf, int len)
 	int done = 0, n;
 
 	while (done < len) {
-		n = u->telnet ? send(u->out, p + done, len - done, MSG_NOSIGNAL) : write(u->out, p + done, len - done);
+		n = write(u->out, p + done, len - done);
 		if (n < 0 && errno == EINTR)
 			continue;
 		if (n <= 0)
@@ -418,20 +487,4 @@ void ustream_init_stdio(struct ustream *u, struct bas_stream *s)
 	s->flags = u->tty ? BAS_STREAM_TTY : 0;
 	s->priv = u;
 	s->ctl = u->tty ? us_ctl : NULL;
-}
-
-void ustream_init_telnet(struct ustream *u, struct bas_stream *s, int sock)
-{
-	/* IAC WILL ECHO, IAC WILL SUPPRESS-GO-AHEAD: character mode */
-	static const unsigned char nego[] = { 255, 251, 1, 255, 251, 3 };
-
-	memset(u, 0, sizeof(*u));
-	memset(s, 0, sizeof(*s));
-	u->in = u->out = sock;
-	u->telnet = 1;
-	s->getch = us_getc;
-	s->write = us_write;
-	s->flags = BAS_STREAM_TTY | BAS_STREAM_CRLF;
-	s->priv = u;
-	us_write(s, nego, sizeof(nego));
 }

@@ -34,7 +34,8 @@ Building and testing (Unix port)
 
     make            # builds ./ebasic
     make test       # test programs, direct mode sessions and pty tests
-                    # of the screen editor and the telnet console
+                    # of the screen editor, the telnet console and
+                    # HTTP (with Python's http.server)
     make size       # code size of the core for 32-bit targets
     make nolibc     # builds ./ebasic-nolibc, a static binary using nolibc
     make test-nolibc
@@ -51,9 +52,11 @@ one; paths may use its subdirectories but not leave it), "-m size" the
 memory for the program, variables and strings (default 32767 bytes, at
 most 65535). A program given on the command line is loaded and run before
 entering the direct mode. "-g" and "-o" set the size of the graphics
-screen and the PNG file it is saved to on exit (see Graphics). The
-telnet server serves one client at a time
-and keeps the program across connections.
+screen and the PNG file it is saved to on exit (see Graphics). With
+"-l", the console is that of telnet clients, one at a time (as LISTEN
+does, see Network); the program is kept across connections, SYSTEM
+quits. The Unix port resolves host names, except the nolibc build which
+only takes numeric addresses and "localhost".
 
 The screen editor
 -----------------
@@ -148,6 +151,10 @@ Commands
                         serial line, without a name: YMODEM's own
   XSEND "f", YSEND "f"  sends a file with XMODEM, or YMODEM (name and
                         size included); see GUIDE.txt, "Files"
+  LISTEN port[,"pw"]    the console goes to the next telnet client;
+                        LISTEN alone shows it, LISTEN OFF stops (Network)
+  HTTPRECV url$[,"f"]   downloads a file (default name: the URL's)
+  HTTPSEND url$, "f"    uploads a file (PUT)
   DELETE [a][-[b]]      deletes a range of lines
   RENUM [n][,[o][,i]]   renumbers from line o (default 0) on as n, n+i...
                         (default 10, 10), updating GOTO, GOSUB, THEN,
@@ -252,6 +259,8 @@ Functions
               it does not wrap), FRE(x) (free bytes, FRE("")
               compacts the strings first), POS(x), CSRLIN, PEEK(addr),
               ERR, ERL, EOF(f), LOF(f)
+  network     HTTPGET$(url$), HTTPPOST$(url$, data$), HTTP (status of
+              the last request), URLENC$(s$), URLDEC$(s$); see Network
 
 RND or RND(x) returns a number in [0, 1); x < 0 reseeds, x = 0 repeats the
 last one.
@@ -327,6 +336,35 @@ Files
     PRINT LOF(2): CLOSE
 
 Up to 4 files may be open at once (BAS_FILES).
+
+Network
+~~~~~~~
+
+Builds with BAS_NET (the Unix port, the ESP32 with Wi-Fi) speak HTTP/1.0
+to web servers, in plain text (no HTTPS) and without following
+redirections, and serve the console over telnet:
+
+    HTTPRECV "http://host:8000/games/maze.bas", "SD:"   ' GET into a file
+    HTTPSEND "http://host:8000/up/scores.txt", "scores.txt"  ' PUT
+    T$ = HTTPGET$("http://host/temp?id=" + URLENC$(ID$))
+    R$ = HTTPPOST$("http://host/form", "name=" + URLENC$(N$))
+    HTTPPUT "http://host/kv/score", STR$(S)
+    PRINT HTTP                                   ' 200, 404...
+    LISTEN 23, "secret"                          ' then telnet to port 23
+
+HTTPRECV writes to the name given, or under the URL's own name (in the
+directory given, if any). Strings are limited to 255 bytes, longer
+replies give "String too long". A status other than 2xx is an error:
+404 gives "File not found", 401 and 403 "Permission Denied", others
+"Device I/O Error"; no connection gives "Device unavailable", 10 s
+without data "Device Timeout"; ^C stops waiting.
+
+LISTEN accepts telnet clients on a TCP port: while the console waits in
+direct mode, the next client takes it over (after the password, if
+given), the local console shows "Session from ..." and gets it back when
+the client leaves or types SYSTEM. There is one listener: another LISTEN
+gives "Device in use". Anybody reaching the port can use the machine
+(and its files): keep it on a trusted network, with a password.
 
 Port extensions
 ~~~~~~~~~~~~~~~
@@ -430,7 +468,7 @@ Layout
     include/bas_port.h    what a port must provide
     include/bas_config.h  configuration
     src/                  the core, built through src/basic.c
-    port/unix/            Unix port: console and telnet streams, files,
+    port/unix/            Unix port: console stream, TCP, files,
                           example extensions
     port/esp32/           ESP-IDF port: UART and USB consoles, LittleFS
                           and SD card, GPIOs

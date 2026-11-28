@@ -390,6 +390,21 @@ int bas_arg_next(void)
 	return accept(',');
 }
 
+int bas_arg_word(char *buf, int size)
+{
+	int n = 0;
+
+	if (!is_alpha(peek()))
+		return 0;
+	while (is_alnum(*B.tp)) {
+		if (n < size - 1)
+			buf[n++] = *B.tp;
+		B.tp++;
+	}
+	buf[n] = 0;
+	return n;
+}
+
 int bas_arg_end(void)
 {
 	int c = peek();

@@ -4,8 +4,8 @@
  *
  * With a regular libc this only includes the usual headers. With nolibc
  * (which defines NOLIBC and is force-included by the build), the missing
- * functions are implemented here with raw system calls: sockets (for the
- * telnet server), termios (including the line speed), sigaction
+ * functions are implemented here with raw system calls: sockets (for
+ * LISTEN and HTTP), termios (including the line speed), sigaction
  * (SIG_IGN/SIG_DFL only) and rename.
  */
 #ifndef PORT_UNIX_COMPAT_H
@@ -36,6 +36,7 @@
 #include <termios.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <netdb.h>
 
 static inline int sig_set(int sig, void (*handler)(int))
 {
@@ -117,6 +118,11 @@ static inline int bind(int fd, const void *sa, socklen_t len)
 static inline int listen(int fd, int backlog)
 {
 	return __sysret(my_syscall2(__NR_listen, fd, backlog));
+}
+
+static inline int connect(int fd, const void *sa, socklen_t len)
+{
+	return __sysret(my_syscall3(__NR_connect, fd, sa, len));
 }
 
 static inline int accept(int fd, void *sa, socklen_t *len)

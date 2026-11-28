@@ -60,6 +60,9 @@
 #ifndef BAS_XMODEM
 #define BAS_XMODEM   1      /* XRECV/XSEND, files over XMODEM */
 #endif
+#ifndef BAS_NET
+#define BAS_NET      0      /* LISTEN, HTTP*, URLENC$: port_tcp_*() needed */
+#endif
 #ifndef BAS_PEEKPOKE
 #define BAS_PEEKPOKE 1      /* PEEK/POKE, via port_peek()/port_poke() */
 #endif

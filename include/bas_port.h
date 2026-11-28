@@ -76,6 +76,19 @@ void  port_gfx_flush(int x, int y, int w, int h);
 #endif
 
 #if BAS_PEEKPOKE
+#if BAS_NET
+/* TCP for LISTEN and HTTP (BAS_NET). Handles are >= 0; host is a name or
+ * a numeric address. read() waits at most <ms>: it returns the number of
+ * bytes, BAS_TIMEOUT, or 0 once the connection is closed (<0 on error).
+ * accept() does not wait: <0 when no client is waiting.
+ */
+int   port_tcp_connect(const char *host, int port);
+int   port_tcp_listen(int port);
+int   port_tcp_accept(int lsn, char *peer, int peerlen);
+int   port_tcp_read(int h, void *buf, int len, int ms);
+int   port_tcp_write(int h, const void *buf, int len);   /* <0 on error */
+void  port_tcp_close(int h);
+#endif
 int   port_peek(unsigned long addr);                     /* <0: illegal address */
 int   port_poke(unsigned long addr, int val);            /* <0: illegal address */
 #endif

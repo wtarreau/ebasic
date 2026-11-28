@@ -59,7 +59,8 @@ static void x_shell(int func)
 		bas_error(2);
 	inter = bas_arg_end();
 	if (inter) {
-		if (!raw)
+		/* not for a telnet client of LISTEN: the shell would be local */
+		if (!raw || bas_console_cur() != unix_console_s)
 			bas_error(5);
 		argv[1] = NULL;
 		ustream_mode(unix_console, 0);

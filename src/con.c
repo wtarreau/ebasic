@@ -322,6 +322,9 @@ static void fkey_init(void)
 }
 
 static int stream_getc(int timeout);
+#if BAS_NET
+static int net_getch(int timeout);
+#endif
 
 /* after an Esc from the stream: the function key sequences of xterm (ESC
  * O P to S, ESC [ 1 1 ~ to 2 1 ~) and of the Linux console (ESC [ [ A to
@@ -387,7 +390,11 @@ static int stream_getc(int timeout)
 		memmove(B.pb, B.pb + 1, --B.pb_len);
 		return c;
 	}
+#if BAS_NET
+	c = net_getch(timeout);
+#else
 	c = B.con->getch(B.con, timeout);
+#endif
 	return c == 27 ? fkey_seq() : c;
 }
 
@@ -894,6 +901,11 @@ struct con_state {
 };
 
 typedef char con_state_fits[sizeof(struct con_state) <= BAS_CON_STATE ? 1 : -1];
+
+struct bas_stream *bas_console_cur(void)
+{
+	return B.con;
+}
 
 void bas_console_switch(struct bas_stream *con, void *save, const void *restore)
 {

@@ -110,11 +110,8 @@ The complete ESP-IDF port in "port/esp32/" adds the USB Serial/JTAG
 console, the file systems and GPIO commands to this; "port/esp8266/"
 builds the same files with ESP8266_RTOS_SDK. The interpreter
 blocks while it waits for input, so the ESP8266 NONOS SDK is not
-suitable; use an RTOS SDK. A telnet console is another stream on a
-socket: the Unix port's "ustream_init_telnet()" in "port/unix/port_unix.c"
-shows the telnet negotiation (character mode, local echo off) and how the
-console is switched to a new client with "bas_console()". Only one
-interpreter exists at a time.
+suitable; use an RTOS SDK. A telnet console comes with BAS_NET (see
+below). Only one interpreter exists at a time.
 
 The public API ("include/basic.h"):
 
@@ -254,6 +251,22 @@ Meanwhile, the console's ctl() is asked for BAS_CTL_LOCAL_KEY every
 from the serial line, or -1. Ctrl-C there, or a function key typing it,
 cancels the transfer. lcdcon answers it with its key function.
 
+LISTEN, HTTPRECV, HTTPSEND, HTTPPUT, HTTPGET$, HTTPPOST$, HTTP, URLENC$
+and URLDEC$ come with BAS_NET (src/net.c, about 7 kB on x86). The port
+gives TCP connections, as small integer handles, in "include/bas_port.h":
+port_tcp_connect(host, port) resolves the host if it can,
+port_tcp_listen(port), port_tcp_accept() which does not wait,
+port_tcp_read() with a timeout (returning BAS_TIMEOUT, 0 at the end),
+port_tcp_write() and port_tcp_close(). The Unix port has them on BSD
+sockets (port/unix/port_unix.c), which lwIP also offers. LISTEN accepts
+a client while the console waits for a line in direct mode, and switches
+the console to a telnet stream over it (character mode, echo by the
+interpreter) with bas_console_switch(), keeping the local screen's state
+to restore it at the end. A port without other console, as the Unix
+port with "-l", calls bas_listen(port, password) before bas_repl()
+instead: SYSTEM then quits rather than ending the session. The core's
+extensions (XMODEM's and these) count in the 62 of bas_ext().
+
 Display and terminal: lcdcon also provides a console writing to the
 stream the keys come from. lcdcon_auto() picks the terminal if it
 answers a cursor position query, and lcdcon_x_console, registered as
@@ -332,6 +345,8 @@ function call", 2: "Syntax error", 13: "Type mismatch"...).
   "bas_arg_str()"     evaluates a string expression into a buffer
   "bas_arg_next()"    skips a ',' and returns 1 if there was one
   "bas_arg_end()"     returns 1 at the end of the arguments
+  "bas_arg_word()"    reads a bare word (OFF in "WIFI OFF") in upper
+                      case, or returns 0 if no word follows
   "bas_ret_int()",    return values of functions
   "bas_ret_num()",
   "bas_ret_str()"

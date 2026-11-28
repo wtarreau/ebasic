@@ -56,6 +56,15 @@ void bas_run(void);
 /* executes a direct mode line (e.g. RUN "autorun"), returns <0 on error */
 int  bas_exec(const char *line);
 
+/* the current console, which LISTEN or CONSOLE may have changed */
+struct bas_stream *bas_console_cur(void);
+
+/* with BAS_NET: the console moves to the clients of a TCP port in turn
+ * (as LISTEN, but SYSTEM then quits), for ports without other console.
+ * <password> may be NULL. Returns <0 if the port cannot be used.
+ */
+int  bas_listen(int port, const char *password);
+
 /* Port extensions: statements and functions added by the port, e.g. for
  * GPIOs. fn() is called with <func> set when used in an expression, in
  * which case it must return a value with bas_ret_*(). Arguments are read
@@ -82,6 +91,11 @@ int     bas_arg_str(char *buf, int size); /* string expression, returns its leng
 int     bas_arg_str_utf8(char *buf, int size); /* the same, converted to UTF-8 */
 int     bas_arg_next(void);               /* skips a ',' if present, returns 1 if so */
 int     bas_arg_end(void);                /* 1 at the end of the arguments */
+/* a bare word (e.g. OFF in "WIFI OFF") into <buf>, in upper case as the
+ * program stores names: its length, or 0 (and nothing read) if the
+ * argument does not start with a letter; keywords are not words
+ */
+int     bas_arg_word(char *buf, int size);
 void    bas_ret_int(long v);
 void    bas_ret_num(bas_num v);
 void    bas_ret_str(const char *s, int len);

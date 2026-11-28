@@ -22,12 +22,12 @@ static const char errmsg[] =
 	"\15Type mismatch\0\16Out of string space\0\17String too long\0"
 	"\20String formula too complex\0\21Can't continue\0"
 	"\22Undefined user function\0\23No RESUME\0\24RESUME without error\0"
-	"\27Line buffer overflow\0\32FOR without NEXT\0\35WHILE without WEND\0"
-	"\36WEND without WHILE\0\64Bad file number\0\65File not found\0"
+	"\27Line buffer overflow\0\30Device Timeout\0\32FOR without NEXT\0"
+	"\35WHILE without WEND\0\36WEND without WHILE\0\64Bad file number\0\65File not found\0"
 	"\66Bad file mode\0\67File already open\0\71Device I/O Error\0"
 	"\72File already exists\0\75Disk full\0\76Input past end\0"
 	"\100Bad file name\0\102Direct statement in file\0\103Too many files\0"
-	"\104Device unavailable\0";
+	"\104Device unavailable\0\106Permission Denied\0\120Device in use\0";
 
 static int in_prog(void)
 {
@@ -741,6 +741,7 @@ static void st_list(void)
 /* ---- extensions: the core's statements without keyword (the tokens
  * are all taken), then the port's
  */
+#if BAS_XMODEM || BAS_NET
 #if BAS_XMODEM
 static void x_xrecv(int func)
 {
@@ -763,8 +764,15 @@ static void x_ysend(int func)
 	st_xsend(1);
 }
 
+#endif
+
 static const struct bas_ext core_ext[] = {
+#if BAS_XMODEM
 	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
+#endif
+#if BAS_NET
+	NET_EXT
+#endif
 };
 #define CORE_EXT (int)(sizeof(core_ext) / sizeof(core_ext[0]))
 #else
@@ -798,6 +806,12 @@ static void help_name(const char *s)
 	out_str(s);
 }
 
+/* 1 for the core's extensions used in expressions */
+static int core_func(const char *name)
+{
+	return name[strlen(name) - 1] == '$' || !strcmp(name, "HTTP");
+}
+
 static void st_help(void)
 {
 	static const char *const title[] = { "Statements:", "Functions:", "Others:" };
@@ -813,7 +827,7 @@ static void st_help(void)
 			for (t = T_FIRST + 1; t < T_LAST + CORE_EXT; t++) {
 				if (t < T_LAST)
 					kw_copy(t, cur);
-				else if (g == 0)
+				else if (g == core_func(core_ext[t - T_LAST].name))
 					strcpy(cur, core_ext[t - T_LAST].name);
 				else
 					continue;
@@ -1579,6 +1593,11 @@ static void statement(int c)
 		B.trace = c == T_TRON;
 		break;
 	case T_SYSTEM:
+#if BAS_NET
+		/* in a session from LISTEN: it ends, the local console stays */
+		if (net_system())
+			break;
+#endif
 		B.quit = 1;
 		stop_run();
 		break;

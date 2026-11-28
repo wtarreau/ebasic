@@ -374,6 +374,21 @@ With XMODEM (sx and rx), XRECV needs a file name. XMODEM pads the end of
 files with Ctrl-Z characters (26), which XRECV removes: a file really
 ending with them loses them, which YMODEM avoids.
 
+On a network (the Unix version, and the ESP32 once WIFI CONNECT has
+joined one), files and strings also travel over HTTP, to and from a web
+server. Any computer can serve a directory for a quick exchange, e.g.
+with "python3 -m http.server 8000" (it only answers GET):
+
+    HTTPRECV "http://192.168.1.10:8000/maze.bas", "SD:"
+    HTTPSEND "http://192.168.1.10:8000/scores.txt", "scores.txt"
+    T$ = HTTPGET$("http://192.168.1.10/temp?room=" + URLENC$(R$))
+
+HTTPRECV keeps the URL's name when given none or a directory; HTTPSEND
+needs a server accepting PUT. Only plain "http://" works, no HTTPS.
+LISTEN 23 lets a telnet client take the console from another computer:
+"telnet 192.168.1.20 23" there, then type as here; it gives it back on
+leaving or with SYSTEM. Add a password: LISTEN 23, "secret".
+
 
 11. Errors
 ----------
@@ -667,7 +682,8 @@ ERROR n                                                        statement
     Raises error n, as if it had happened. Common numbers: 2 Syntax
     error, 5 Illegal function call, 6 Overflow, 7 Out of memory, 9
     Subscript out of range, 11 Division by zero, 13 Type mismatch,
-    53 File not found, 62 Input past end, 68 Device unavailable.
+    24 Device Timeout, 53 File not found, 62 Input past end, 68 Device
+    unavailable, 70 Permission Denied, 80 Device in use.
         IF N < 0 THEN ERROR 5
 
 EXP(x)                                                          function
@@ -715,6 +731,39 @@ HELP                                                           statement
 HEX$(n)                                                         function
     n written in hexadecimal.
         PRINT HEX$(255)         FF
+
+HTTP                                                            function
+    The HTTP status of the last request made by HTTPRECV, HTTPSEND,
+    HTTPPUT, HTTPGET$ or HTTPPOST$: 200 when it worked, 404 when the
+    server has no such file, 0 when no answer came. A status other than
+    2xx is also an error: 404 "File not found", 401 and 403 "Permission
+    Denied", others "Device I/O Error". No connection gives "Device
+    unavailable", 10 seconds without data "Device Timeout".
+        HTTPPUT "http://host/kv/a", "1": PRINT HTTP     201
+
+HTTPGET$(url$)                                                  function
+    The page at url$ (GET), up to 255 characters ("String too long"
+    beyond). Only "http://host[:port]/path" URLs are allowed.
+        PRINT HTTPGET$("http://192.168.1.10/hello.txt")
+
+HTTPPOST$(url$, data$)                                          function
+    Sends data$ as a form (POST, application/x-www-form-urlencoded) and
+    returns the answer, as HTTPGET$ does. Build data$ with URLENC$.
+        R$ = HTTPPOST$("http://host/log", "t=" + URLENC$(STR$(T)))
+
+HTTPPUT url$, data$                                            statement
+    Stores data$ at url$ on the server (PUT).
+        HTTPPUT "http://host/kv/score", STR$(S)
+
+HTTPRECV url$ [, "file" | "directory/" | "SD:"]                statement
+    Downloads url$ into a file (GET). Without a name, or with a
+    directory, the last part of the URL's path is the name. The file is
+    only created once the server answered.
+        HTTPRECV "http://192.168.1.10:8000/maze.bas", "SD:"
+
+HTTPSEND url$, "file"                                          statement
+    Uploads a file to url$ (PUT); the server must accept PUT.
+        HTTPSEND "http://host/up/scores.txt", "scores.txt"
 
 IF condition THEN statements | n [ELSE statements | n]         statement
 IF condition GOTO n [ELSE ...]
@@ -811,6 +860,15 @@ LIST [first] [- [last]]                                        statement
         LIST
         LIST 100-200
         LIST 500-
+
+LISTEN [port [, password$]]                                    statement
+LISTEN OFF
+    Waits for telnet clients on a TCP port: while the console waits in
+    direct mode, the first one takes it over (after giving the password
+    if one is set), and gives it back when it leaves or types SYSTEM.
+    The program and the variables stay. LISTEN alone shows the port,
+    LISTEN OFF stops. Only one port at a time ("Device in use").
+        LISTEN 23, "secret"
 
 LOAD "file" [, R] [, U]                                        statement
     Replaces the program in memory by a file (".bas" is added to names
@@ -1093,6 +1151,15 @@ TROFF, TRON                                                    statement
     Stops / starts tracing: the number of each line executed is printed
     in brackets.
         TRON: RUN
+
+URLDEC$(s$)                                                     function
+    Decodes %XX codes, and "+" as a space, as found in URLs and forms.
+        PRINT URLDEC$("a%20b+c")    a b c
+
+URLENC$(s$)                                                     function
+    Encodes s$ for a URL or a form: letters, digits and - _ . ~ are
+    kept, other characters become %XX (their code in hexadecimal).
+        PRINT URLENC$("x y/z")      x%20y%2Fz
 
 USING
     See PRINT USING.
