@@ -198,4 +198,28 @@ config EBASIC_BUTTONS_ODROID_GO
 	  The cross gives the arrow keys, A Enter, B space, SELECT Esc,
 	  START Tab, MENU Ctrl-C (break) and VOLUME backspace.
 
+config EBASIC_BT_KEYBOARD
+	bool "Bluetooth keyboard"
+	default y
+	depends on EBASIC_LCD_ILI9341 && BT_HID_HOST_ENABLED
+	help
+	  A Bluetooth Classic keyboard types on the console, paired with
+	  BTKEYB. This option only appears once Bluetooth is set up in
+	  "Component config / Bluetooth": Bluetooth on, controller mode
+	  "BR/EDR Only", and in Bluedroid Options "Classic Bluetooth",
+	  "Classic BT HID" and "Classic BT HID Host" on, "Bluetooth Low
+	  Energy" off. This adds about 400 kB to the application.
+
+choice EBASIC_BT_LAYOUT
+	prompt "Keyboard layout"
+	depends on EBASIC_BT_KEYBOARD
+	default EBASIC_BT_LAYOUT_US
+
+config EBASIC_BT_LAYOUT_US
+	bool "US (QWERTY)"
+
+config EBASIC_BT_LAYOUT_FR
+	bool "French (AZERTY)"
+endchoice
+
 endmenu

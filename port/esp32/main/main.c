@@ -106,6 +106,40 @@ static struct bas_stream con = {
 #if CONFIG_EBASIC_LCD_ILI9341
 static struct lcdcon lcd;
 
+#if CONFIG_EBASIC_BUTTONS_ODROID_GO
+static int buttons;   /* the buttons could be set up */
+#endif
+
+#if CONFIG_EBASIC_BUTTONS_ODROID_GO || CONFIG_EBASIC_BT_KEYBOARD
+/* the keys typed with the buttons and on a Bluetooth keyboard */
+static int keys_next(void)
+{
+	int c = -1;
+
+#if CONFIG_EBASIC_BUTTONS_ODROID_GO
+	if (buttons)
+		c = esp_buttons_key();
+#endif
+#if CONFIG_EBASIC_BT_KEYBOARD
+	if (c < 0)
+		c = esp_btkb_key();
+#endif
+	return c;
+}
+#endif
+
+static int (*keys_init(void))(void)
+{
+#if CONFIG_EBASIC_BUTTONS_ODROID_GO
+	buttons = esp_buttons_init() == 0;
+#endif
+#if CONFIG_EBASIC_BUTTONS_ODROID_GO || CONFIG_EBASIC_BT_KEYBOARD
+	return keys_next;
+#else
+	return NULL;
+#endif
+}
+
 /* the display or the UART terminal becomes the console, the keys come
  * from both
  */
@@ -119,12 +153,7 @@ static struct bas_stream *lcd_console(void **fb)
 		*fb = NULL;
 		return &con;
 	}
-#if CONFIG_EBASIC_BUTTONS_ODROID_GO
-	if (esp_buttons_init() == 0)
-		lcdcon_init(&lcd, *fb, 320, 240, &con, esp_buttons_key);
-	else
-#endif
-		lcdcon_init(&lcd, *fb, 320, 240, &con, NULL);
+	lcdcon_init(&lcd, *fb, 320, 240, &con, keys_init());
 	/* on the terminal if one is connected, else on the display */
 	return lcdcon_auto(&lcd, 300);
 }
@@ -153,6 +182,11 @@ static void basic_task(void *arg)
 #endif
 	(void)fb;
 	esp_ext_register();
+#if CONFIG_EBASIC_BT_KEYBOARD
+	/* in the background: it takes a while and the console is ready */
+	if (fb)
+		esp_btkb_init();
+#endif
 	if (esp_fs_exists("autorun.bas"))
 		bas_exec("RUN \"autorun\"");
 	for (;;)

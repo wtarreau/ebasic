@@ -89,6 +89,9 @@ static const struct bas_ext esp_ext[] = {
 	{ "CONSOLE", lcdcon_x_console },
 	{ "BRIGHTNESS", x_brightness },
 #endif
+#if CONFIG_EBASIC_BT_KEYBOARD
+	{ "BTKEYB", esp_btkb_x },
+#endif
 };
 
 void esp_ext_register(void)

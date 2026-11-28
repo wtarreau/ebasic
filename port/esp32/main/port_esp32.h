@@ -13,4 +13,9 @@ int  esp_lcd_brightness(int pct);   /* 0 to 100 */
 int  esp_buttons_init(void);
 int  esp_buttons_key(void);
 
+/* a Bluetooth keyboard (keys_bt.c) */
+void esp_btkb_init(void);
+int  esp_btkb_key(void);
+void esp_btkb_x(int func);
+
 #endif

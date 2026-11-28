@@ -78,6 +78,9 @@ Commands of this port
                     the display
     BRIGHTNESS n    with a display: backlight from 0 (off) to 100, in
                     PWM; BRIGHTNESS returns the level
+    BTKEYB          with a Bluetooth keyboard (see below): pairs with
+                    the nearest keyboard in pairing mode
+    BTKEYB "OFF"    forgets it; BTKEYB returns -1 while one is connected
 
 BAUDRATE changes the speed of UART0 (shown rounded to 10 bauds, as the
 driver reports the speed it obtained, e.g. 115201). PEEK and POKE reach
@@ -116,6 +119,8 @@ Configuration ("idf.py menuconfig", menu "ebasic")
   bits per pixel          8         256 colors (76.8 kB of RAM), or 4:
                                     16 colors (38.4 kB)
   ODROID-GO buttons       on        the buttons as keys (ODROID-GO)
+  Bluetooth keyboard      on        once Bluetooth is set up, see below
+  keyboard layout         US        or French (AZERTY)
 
 Board presets:
 
@@ -157,6 +162,24 @@ error), the console stays on the UART, which prints "No display".
 In QEMU, which has no display nor ADC, the buttons' ADC reads never
 return: disable the buttons to run a display build there.
 
+Bluetooth keyboard (ESP32 with a display): a Bluetooth Classic keyboard
+types on the console, as the buttons do. The other chips only have BLE,
+which is not supported. The option appears once Bluetooth is set up in
+"Component config / Bluetooth": Bluetooth on, controller mode "BR/EDR
+Only", and in "Bluedroid Options": "Classic Bluetooth", "Classic BT
+HID" and "Classic BT HID Host" on, "Bluetooth Low Energy" off. Then
+choose the layout in the ebasic menu. Bluetooth adds about 400 kB to
+the application and takes about 56 kB of RAM, plus its own allocations:
+with the 8-bit framebuffer, about 89 kB remain for them.
+
+Put the keyboard in pairing mode, then type BTKEYB: it searches for
+10 seconds and pairs with the nearest keyboard. If asked, type the
+number shown on the keyboard, then Enter. The pairing is kept in the
+"nvs" partition: at startup ebasic connects to the keyboard, and a key
+pressed on it reconnects it later. Key repeat is done by ebasic; other
+reports of the keyboard (e.g. its touchpad) are ignored. QEMU cannot
+run a build with Bluetooth: its controller setup stops on an assert.
+
 "sdkconfig.defaults" sets 1 ms FreeRTOS ticks (for SLEEP and the
 editor's timeouts), keeps only error messages from the system on the
 console, enables long file names on FAT and selects "partitions.csv": a
@@ -165,7 +188,8 @@ console, enables long file names on FAT and selects "partitions.csv": a
 Sizes (ESP-IDF 5.4, -Os): the application is about 250 kB on ESP32, of
 which the interpreter and this port take 29 kB of flash and 3.8 kB of RAM
 besides the memory above, and LittleFS 23 kB. SD support adds about
-60 kB (FAT, SD/MMC and SPI drivers).
+60 kB (FAT, SD/MMC and SPI drivers). A Bluetooth keyboard brings it to
+about 750 kB.
 
 Files of the port
 -----------------
@@ -174,6 +198,7 @@ Files of the port
                          and the interpreter task
     main/lcd_esp32.c     ILI9341 display: port_gfx_flush() in RGB565
     main/keys_odroid.c   the ODROID-GO buttons as keys
+    main/keys_bt.c       a Bluetooth keyboard as keys
     main/port_esp32.c    time, file systems (LittleFS, FAT on SD), PEEK
                          and POKE
     main/ext_esp32.c     PIN and RESET

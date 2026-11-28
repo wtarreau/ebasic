@@ -16,12 +16,18 @@ if(CONFIG_EBASIC_LCD_ILI9341)
 	list(APPEND defs "BAS_GRAPHICS=1" "BAS_GFX_BPP=${CONFIG_EBASIC_LCD_BPP}" "BAS_ROWS=30")
 endif()
 
+# a Bluetooth keyboard for the LCD console (the requirements are listed
+# below in all cases: they are resolved before the configuration is read)
+if(CONFIG_EBASIC_BT_KEYBOARD)
+	list(APPEND srcs "keys_bt.c")
+endif()
+
 idf_component_register(
 	SRCS ${srcs}
 	INCLUDE_DIRS ${incs}
 	REQUIRES esp_driver_uart esp_driver_gpio esp_driver_usb_serial_jtag
 	         esp_driver_sdmmc esp_driver_sdspi esp_driver_spi esp_driver_ledc esp_adc fatfs
-	         esp_timer littlefs)
+	         esp_timer littlefs bt esp_hid nvs_flash)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ${defs})
 
 # prepared files system with the examples, written by "idf.py flash"

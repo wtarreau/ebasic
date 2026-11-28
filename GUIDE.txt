@@ -401,6 +401,11 @@ to a screen, the text continues where it was; on a screen used for the
 first time, it starts on the last row. BRIGHTNESS n sets the display's
 backlight from 0 (off) to 100.
 
+With Bluetooth set up (port/esp32/README), a Bluetooth keyboard can type
+instead of the terminal: put it in pairing mode and type BTKEYB, then the
+number shown on the keyboard if asked. It reconnects by itself later.
+BTKEYB "OFF" forgets it.
+
 
 13. Limits
 ----------
