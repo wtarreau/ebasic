@@ -296,6 +296,13 @@ graphics with an 8x8 font (40x30 characters on 320x240) while the keys
 come from the serial line or the board's buttons ("-L" shows it on
 Unix, in the PNG file).
 
+Two games in examples/ use the 320x240 screen with the arrow keys:
+hedgehog.bas (bring hedgehogs home across roads and a railway) and
+maze.bas (a mouse eats seeds in a hedge maze, chased by cats). They run
+on the boards with a display, and on Unix in a terminal with:
+
+    ebasic -L -g 320x240 examples/maze.bas
+
 Files
 ~~~~~
 
