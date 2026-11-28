@@ -169,8 +169,9 @@ static void scr_clear(void)
 {
 	memset(B.scr, ' ', sizeof(B.scr));
 	memset(B.cont, 0, sizeof(B.cont));
+	/* the whole terminal: on a taller one, its rows above ours too */
+	con_esc("\x1b[2J");
 	con_csi(1, 1, 'H');
-	con_esc("\x1b[J");
 	B.cx = B.cy = 0;
 }
 
@@ -693,6 +694,8 @@ static int take_line(void)
 	return n;
 }
 
+static int con_resize(void);
+
 /* Reads a line into B.lbuf after what is already displayed. Returns its
  * length, -1 at end of file, -2 if cancelled with ^C.
  */
@@ -805,8 +808,9 @@ static int con_line(void)
 			ed_clear(1);
 			break;
 		case 12:     /* ^L */
-			con_csi(1, 1, 'H');
-	con_esc("\x1b[J");
+			if (con_resize())
+				break;
+			con_esc("\x1b[2J");
 			redraw(0, 0, B.rows - 1);
 			break;
 		case '\t':
@@ -839,6 +843,29 @@ static int con_probe(int *r, int *c)
 			*r = *c = 0;
 	}
 	return *r && *c;
+}
+
+/* ^L: asks the terminal its size again (it may have been resized), and
+ * when it changed, starts again on a cleared screen: returns 1 if so
+ */
+static int con_resize(void)
+{
+	int r, c, rows, cols;
+
+	con_esc("\x1b[999;999H");
+	if (!con_probe(&r, &c))
+		return 0;
+	rows = r < BAS_ROWS ? r : BAS_ROWS;
+	cols = c < BAS_COLS ? c : BAS_COLS;
+	if (rows == B.rows && cols == B.cols && r - rows == B.top)
+		return 0;
+	B.rows = rows;
+	B.cols = cols;
+	B.top = r - rows < 256 ? r - rows : 0;
+	con_esc("\x1b[r");
+	con_csi(1, B.rows, 'r');
+	scr_clear();
+	return 1;
 }
 
 /* Asks the terminal its size and character set, sets the scrolling region

@@ -19,11 +19,12 @@ ROWS, COLS = 24, 80
 class Screen:
     """The subset of VT100 used by ebasic"""
 
-    def __init__(self, fd):
+    def __init__(self, fd, rows=ROWS):
         self.fd = fd
-        self.rows = [[" "] * COLS for _ in range(ROWS)]
+        self.R = rows
+        self.rows = [[" "] * COLS for _ in range(self.R)]
         self.x = self.y = 0
-        self.top, self.bot = 0, ROWS - 1
+        self.top, self.bot = 0, self.R - 1
         self.wrap = False      # pending wrap after the last column
         self.esc = None
 
@@ -48,7 +49,7 @@ class Screen:
                 self.wrap = False
                 if self.y == self.bot:
                     self.scroll()
-                elif self.y < ROWS - 1:
+                elif self.y < self.R - 1:
                     self.y += 1
             elif ch == "\b":
                 self.x = max(0, self.x - 1)
@@ -76,11 +77,13 @@ class Screen:
         if final == "H":
             r = nums[0] if nums and nums[0] else 1
             c = nums[1] if len(nums) > 1 and nums[1] else 1
-            self.y, self.x = min(r, ROWS) - 1, min(c, COLS) - 1
+            self.y, self.x = min(r, self.R) - 1, min(c, COLS) - 1
+        elif final == "J" and nums == [2]:
+            self.rows = [[" "] * COLS for _ in range(self.R)]
         elif final == "J":
             for c in range(self.x, COLS):
                 self.rows[self.y][c] = " "
-            for r in range(self.y + 1, ROWS):
+            for r in range(self.y + 1, self.R):
                 self.rows[r] = [" "] * COLS
         elif final == "K":
             for c in range(self.x, COLS):
@@ -90,10 +93,10 @@ class Screen:
             self.rows.insert(self.y, [" "] * COLS)
         elif final == "r":
             self.top = (nums[0] if nums else 1) - 1
-            self.bot = (nums[1] if len(nums) > 1 else ROWS) - 1
+            self.bot = (nums[1] if len(nums) > 1 else self.R) - 1
             self.x = self.y = 0
         elif final == "n" and nums == [6]:
-            os.write(self.fd, ("\x1b[%d;%dR" % (min(self.y + 1, ROWS), min(self.x + 1, COLS))).encode())
+            os.write(self.fd, ("\x1b[%d;%dR" % (min(self.y + 1, self.R), min(self.x + 1, COLS))).encode())
 
     def text(self):
         return ["".join(r).rstrip() for r in self.rows]
@@ -104,12 +107,15 @@ class Screen:
 
 
 class Term:
-    def __init__(self):
+    def __init__(self, rows=ROWS, before=()):
         self.dir = tempfile.mkdtemp()
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.execv(EBASIC, [EBASIC, "-d", self.dir])
-        self.scr = Screen(self.fd)
+        self.scr = Screen(self.fd, rows)
+        # what the shell left on the terminal before ebasic
+        for r, text in enumerate(before):
+            self.scr.rows[r][:len(text)] = list(text)
 
     def pump(self, timeout):
         r, _, _ = select.select([self.fd], [], [], timeout)
@@ -358,6 +364,27 @@ def main():
     t.send("PRINT 5*\x7f*9\r")
     t.wait(" 45")
 
+    t.send("SYSTEM\r")
+    os.waitpid(t.pid, 0)
+
+    # a terminal taller than BAS_ROWS (30) with the shell's lines on top:
+    # the last 30 rows are used, the whole terminal is cleared
+    t = Term(36, ["$ ebasic", "shell output"])
+    t.wait("Ok")
+    check(not any("shell" in l for l in t.scr.text()), t, "tall: top cleared")
+    t.scr.rows[0][:5] = list("stale")
+    t.send("CLS\r")
+    t.wait("Ok")
+    check(t.scr.text()[0] == "", t, "tall: CLS clears the top")
+    # then shrunk to 5 rows: ^L measures it again and uses all of them
+    t.scr.rows = t.scr.rows[-5:]
+    t.scr.R = 5
+    t.scr.top, t.scr.bot = 0, 4
+    t.scr.y = min(t.scr.y, 4)
+    t.send("\x0c")
+    t.send("PRINT 6*7\r")
+    t.wait(" 42")
+    check(t.scr.text()[0] == "PRINT 6*7" and t.scr.text()[1] == " 42", t, "short: ^L adapts")
     t.send("SYSTEM\r")
     os.waitpid(t.pid, 0)
     return 0
