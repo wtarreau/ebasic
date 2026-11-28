@@ -23,6 +23,8 @@
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "nvs_flash.h"
+#include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "lwip/sockets.h"
 #include "lwip/netdb.h"
 #if CONFIG_EBASIC_QEMU_ETH
@@ -155,7 +157,7 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 	}
 }
 
-/* the driver, on first use; 0 if it runs */
+/* the driver, on first use; 0 if it runs, else a BASIC error */
 static int wifi_init(void)
 {
 	wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
@@ -163,19 +165,26 @@ static int wifi_init(void)
 
 	if (wifi_if)
 		return 0;
+	/* the driver reports its failures on the UART, behind the editor's
+	 * back: they are told as BASIC errors instead
+	 */
+	esp_log_level_set("wifi", ESP_LOG_NONE);
+	esp_log_level_set("wifi_init", ESP_LOG_NONE);
+	esp_log_level_set("phy_init", ESP_LOG_NONE);
 	/* the saved network is in the "nvs" partition (on the ODROID-GO the
 	 * launcher's one, never erased here)
 	 */
 	e = nvs_flash_init();
 	if (e != ESP_OK)
-		return -1;
-	wifi_ev = xEventGroupCreate();
+		return 68;
 	if (!wifi_ev)
-		return -1;
+		wifi_ev = xEventGroupCreate();
+	if (!wifi_ev)
+		return 7;
 	esp_netif_init();
 	e = esp_event_loop_create_default();
 	if (e != ESP_OK && e != ESP_ERR_INVALID_STATE)
-		return -1;
+		return e == ESP_ERR_NO_MEM ? 7 : 68;
 #if CONFIG_EBASIC_QEMU_ETH
 	{
 		esp_netif_config_t ncfg = ESP_NETIF_DEFAULT_ETH();
@@ -187,7 +196,7 @@ static int wifi_init(void)
 
 		wifi_if = esp_netif_new(&ncfg);
 		if (!wifi_if || esp_eth_driver_install(&ecfg, &eth) != ESP_OK)
-			return -1;
+			return 68;
 		esp_event_handler_register(IP_EVENT, IP_EVENT_ETH_GOT_IP, wifi_event, NULL);
 		esp_netif_attach(wifi_if, esp_eth_new_netif_glue(eth));
 		esp_eth_start(eth);
@@ -195,16 +204,48 @@ static int wifi_init(void)
 	}
 #endif
 	wifi_if = esp_netif_create_default_wifi_sta();
-	if (!wifi_if || esp_wifi_init(&cfg) != ESP_OK) {
+	e = wifi_if ? esp_wifi_init(&cfg) : ESP_ERR_NO_MEM;
+	if (e != ESP_OK) {
 		if (wifi_if)
 			esp_netif_destroy_default_wifi(wifi_if);
 		wifi_if = NULL;
-		return -1;
+		return e == ESP_ERR_NO_MEM ? 7 : 68;
 	}
 	esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, wifi_event, NULL);
 	esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL);
 	esp_wifi_set_mode(WIFI_MODE_STA);
 	return 0;
+}
+
+/* BASIC error <e>, with the memory left when it is missing */
+static void wifi_fail(int e)
+{
+	char l[64];
+
+	if (e == 7) {
+		snprintf(l, sizeof(l), "Wi-Fi needs more RAM: %u kB free, %u kB in one block\n",
+		         (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT) >> 10,
+		         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) >> 10);
+		bas_print(l, strlen(l));
+	}
+	bas_error(e);
+}
+
+/* the driver set up and started */
+static void wifi_start(void)
+{
+	esp_err_t e;
+	int r = wifi_init();
+
+	if (r)
+		wifi_fail(r);
+#if !CONFIG_EBASIC_QEMU_ETH
+	e = esp_wifi_start();
+	if (e != ESP_OK)
+		wifi_fail(e == ESP_ERR_NO_MEM ? 7 : 68);
+#else
+	(void)e;
+#endif
 }
 
 /* the station's address, or 0 */
@@ -256,8 +297,7 @@ static void w_connect(void)
 {
 	wifi_config_t wc;
 
-	if (wifi_init())
-		bas_error(68);
+	wifi_start();
 #if CONFIG_EBASIC_QEMU_ETH
 	(void)wc;
 	wifi_on = 1;
@@ -283,8 +323,6 @@ static void w_connect(void)
 	if (esp_wifi_set_config(WIFI_IF_STA, &wc) != ESP_OK)
 		bas_error(5);
 	xEventGroupClearBits(wifi_ev, GOT_IP);
-	if (esp_wifi_start() != ESP_OK)
-		bas_error(68);
 	wifi_on = 1;
 	esp_wifi_connect();
 	out("Joining ");
@@ -329,9 +367,8 @@ static void w_scan(void)
 	uint16_t n = 0, i;
 	char l[80];
 
-	if (wifi_init())
-		bas_error(68);
-	if (esp_wifi_start() != ESP_OK || esp_wifi_scan_start(NULL, true) != ESP_OK)
+	wifi_start();
+	if (esp_wifi_scan_start(NULL, true) != ESP_OK)
 		bas_error(57);
 	esp_wifi_scan_get_ap_num(&n);
 	if (n > 20)

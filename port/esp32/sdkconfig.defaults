@@ -10,3 +10,12 @@ CONFIG_BOOTLOADER_LOG_LEVEL_ERROR=y
 CONFIG_FATFS_LFN_HEAP=y
 CONFIG_FATFS_MAX_LFN=255
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# Wi-Fi (WIFI CONNECT) with less RAM, next to the Bluetooth keyboard and a
+# framebuffer on boards without PSRAM: 4 static receive buffers instead of
+# 10, fewer dynamic ones, and no AMPDU aggregation (its reordering buffers
+# are of no use at BASIC's speed)
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
+CONFIG_ESP_WIFI_DYNAMIC_RX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=16
+CONFIG_ESP_WIFI_AMPDU_TX_ENABLED=n
+CONFIG_ESP_WIFI_AMPDU_RX_ENABLED=n

@@ -77,6 +77,9 @@ Commands of this port
     PIN n, v        drives GPIO n to level v (0 or not 0)
     PIN(n)          reads GPIO n (also the level of a driven pin)
     RESET           restarts the board
+    MEM             the system's memory left (FRE shows BASIC's): the
+                    heap, its largest block and its lowest point since
+                    startup, then the RAM usable for DMA (and PSRAM)
     CONSOLE "LCD"   with a display: the text goes to the display, or
     CONSOLE "SERIAL"  to the UART terminal; CONSOLE returns 1 while on
                     the display
@@ -97,7 +100,11 @@ HTTPRECV, HTTPSEND, HTTPGET$... reach web servers (GUIDE.txt, "Files",
 and README, "Network"). Nothing joins at startup: Wi-Fi takes no RAM
 until WIFI CONNECT (about 50 kB then), and an "autorun" program may
 start with WIFI CONNECT. The network is lost and joined again by
-itself; WIFI tells where it is.
+itself; WIFI tells where it is. Without enough RAM (the ODROID-GO's
+framebuffer and Bluetooth keyboard take most of it), WIFI CONNECT says
+how much is left and fails with "Out of memory"; "sdkconfig.defaults"
+already gives Wi-Fi fewer buffers than ESP-IDF does, and a 4-bit
+framebuffer would leave 38 kB more.
 
 BAUDRATE changes the speed of UART0 (shown rounded to 10 bauds, as the
 driver reports the speed it obtained, e.g. 115201). PEEK and POKE reach

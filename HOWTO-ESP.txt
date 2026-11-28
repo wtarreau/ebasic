@@ -208,6 +208,7 @@ ESP8266 build is only tested on boards.
     PIN 2, 0                drives GPIO2 low (the blue LED of the D1 mini
                             and of many ESP32 boards)
     PRINT FRE(0)            free memory
+    MEM                     the system's memory (heap) left
     RESET                   restarts the board
     XRECV "SD:"             receives a file from the PC with YMODEM
                             (or XMODEM with a name: XRECV "x.bas")
