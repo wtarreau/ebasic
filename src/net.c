@@ -32,15 +32,18 @@ static struct {
 	int port, serve, status;   /* serve: bas_listen(); status: HTTP's */
 	void *f;                   /* file of HTTPRECV/HTTPSEND */
 	uint8_t buf[64], pos, len, ts, dead;
+	uint8_t last, tsaved;      /* the client typed last; tstate valid */
 	uint8_t hbuf[128], hpos, hlen;
 	char pw[32];
 } N = { .lsn = -1, .h = -1, .http = -1 };
 
-/* the local console's screen during a session (in .bss, unlike N) */
+/* the local console's screen during a session, and the session's while
+ * the output is elsewhere (in .bss, unlike N)
+ */
 static union {
 	uint8_t b[BAS_CON_STATE];
 	long long align;
-} net_saved;
+} net_saved, net_tstate;
 
 /* ---- the telnet session */
 
@@ -100,13 +103,17 @@ static int tel_raw(int ms)
 	}
 }
 
-/* 255 is doubled, as telnet's IAC */
+/* 255 is doubled, as telnet's IAC. Once the session is over, the stream
+ * leads to the local console, for those which kept it (CONSOLE)
+ */
 static int tel_write(struct bas_stream *s, const void *buf, int len)
 {
 	const uint8_t *p = buf, *q;
 	int n, done = len;
 
 	(void)s;
+	if (N.h < 0)
+		return N.local->write(N.local, buf, len);
 	while (len > 0 && !N.dead) {
 		q = memchr(p, 255, len);
 		n = q ? (int)(q - p) + 1 : len;
@@ -125,14 +132,17 @@ static void net_flush_keys(void)
 	B.fx = NULL;
 }
 
-/* the client left: the console comes back, and in direct mode (or when
- * there is no other console) the prompt
+/* the client left: the console comes back (unless it went elsewhere
+ * meanwhile, e.g. to the LCD), and in direct mode (or when there is no
+ * other console) the prompt
  */
 static void net_end(void)
 {
 	port_tcp_close(N.h);
 	N.h = -1;
-	bas_console_switch(N.local, NULL, net_saved.b);
+	N.tsaved = N.last = 0;
+	if (B.con == &N.s)
+		bas_console_switch(N.local, NULL, net_saved.b);
 	net_flush_keys();
 	line_start();
 	out_str("Session closed\n");
@@ -142,16 +152,33 @@ static void net_end(void)
 	}
 }
 
+/* the client's keys, and those of the local console (terminal, buttons,
+ * keyboard), polled every 50 ms: all of them type
+ */
 static int tel_getch(struct bas_stream *s, int ms)
 {
-	int c = tel_raw(ms);
+	int c, slice;
 
 	(void)s;
-	if (c == BAS_EOF) {
-		net_end();
-		return BAS_TIMEOUT;
+	if (N.h < 0)
+		return N.local->getch(N.local, ms);
+	for (;;) {
+		c = N.local->getch(N.local, 0);
+		if (c >= 0) {
+			N.last = 0;
+			return c;
+		}
+		slice = ms < 0 || ms > 50 ? 50 : ms;
+		c = tel_raw(slice);
+		if (c == BAS_EOF) {
+			net_end();
+			return BAS_TIMEOUT;
+		}
+		if (c >= 0)
+			N.last = 1;
+		if (c != BAS_TIMEOUT || (ms >= 0 && (ms -= slice) <= 0))
+			return c;
 	}
-	return c;
 }
 
 /* 0 if the password was given (3 tries, 30 s each) */
@@ -193,7 +220,7 @@ static void net_accept(void)
 	if (h < 0)
 		return;
 	N.h = h;
-	N.pos = N.len = N.ts = N.dead = 0;
+	N.pos = N.len = N.ts = N.dead = N.tsaved = 0;
 	port_tcp_write(h, nego, sizeof(nego));
 	if (*N.pw && net_login() < 0) {
 		port_tcp_close(h);
@@ -219,12 +246,31 @@ static void net_accept(void)
 }
 
 /* reads the console for stream_getc(): while it waits for a line in
- * direct mode, a client of the listener is accepted (every 100 ms)
+ * direct mode, a client of the listener is accepted (every 100 ms). While
+ * a session exists but the output is elsewhere (CONSOLE "LCD"), the
+ * client still types, every 100 ms.
  */
 static int net_getch(int timeout)
 {
-	int c;
+	int c, slice;
 
+	while (N.h >= 0 && B.con != &N.s) {
+		slice = timeout < 0 || timeout > 100 ? 100 : timeout;
+		c = B.con->getch(B.con, slice);
+		if (c != BAS_TIMEOUT) {
+			N.last = 0;
+			return c;
+		}
+		c = tel_raw(0);
+		if (c == BAS_EOF)
+			net_end();
+		else if (c >= 0) {
+			N.last = 1;
+			return c;
+		} else if (timeout >= 0 && (timeout -= slice) <= 0)
+			return c;
+	}
+	N.last = 0;
 	if (N.lsn < 0 || N.h >= 0 || B.running || timeout >= 0)
 		return B.con->getch(B.con, timeout);
 	for (;;) {
@@ -233,6 +279,30 @@ static int net_getch(int timeout)
 		if (c != BAS_TIMEOUT)
 			return c;
 	}
+}
+
+/* bas_console_switch() leaving the session saves its screen, and
+ * restores it when coming back
+ */
+static void net_switch(void **save, const void **restore, struct bas_stream *to)
+{
+	if (B.con == &N.s && N.h >= 0 && !*save) {
+		*save = net_tstate.b;
+		N.tsaved = 1;
+	}
+	if (to == &N.s && !*restore && N.tsaved)
+		*restore = net_tstate.b;
+}
+
+int bas_console_net(int last)
+{
+	if (N.h < 0)
+		return -1;
+	if (last && !N.last)
+		return 0;
+	if (B.con != &N.s)
+		bas_console_switch(&N.s, NULL, NULL);
+	return 1;
 }
 
 /* SYSTEM in a session started by LISTEN ends it: 1 if so */

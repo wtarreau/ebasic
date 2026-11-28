@@ -373,16 +373,23 @@ static int get_key(struct lcdcon *l, int to)
 	unsigned long end = port_ms() + to;
 	int c, slice;
 
-	if (l->kqh != l->kqt)
+	if (l->kqh != l->kqt) {
+		l->key_lcd = 1;
 		return l->kq[l->kqh++ % sizeof(l->kq)];
+	}
 	for (;;) {
 		if (l->key && (c = l->key()) >= 0) {
 			l->kms = port_ms();
+			l->key_lcd = 1;
 			return c;
 		}
 		/* no wait: the stream is still read */
-		if (!to)
-			return l->in ? l->in->getch(l->in, 0) : BAS_TIMEOUT;
+		if (!to) {
+			c = l->in ? l->in->getch(l->in, 0) : BAS_TIMEOUT;
+			if (c >= 0)
+				l->key_lcd = 0;
+			return c;
+		}
 		slice = to < 0 ? 20 : (int)(end - port_ms());
 		if (slice <= 0)
 			return BAS_TIMEOUT;
@@ -391,6 +398,8 @@ static int get_key(struct lcdcon *l, int to)
 			slice = 20;
 		if (l->in) {
 			c = l->in->getch(l->in, slice);
+			if (c >= 0)
+				l->key_lcd = 0;
 			if (c != BAS_TIMEOUT)
 				return c;
 		} else {
@@ -532,41 +541,56 @@ struct bas_stream *lcdcon_auto(struct lcdcon *l, int ms)
 
 int lcdcon_select(struct lcdcon *l, int lcd)
 {
-	int cur = l->on_lcd;
+	struct bas_stream *cur = bas_console_cur();
+	int from;
 
 	lcd = !!lcd;
 	if (!lcd && !l->in)
 		return -1;
-	if (lcd == cur)
+	if (cur == (lcd ? &l->s : &l->t))
 		return 0;
-	bas_console_switch(lcd ? &l->s : &l->t, l->state[cur],
+	/* the output may also be elsewhere (a telnet session), which saves
+	 * its own state
+	 */
+	from = cur == &l->s ? 1 : cur == &l->t ? 0 : -1;
+	bas_console_switch(lcd ? &l->s : &l->t, from >= 0 ? l->state[from] : NULL,
 	                   l->saved[lcd] ? l->state[lcd] : NULL);
-	l->saved[cur] = 1;
+	if (from >= 0)
+		l->saved[from] = 1;
 	l->on_lcd = lcd;
 	return 0;
 }
 
+/* CONSOLE "LCD" | "SERIAL" | "NET": where the text goes (all of them
+ * type); CONSOLE alone: to the one which typed last (the buttons and a
+ * keyboard type on the LCD). CONSOLE returns 1 while on the LCD.
+ */
 void lcdcon_x_console(int func)
 {
-	static const char *const names[] = { "SERIAL", "UART", "USB", "LCD" };
+	static const char *const names[] = { "SERIAL", "UART", "USB", "LCD", "NET" };
 	char buf[8];
 	int n, i, j;
 
 	if (!lcd_main)
 		bas_error(5);
 	if (func) {
-		bas_ret_int(lcd_main->on_lcd);
+		bas_ret_int(bas_console_cur() == &lcd_main->s);
+		return;
+	}
+	if (bas_arg_end()) {
+		if (bas_console_net(1) <= 0 && lcdcon_select(lcd_main, lcd_main->key_lcd) < 0)
+			bas_error(68);
 		return;
 	}
 	n = bas_arg_str(buf, sizeof(buf));
-	for (i = 0; i < 4; i++) {
+	for (i = 0; i < 5; i++) {
 		for (j = 0; j < n && names[i][j] && (buf[j] & ~0x20) == names[i][j]; j++)
 			;
 		if (j == n && !names[i][j])
 			break;
 	}
-	if (i == 4)
+	if (i == 5)
 		bas_error(5);
-	if (lcdcon_select(lcd_main, i == 3) < 0)
+	if (i == 4 ? bas_console_net(0) < 0 : lcdcon_select(lcd_main, i == 3) < 0)
 		bas_error(68);
 }

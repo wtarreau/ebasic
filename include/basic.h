@@ -59,6 +59,13 @@ int  bas_exec(const char *line);
 /* the current console, which LISTEN or CONSOLE may have changed */
 struct bas_stream *bas_console_cur(void);
 
+/* with BAS_NET, for a port's CONSOLE: the output goes to the telnet
+ * session (only if its client typed last when <last>); 1 if so, 0 if
+ * the client did not type last, <0 without session. Whatever the
+ * output, all consoles type during a session.
+ */
+int  bas_console_net(int last);
+
 /* with BAS_NET: the console moves to the clients of a TCP port in turn
  * (as LISTEN, but SYSTEM then quits), for ports without other console.
  * <password> may be NULL. Returns <0 if the port cannot be used.

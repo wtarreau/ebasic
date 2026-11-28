@@ -80,6 +80,9 @@ Commands of this port
     MEM             the system's memory left (FRE shows BASIC's): the
                     heap, its largest block and its lowest point since
                     startup, then the RAM usable for DMA (and PSRAM)
+    CONSOLE         with a display: the text goes where the last key
+                    came from (the buttons and a keyboard: the display)
+    CONSOLE "NET"   to the telnet client of LISTEN, while there is one
     CONSOLE "LCD"   with a display: the text goes to the display, or
     CONSOLE "SERIAL"  to the UART terminal; CONSOLE returns 1 while on
                     the display
@@ -193,7 +196,8 @@ it or on the UART terminal, the keys being accepted from both. At
 startup, the text goes to the terminal if one answers a cursor
 position query within 300 ms, else to the display (which then shows
 how to bring it there). XRECV, XSEND and YSEND always use the UART,
-wherever the text is. CONSOLE "LCD" and CONSOLE "SERIAL" move it,
+wherever the text is. All of them type, and a telnet client of LISTEN
+too, wherever the text goes. CONSOLE "LCD" and CONSOLE "SERIAL" move it,
 without clearing either screen: a program can write on the display,
 placing the text with LOCATE, and come back to the terminal. If the
 picture

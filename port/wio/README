@@ -107,7 +107,8 @@ Extensions
     RESET       restarts the board
     CONSOLE "LCD", CONSOLE "SERIAL"
                 moves the text to the LCD or to the USB terminal;
-                CONSOLE returns 1 while on the LCD
+                CONSOLE alone to where the last key came from (the
+                buttons: the LCD); CONSOLE returns 1 while on the LCD
     BRIGHTNESS n
                 backlight: 0 is off, other levels (up to 100) on, the
                 backlight pin having no PWM

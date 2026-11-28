@@ -444,6 +444,12 @@ LOCATE to choose where, while the terminal stays for typing:
     20 LOCATE 15, 15: PRINT "Hello"
     30 CONSOLE "SERIAL"
 
+CONSOLE alone sends the text to where the last key came from: typed
+on the terminal, to the terminal; on the buttons or a keyboard of the
+machine, to the display. During a telnet session (LISTEN), the client
+types too, wherever the text is: CONSOLE typed there brings the text
+back to it, as does CONSOLE "NET" from elsewhere.
+
 CONSOLE returns 1 while the text is on the display. When coming back
 to a screen, the text continues where it was; on a screen used for the
 first time, it starts on the last row. BRIGHTNESS n sets the display's

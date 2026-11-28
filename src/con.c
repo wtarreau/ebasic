@@ -332,6 +332,13 @@ static void fkey_init(void)
 static int stream_getc(int timeout);
 #if BAS_NET
 static int net_getch(int timeout);
+static void net_switch(void **save, const void **restore, struct bas_stream *to);
+#else
+int bas_console_net(int last)
+{
+	(void)last;
+	return -1;
+}
 #endif
 
 /* after an Esc from the stream: the function key sequences of xterm (ESC
@@ -920,8 +927,14 @@ struct bas_stream *bas_console_cur(void)
 
 void bas_console_switch(struct bas_stream *con, void *save, const void *restore)
 {
-	struct con_state *s = save;
-	const struct con_state *r = restore;
+	struct con_state *s;
+	const struct con_state *r;
+
+#if BAS_NET
+	net_switch(&save, &restore, con);
+#endif
+	s = save;
+	r = restore;
 
 	con_flush();
 	if (s) {
