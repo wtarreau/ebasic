@@ -284,6 +284,11 @@ void bas_hint(const char *s)
 	B.hint = s;
 }
 
+void bas_serial(struct bas_stream *s)
+{
+	B.ser = s;
+}
+
 static void fkey_init(void)
 {
 	const char *s = fkey_def;

@@ -50,8 +50,8 @@ static int kw_match(const char *s, int *len)
 		while (!kw_end(*k++))
 			;
 	}
-	for (t = 0; t < B.next; t++) {
-		k = B.ext[t].name;
+	for (t = 0; t < ext_count(); t++) {
+		k = ext_at(t)->name;
 		for (i = 0; k[i] && k[i] == (s[i] & (is_alpha(s[i] & ~32) ? ~32 : ~0)); i++)
 			;
 		if (!k[i] && name_end(k, i, s)) {
@@ -200,7 +200,7 @@ static void list_line(const uint8_t *p)
 			continue;
 		}
 		if (c == T_EXT) {
-			out_str(B.ext[*++p - 0x40].name);
+			out_str(ext_at(*++p - 0x40)->name);
 			continue;
 		}
 		k = kw_name(c, &len);

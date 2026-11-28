@@ -195,7 +195,7 @@ struct bas {
 	struct val vs[BAS_VSTACK];
 	struct cse cs[BAS_CSTACK];
 	bas_jmp jb, rj;                  /* error recovery: REPL, run loop */
-	const struct bas_ext *ext;       /* port extensions, token 0xff, 0x40+i */
+	const struct bas_ext *ext;       /* port extensions, after the core's */
 	int next;
 	/* output channel: 0 = console, n = file #n, -1 = B.tf */
 	int och;
@@ -213,6 +213,7 @@ struct bas {
 	uint8_t pb[4], pb_len;           /* bytes read after an Esc, put back */
 	const char *fx;                  /* rest of a function key's text */
 	const char *hint;                /* port's line under the banner */
+	struct bas_stream *ser;          /* serial line for XMODEM, or NULL */
 	char fkey[10][16];               /* KEY n, "text" */
 	uint8_t scr[BAS_ROWS * BAS_COLS];
 	uint8_t cont[BAS_ROWS];          /* row continues the previous one */
@@ -242,6 +243,9 @@ static void con_putc(int c);
 static void con_flush(void);
 static int  con_key(int timeout);
 static void outc(int c);
+/* extensions: the core's (XRECV...) then the port's, token 0xff, 0x40+i */
+static const struct bas_ext *ext_at(int i);
+static int ext_count(void);
 static void outs(const char *s, int n);
 static void out_nl(void);
 static void expr(void);

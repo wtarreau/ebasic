@@ -380,6 +380,13 @@ static int us_ctl(struct bas_stream *s, int op, long *val)
 
 	if (!u->tty || tcgetattr(u->in, &t))
 		return -1;
+	if (op == BAS_CTL_BINARY) {
+		if (*val)
+			t.c_oflag &= ~OPOST;
+		else
+			t.c_oflag |= OPOST;
+		return tcsetattr(u->in, TCSADRAIN, &t) ? -1 : 0;
+	}
 	for (i = 0; i < NSPEEDS; i++)
 		if (op == BAS_CTL_GET_SPEED ? speeds[i].code == cfgetospeed(&t) : speeds[i].baud == *val)
 			break;

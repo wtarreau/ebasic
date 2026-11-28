@@ -8,7 +8,7 @@ LET       LINE      LIST      LOAD      LOCATE    MERGE     MID$      NAME
 NEW       NEXT      ON        OPEN      PAINT     PALETTE   POKE      PRESET
 PRINT     PSET      RANDOMIZE READ      REM       RENUM     RESTORE   RESUME
 RETURN    RUN       SAVE      SCREEN    SLEEP     STOP      SWAP      SYSTEM
-TROFF     TRON      WEND      WHILE     WRITE
+TROFF     TRON      WEND      WHILE     WRITE     XRECV     XSEND
 Functions:
 ABS       ASC       ATN       CDBL      CHR$      CINT      COS       CSNG
 CSRLIN    EOF       ERL       ERR       EXP       FIX       FRE       HEX$

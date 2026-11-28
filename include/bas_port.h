@@ -19,6 +19,8 @@ extern "C" {
 enum {
 	BAS_CTL_GET_SPEED = 1,    /* *val = current speed in bauds */
 	BAS_CTL_SET_SPEED,        /* sets speed *val */
+	BAS_CTL_BINARY,           /* *val != 0: bytes written as they are (no
+	                           * "\n" to "\r\n" by a terminal driver) */
 };
 
 /* stream flags */

@@ -738,6 +738,43 @@ static void st_list(void)
 	}
 }
 
+/* ---- extensions: the core's statements without keyword (the tokens
+ * are all taken), then the port's
+ */
+#if BAS_XMODEM
+static void x_xrecv(int func)
+{
+	if (func)
+		err(E_SYNTAX);
+	st_xrecv();
+}
+
+static void x_xsend(int func)
+{
+	if (func)
+		err(E_SYNTAX);
+	st_xsend();
+}
+
+static const struct bas_ext core_ext[] = {
+	{ "XRECV", x_xrecv }, { "XSEND", x_xsend },
+};
+#define CORE_EXT (int)(sizeof(core_ext) / sizeof(core_ext[0]))
+#else
+static const struct bas_ext core_ext[1];
+#define CORE_EXT 0
+#endif
+
+static int ext_count(void)
+{
+	return CORE_EXT + B.next;
+}
+
+static const struct bas_ext *ext_at(int i)
+{
+	return i < CORE_EXT ? &core_ext[i] : &B.ext[i - CORE_EXT];
+}
+
 /* HELP: the keywords of each group in alphabetical order */
 static int help_group(int t, int g)
 {
@@ -766,9 +803,15 @@ static void st_help(void)
 		out_nl();
 		for (*last = 0;; strcpy(last, best)) {
 			*best = 0;
-			for (t = T_FIRST + 1; t < T_LAST; t++) {
-				kw_copy(t, cur);
-				if (help_group(t, g) && strcmp(cur, last) > 0 && (!*best || strcmp(cur, best) < 0))
+			for (t = T_FIRST + 1; t < T_LAST + CORE_EXT; t++) {
+				if (t < T_LAST)
+					kw_copy(t, cur);
+				else if (g == 0)
+					strcpy(cur, core_ext[t - T_LAST].name);
+				else
+					continue;
+				if ((t >= T_LAST || help_group(t, g)) && strcmp(cur, last) > 0 &&
+				    (!*best || strcmp(cur, best) < 0))
 					strcpy(best, cur);
 			}
 			if (!*best)

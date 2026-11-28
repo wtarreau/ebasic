@@ -57,6 +57,9 @@
 #ifndef BAS_GFX_BPP
 #define BAS_GFX_BPP  8      /* framebuffer depth: 4 (16 colors) or 8 (256) */
 #endif
+#ifndef BAS_XMODEM
+#define BAS_XMODEM   1      /* XRECV/XSEND, files over XMODEM */
+#endif
 #ifndef BAS_PEEKPOKE
 #define BAS_PEEKPOKE 1      /* PEEK/POKE, via port_peek()/port_poke() */
 #endif

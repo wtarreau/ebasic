@@ -15,6 +15,7 @@
 #include "eval.c"
 #include "gfx.c"
 #include "file.c"
+#include "xmodem.c"
 #include "stmt.c"
 
 typedef char tokens_fit_in_a_byte[T_LAST <= 0xff ? 1 : -1];

@@ -478,6 +478,8 @@ void setup(void)
 	}
 	if (fbuf)
 		bas_gfx(fbuf, LCD_W, LCD_H);
+	/* XRECV/XSEND on the USB line, not the console mixing the buttons */
+	bas_serial(&usb);
 	bas_ext_register(wio_ext, sizeof(wio_ext) / sizeof(wio_ext[0]));
 	snprintf(path, sizeof(path), "%d:/autorun.bas", flash_drv);
 	if (flash_drv >= 0 && f_stat(path, &fi) == FR_OK)

@@ -236,6 +236,12 @@ with bas_key_set(n, s) after bas_init(), and changed by programs with
 KEY, as the ODROID-GO does for MENU (Ctrl-C) or START (BTKEYB), which
 it tells with bas_hint(), a line shown under the banner.
 
+XRECV and XSEND (XMODEM, BAS_XMODEM, about 2.5 kB) use the console
+stream, or the one given to bas_serial() when the console is not the
+raw serial line, e.g. lcdcon's which mixes in the buttons. A stream whose
+driver adds CRs (a Unix terminal) handles BAS_CTL_BINARY in ctl() to
+write bytes as they are during the transfer.
+
 Display and terminal: lcdcon also provides a console writing to the
 stream the keys come from. lcdcon_auto() picks the terminal if it
 answers a cursor position query, and lcdcon_x_console, registered as

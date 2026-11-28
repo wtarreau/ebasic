@@ -181,6 +181,10 @@ static void basic_task(void *arg)
 		bas_gfx(fb, 320, 240);
 #endif
 	(void)fb;
+#if CONFIG_EBASIC_LCD_ILI9341
+	/* XRECV/XSEND on the UART, not the console mixing the buttons */
+	bas_serial(&con);
+#endif
 	esp_ext_register();
 #if CONFIG_EBASIC_BUTTONS_ODROID_GO
 	/* MENU, VOLUME, SELECT and START send F1 to F4: break, backspace and

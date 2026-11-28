@@ -318,17 +318,17 @@ static void call_fn(void)
 void bas_ext_register(const struct bas_ext *ext, int n)
 {
 	B.ext = ext;
-	B.next = n < 62 ? n : 62;
+	B.next = n < 62 - ext_count() ? n : 62 - ext_count();
 }
 
 static void ext_call(int func)
 {
 	int i = *B.tp++ - 0x40, sp = B.sp, paren;
 
-	if (i < 0 || i >= B.next)
+	if (i < 0 || i >= ext_count())
 		err(E_SYNTAX);
 	paren = func && accept('(');
-	B.ext[i].fn(func);
+	ext_at(i)->fn(func);
 	if (paren)
 		expect(')');
 	if (B.sp != sp + func)

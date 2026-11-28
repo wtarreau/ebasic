@@ -42,6 +42,11 @@ void bas_key_set(int n, const char *s);
  */
 void bas_hint(const char *s);
 
+/* the serial line used by XRECV and XSEND when it is not the console,
+ * e.g. when the text goes to a display; NULL for the console
+ */
+void bas_serial(struct bas_stream *s);
+
 /* replaces the program with <len> bytes of program text */
 int  bas_load(const char *text, int len);
 

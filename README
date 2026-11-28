@@ -144,6 +144,8 @@ Commands
                         "dir" lists a directory, FILES "dir/*.bas" too
   KILL "f"              deletes a file
   NAME "old" AS "new"   renames a file
+  XRECV "f", XSEND "f"  receives or sends a file with XMODEM on the
+                        serial line (see GUIDE.txt, "Files")
   DELETE [a][-[b]]      deletes a range of lines
   RENUM [n][,[o][,i]]   renumbers from line o (default 0) on as n, n+i...
                         (default 10, 10), updating GOTO, GOSUB, THEN,
