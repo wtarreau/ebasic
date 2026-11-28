@@ -38,6 +38,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(200, b"hello")
         elif self.path == "/prog.bas":
             self.reply(200, b'10 PRINT "from http"\r\n')
+        elif self.path in ("/large.bin", "/large-noclen.bin"):
+            body = bytes(range(251)) * 1200
+            self.send_response(200)
+            if self.path == "/large.bin":
+                self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            for i in range(0, len(body), 1000):
+                self.wfile.write(body[i:i + 1000])
         elif self.path == "/big":
             self.reply(200, b"x" * 300)
         elif self.path == "/secret":
@@ -120,6 +128,11 @@ def main():
         run('PRINT HTTPGET$("%s/noclen")' % url, "until close")
         run('HTTPRECV "%s/prog.bas"' % url, "")
         run('RUN "prog"', "from http")
+        # large files: whole buffers written, dots, then the summary
+        for name in ("large.bin", "large-noclen.bin"):
+            run('HTTPRECV "%s/%s"' % (url, name), "301200 bytes received in ")
+            with open(os.path.join(d, name), "rb") as f:
+                check(f.read() == bytes(range(251)) * 1200, name + " contents")
         os.mkdir(os.path.join(d, "sub"))
         run('HTTPRECV "%s/prog.bas", "sub/"' % url, "")
         check(os.path.exists(os.path.join(d, "sub", "prog.bas")), "HTTPRECV into a directory")

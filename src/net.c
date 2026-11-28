@@ -24,6 +24,7 @@
 #if BAS_NET
 
 static void out_uint(unsigned n);
+static int in_prog(void);
 
 static struct {
 	struct bas_stream s;       /* the console over the session */
@@ -665,6 +666,58 @@ static void x_httpput(int func)
 	http_close();
 }
 
+/* transfers go through a buffer after the arrays: 4 kB when the memory
+ * allows, written in full to files (whole sectors for FAT on SD cards)
+ */
+static int xfer_buf(void)
+{
+	int size = mem_free() >= 4096 + 512 ? 4096 : 1024;
+
+	need(size);
+	return size;
+}
+
+/* progress of a transfer of <total> bytes (<0 if unknown) in direct
+ * mode: 32 dots for the whole (from 64 kB), or one per 32 kB; <n> < 0
+ * starts
+ */
+static unsigned long xfer_t0;
+
+static void xfer_dots(long n, long total)
+{
+	static long next;
+
+	if (n < 0) {
+		next = 0;
+		xfer_t0 = port_ms();
+		return;
+	}
+	if (in_prog() || (total >= 0 && total < 65536))
+		return;
+	while (n >= next && (total < 0 || next <= total)) {
+		if (next) {
+			outc('.');
+			con_flush();
+		}
+		next += total >= 0 ? total / 32 + 1 : 32768;
+	}
+}
+
+/* "n bytes received in s s", after the dots */
+static void xfer_done(long n, const char *what)
+{
+	unsigned long ms = port_ms() - xfer_t0;
+
+	if (in_prog())
+		return;
+	if (B.cx)
+		out_nl();
+	out_uint(n);
+	out_str(what);
+	out_uint((ms + 500) / 1000);
+	out_str(" s\n");
+}
+
 /* HTTPRECV url$ [, file$ | dir$]: without a name, or with a directory
  * (ending with '/' or ':'), the last part of the URL's path is used
  */
@@ -675,7 +728,7 @@ static void x_httprecv(int func)
 	uint8_t *buf;
 	unsigned nl = 0;
 	long clen, n = 0;
-	int r;
+	int r, size, len, end;
 
 	if (func)
 		err(E_SYNTAX);
@@ -697,7 +750,7 @@ static void x_httprecv(int func)
 		memcpy(name + nl, b, e - b);
 		name[nl + (e - b)] = 0;
 	}
-	need(1024);
+	size = xfer_buf();
 	http_close();
 	http_request("GET", url, NULL, -1);
 	clen = http_reply();
@@ -706,17 +759,28 @@ static void x_httprecv(int func)
 	if (!N.f)
 		http_fail(E_FNAME);
 	buf = B.mem + B.arr_end;
-	while (clen < 0 || n < clen) {
-		r = http_read(buf, clen >= 0 && clen - n < 1024 ? (int)(clen - n) : 1024);
-		if (r <= 0)
-			break;
-		if (port_fs_write(N.f, buf, r) != r)
+	xfer_dots(-1, clen);
+	for (end = 0; !end;) {
+		/* the buffer is filled before being written */
+		for (len = 0; len < size && (clen < 0 || n + len < clen); len += r) {
+			r = http_read(buf + len, clen >= 0 && clen - n - len < size - len ?
+			              (int)(clen - n - len) : size - len);
+			if (r <= 0) {
+				end = 1;
+				break;
+			}
+		}
+		if (len && port_fs_write(N.f, buf, len) != len)
 			http_fail(E_DISKFULL);
-		n += r;
+		n += len;
+		xfer_dots(n, clen);
+		if (clen >= 0 && n >= clen)
+			end = 1;
 	}
 	http_close();
 	if (clen >= 0 && n < clen)
 		err(E_IO);
+	xfer_done(n, " bytes received in ");
 }
 
 /* HTTPSEND url$, file$ */
@@ -725,7 +789,7 @@ static void x_httpsend(int func)
 	char url[256], name[FNAME_MAX];
 	uint8_t *buf;
 	long size, n = 0;
-	int r;
+	int r, bsize;
 
 	if (func)
 		err(E_SYNTAX);
@@ -735,7 +799,7 @@ static void x_httpsend(int func)
 	file_name(name, 0);
 	if (!bas_arg_end())
 		err(E_SYNTAX);
-	need(1024);
+	bsize = xfer_buf();
 	http_close();
 	N.f = port_fs_open(name, "r");
 	if (!N.f)
@@ -745,17 +809,24 @@ static void x_httpsend(int func)
 		http_fail(E_IO);
 	buf = B.mem + B.arr_end;
 	http_request("PUT", url, "application/octet-stream", size);
+	xfer_dots(-1, size);
 	while (n < size) {
-		r = port_fs_read(N.f, buf, 1024);
+		r = port_fs_read(N.f, buf, bsize);
 		if (r <= 0)
 			break;
 		http_write(buf, r);
 		n += r;
+		xfer_dots(n, size);
+		if (bas_break()) {
+			http_close();
+			LONGJMP(B.jb);
+		}
 	}
 	if (n < size)
 		http_fail(E_IO);
 	http_reply();
 	http_close();
+	xfer_done(n, " bytes sent in ");
 }
 
 static void x_httpsts(int func)
