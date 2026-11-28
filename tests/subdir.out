@@ -27,4 +27,19 @@ File not found
 Ok
 File not found
 Ok
+Ok
+10 PRINT "in sub"
+Ok
+Ok
+Ok
+p2.bas        p3.bas        prog.bas      
+Ok
+File already exists
+Ok
+File not found
+Ok
+Bad file name
+Ok
+Syntax error
+Ok
 [exit 0]

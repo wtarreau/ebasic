@@ -144,6 +144,7 @@ or edited on a computer. Later, or after a restart:
     FILES           lists the files ("FILES "*.bas"" with a pattern)
     KILL "old.bas"  deletes a file
     TYPE "notes.txt"  shows a text file
+    COPY "a.bas", "SD:"   copies a file, here to the SD card
     NAME "a.bas" AS "b.bas"   renames one
     MERGE "part"    adds the lines of a file to the program in memory
 
@@ -644,6 +645,15 @@ CONT                                                           statement
     Continues a program stopped by STOP or Ctrl-C, unless it was
     modified since or ended ("Can't continue").
         CONT
+
+COPY "source", "destination"                                    statement
+    Copies a file, also from a device to another. When the destination
+    is a device or a directory ("SD:", "RAM:", "games/"), the copy keeps
+    the source's name. An existing destination is replaced; copying a
+    file onto itself is "File already exists". ^C stops, leaving no
+    partial copy.
+        COPY "game.bas", "SD:backup/"
+        COPY "RAM:ebasic.fw", "SD:odroid/firmware/"
 
 COS(x)                                                          function
     Cosine of x (radians).

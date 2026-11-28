@@ -786,6 +786,80 @@ static void x_type(int func)
 	(void)d;
 }
 
+static int copy_dir_cb(void *arg, const char *name, long size)
+{
+	(void)arg;
+	(void)name;
+	(void)size;
+	return 1;
+}
+
+/* COPY "src", "dst": copies a file, possibly to another device; dst
+ * may be a device or a directory ("SD:", "RAM:", "dir/"), the file then
+ * keeping its name. An existing dst is replaced; ^C stops.
+ */
+static void x_copy(int func)
+{
+	char src[FNAME_MAX], dst[FNAME_MAX], *b;
+	void *in, *out;
+	unsigned size, n;
+	int r;
+
+	if (func)
+		err(E_SYNTAX);
+	file_name(src, 0);
+	if (!bas_arg_next())
+		err(E_SYNTAX);
+	file_name(dst, 0);
+	if (!bas_arg_end())
+		err(E_SYNTAX);
+	n = strlen(dst);
+	/* a device, a directory: the source's name in it */
+	if (dst[n - 1] == ':' || dst[n - 1] == '/' || port_fs_list(dst, copy_dir_cb, NULL) >= 0) {
+		b = base_name(src);
+		if (dst[n - 1] != ':' && dst[n - 1] != '/')
+			dst[n++] = '/';
+		if (n + strlen(b) >= sizeof(dst))
+			err(E_FNAME);
+		strcpy(dst + n, b);
+	}
+	/* the same file (devices may ignore the case) would be truncated */
+	for (n = 0; src[n] && (src[n] | 32) == (dst[n] | 32); n++)
+		;
+	if (src[n] == dst[n])
+		err(E_EXISTS);
+	size = mem_free() >= 4096 + 512 ? 4096 : 512;
+	need(size);
+	in = port_fs_open(src, "r");
+	if (!in)
+		err(E_NOFILE);
+	out = port_fs_open(dst, "w");
+	if (!out) {
+		port_fs_close(in);
+		err(E_FNAME);
+	}
+	for (;;) {
+		r = port_fs_read(in, B.mem + B.arr_end, size);
+		if (r > 0 && port_fs_write(out, B.mem + B.arr_end, r) != r)
+			r = -E_DISKFULL;
+		else if (r > 0 && poll_break())
+			r = -1000;
+		if (r <= 0)
+			break;
+	}
+	port_fs_close(in);
+	port_fs_close(out);
+	if (r < 0) {
+		/* no partial copy left behind */
+		port_fs_remove(dst);
+		if (r == -1000) {
+			do_break();
+			LONGJMP(B.jb);
+		}
+		err(r == -E_DISKFULL ? E_DISKFULL : E_IO);
+	}
+}
+
 #if BAS_XMODEM
 static void x_xrecv(int func)
 {
@@ -811,7 +885,7 @@ static void x_ysend(int func)
 #endif
 
 static const struct bas_ext core_ext[] = {
-	{ "TYPE", x_type },
+	{ "TYPE", x_type }, { "COPY", x_copy },
 #if BAS_XMODEM
 	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
 #endif
