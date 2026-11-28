@@ -145,3 +145,9 @@ check('break', lines, [
     'PRINT "after"',
     'after',
     'Ok'])
+
+# CLS then drawing in a program: the clear sequence, sent to the LCD
+# console, must not land after the drawing and erase it
+lines, colors = run(b'10 CLS: LINE (0, 0)-(63, 31), 4, BF\rRUN\r')
+if colors[1][2] is None or colors[1][2][1] != 4:
+    fail('drawing after CLS erased: %r' % (colors[1][2],))

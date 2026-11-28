@@ -146,6 +146,7 @@ static void scr_clear(void)
 static void con_cls(void)
 {
 	scr_clear();
+	con_flush();	/* the screen is cleared before drawing on it */
 	gfx_cls();
 }
 

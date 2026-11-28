@@ -31,10 +31,16 @@ static void gfx_palette_reset(void)
 	}
 }
 
+/* Called before drawing. The text waiting in the output buffer is sent
+ * first: on a console drawn on the same screen (an LCD), it would else be
+ * drawn after, over the graphics, e.g. a CLS erasing what follows it.
+ */
 static void gfx_need(void)
 {
 	if (!B.fb)
 		err(E_FUNC);
+	if (B.olen)
+		con_flush();
 }
 
 static void gfx_pset(int x, int y, int c)
