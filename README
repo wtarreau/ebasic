@@ -298,10 +298,12 @@ Unix, in the PNG file).
 
 Two games in examples/ use the 320x240 screen with the arrow keys:
 hedgehog.bas (bring hedgehogs home across roads and a railway) and
-maze.bas (a mouse eats seeds in a hedge maze, chased by cats). They run
-on the boards with a display, and on Unix in a terminal with:
+maze.bas (a mouse eats seeds in a hedge maze, chased by cats), for the
+boards with a display. On Unix the screen is only saved at exit, so
+they cannot really be played there, but they run (Ctrl-C or Esc stops
+them) and the last picture is saved:
 
-    ebasic -L -g 320x240 examples/maze.bas
+    ebasic -L -g 320x240 -o maze.png examples/maze.bas
 
 Files
 ~~~~~

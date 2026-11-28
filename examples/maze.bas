@@ -2,7 +2,7 @@
 20 REM three cats chase it. A cheese wedge scares them for a while: the
 30 REM mouse then sends any cat it catches back to its basket. 320x240,
 40 REM 16 colors. Arrows (or W A S D) steer, P pauses, Esc or Q quits.
-50 REM On Unix: ebasic -L -g 320x240 maze
+50 REM On Unix (screen saved at exit): ebasic -L -g 320x240 -o m.png maze
 60 DEFINT A-Z: RANDOMIZE TIMER
 70 DIM M(19, 13), MZ$(13), EX(3), EY(3), SG(9)
 80 DIM CX(2), CY(2), CD(2), CC(2), CH(2), CT!(2), CW!(2)

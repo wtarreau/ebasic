@@ -1,7 +1,7 @@
 10 REM HEDGEHOG CROSSING - bring the hedgehogs home across two roads and
 20 REM a railway. 320x240 graphics, 16 colors. Arrows (or W A S D) move,
 30 REM P pauses, Esc or Q quits, F shows the frames per second (about
-35 REM 30 at most). On Unix: ebasic -L -g 320x240 hedgehog
+35 REM 30 at most). Unix: ebasic -L -g 320x240 -o h.png hedgehog
 40 DEFINT A-Z: RANDOMIZE TIMER
 50 DIM RT(14), LR(7), LD(7), LS!(7), LB!(7), LN(7), LL(7), LC(7), SP(7)
 60 DIM VX(7, 3), FR(7), BU(4), SG(9)
