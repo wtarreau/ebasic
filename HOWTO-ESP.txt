@@ -215,6 +215,13 @@ ESP8266 build is only tested on boards.
     BTKEYB                  pairs a Bluetooth keyboard in pairing mode
                             (ESP32 with a display, Bluetooth enabled;
                             START on the ODROID-GO)
+    WIFI CONNECT "net", "key"  joins a Wi-Fi network (ESP32), saved:
+                            WIFI CONNECT alone joins it next time
+    HTTPRECV "http://192.168.1.10:8000/maze.bas"
+                            downloads a file from a PC running
+                            "python3 -m http.server 8000"
+    LISTEN 23, "secret"     then "telnet <address> 23" from the PC
+                            types on ebasic (WIFI shows the address)
 
 A program saved as "autorun" runs at startup. Transfers need XMODEM or
 YMODEM on the PC, e.g. lrzsz with picocom (GUIDE.txt, "Files"):

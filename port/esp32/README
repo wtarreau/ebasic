@@ -85,6 +85,19 @@ Commands of this port
     BTKEYB          with a Bluetooth keyboard (see below): pairs with
                     the nearest keyboard in pairing mode
     BTKEYB "OFF"    forgets it; BTKEYB returns -1 while one is connected
+    WIFI CONNECT ssid$ [, key$]  joins a Wi-Fi network (no key: open)
+                    and saves it; WIFI CONNECT alone joins the saved one
+    WIFI            shows the network and the address
+    WIFI OFF        leaves the network (it stays saved)
+    WIFI SCAN       lists the networks around
+    WIFI$           the address, "" when not connected
+
+Once connected, LISTEN serves the console to telnet clients and
+HTTPRECV, HTTPSEND, HTTPGET$... reach web servers (GUIDE.txt, "Files",
+and README, "Network"). Nothing joins at startup: Wi-Fi takes no RAM
+until WIFI CONNECT (about 50 kB then), and an "autorun" program may
+start with WIFI CONNECT. The network is lost and joined again by
+itself; WIFI tells where it is.
 
 BAUDRATE changes the speed of UART0 (shown rounded to 10 bauds, as the
 driver reports the speed it obtained, e.g. 115201). PEEK and POKE reach
@@ -125,6 +138,9 @@ Configuration ("idf.py menuconfig", menu "ebasic")
   ODROID-GO buttons       on        the buttons as keys (ODROID-GO)
   Bluetooth keyboard      on        once Bluetooth is set up, see below
   keyboard layout         US        or French (AZERTY)
+  Wi-Fi and networking    on        WIFI, LISTEN, HTTP*, see above
+  QEMU's Ethernet         off       tests: WIFI CONNECT starts QEMU's
+                                    openeth card instead of Wi-Fi
 
 Board presets:
 
@@ -188,6 +204,12 @@ pressed on it reconnects it later. Key repeat is done by ebasic; other
 reports of the keyboard (e.g. its touchpad) are ignored. QEMU cannot
 run a build with Bluetooth: its controller setup stops on an assert.
 
+QEMU has no Wi-Fi either, but emulates an Ethernet card: with
+CONFIG_ETH_USE_OPENETH and "QEMU's Ethernet" set, WIFI CONNECT brings
+it up instead, and "-nic user,model=open_eth,hostfwd=tcp::2323-:23" on
+QEMU's command line gives the board the address 10.0.2.15, the host
+being 10.0.2.2, and its port 23 (LISTEN 23) as the host's port 2323.
+
 "sdkconfig.defaults" sets 1 ms FreeRTOS ticks (for SLEEP and the
 editor's timeouts), keeps only error messages from the system on the
 console, enables long file names on FAT and selects "partitions.csv": a
@@ -197,7 +219,7 @@ Sizes (ESP-IDF 5.4, -Os): the application is about 250 kB on ESP32, of
 which the interpreter and this port take 29 kB of flash and 3.8 kB of RAM
 besides the memory above, and LittleFS 23 kB. SD support adds about
 60 kB (FAT, SD/MMC and SPI drivers). A Bluetooth keyboard brings it to
-about 750 kB.
+about 750 kB, Wi-Fi adds about 450 kB.
 
 Files of the port
 -----------------
@@ -210,6 +232,7 @@ Files of the port
     main/port_esp32.c    time, file systems (LittleFS, FAT on SD), PEEK
                          and POKE
     main/ext_esp32.c     PIN and RESET
+    main/net_esp32.c     WIFI, and TCP for LISTEN and HTTP (lwIP)
     main/Kconfig.projbuild  the "ebasic" configuration menu
 
 The LCD console itself (text drawn on the framebuffer, CP437 fonts) is

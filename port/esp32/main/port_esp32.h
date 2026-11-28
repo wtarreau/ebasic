@@ -18,4 +18,8 @@ void esp_btkb_init(void);
 int  esp_btkb_key(void);
 void esp_btkb_x(int func);
 
+/* Wi-Fi (net_esp32.c) */
+void esp_wifi_x(int func);
+void esp_wifi_ip_x(int func);
+
 #endif

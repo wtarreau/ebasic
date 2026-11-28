@@ -212,6 +212,26 @@ config EBASIC_BT_KEYBOARD
 	  "Classic BT HID" and "Classic BT HID Host" on, "Bluetooth Low
 	  Energy" off. This adds about 400 kB to the application.
 
+config EBASIC_WIFI
+	bool "Wi-Fi and networking"
+	default y
+	depends on SOC_WIFI_SUPPORTED
+	help
+	  WIFI joins a network, then LISTEN serves the console to telnet
+	  clients and HTTPRECV, HTTPSEND, HTTPGET$... exchange files and
+	  strings with web servers. Wi-Fi only starts on WIFI CONNECT,
+	  taking about 50 kB of RAM then. This adds about 500 kB to the
+	  application.
+
+config EBASIC_QEMU_ETH
+	bool "QEMU's Ethernet instead of Wi-Fi (tests)"
+	default n
+	depends on EBASIC_WIFI && ETH_USE_OPENETH
+	help
+	  For tests in QEMU, which has no Wi-Fi: WIFI CONNECT starts its
+	  emulated Ethernet card (openeth) instead and waits for an address
+	  ("-nic user,model=open_eth" on QEMU's command line).
+
 choice EBASIC_BT_LAYOUT
 	prompt "Keyboard layout"
 	depends on EBASIC_BT_KEYBOARD

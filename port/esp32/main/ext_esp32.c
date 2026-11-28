@@ -92,6 +92,10 @@ static const struct bas_ext esp_ext[] = {
 #if CONFIG_EBASIC_BT_KEYBOARD
 	{ "BTKEYB", esp_btkb_x },
 #endif
+#if CONFIG_EBASIC_WIFI
+	{ "WIFI", esp_wifi_x },
+	{ "WIFI$", esp_wifi_ip_x },
+#endif
 };
 
 void esp_ext_register(void)

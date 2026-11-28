@@ -455,6 +455,13 @@ ODROID-GO, press START, which is F4 and types it, as the line under the
 banner says), then the number shown on the keyboard if asked. It
 reconnects by itself later. BTKEYB "OFF" forgets it.
 
+On the ESP32, WIFI CONNECT "network", "key" joins a Wi-Fi network (an
+open one needs no key) and remembers it: WIFI CONNECT alone joins it
+again, for instance at the start of an "autorun" program. WIFI shows
+where it is, WIFI$ returns the address (or ""), WIFI SCAN lists the
+networks around and WIFI OFF leaves. Then LISTEN and the HTTP
+statements work (see "Files").
+
 
 13. Limits
 ----------

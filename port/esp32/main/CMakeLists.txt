@@ -22,12 +22,18 @@ if(CONFIG_EBASIC_BT_KEYBOARD)
 	list(APPEND srcs "keys_bt.c")
 endif()
 
+# Wi-Fi, and the core's networking statements over it
+if(CONFIG_EBASIC_WIFI)
+	list(APPEND srcs "net_esp32.c")
+	list(APPEND defs "BAS_NET=1")
+endif()
+
 idf_component_register(
 	SRCS ${srcs}
 	INCLUDE_DIRS ${incs}
 	REQUIRES esp_driver_uart esp_driver_gpio esp_driver_usb_serial_jtag
 	         esp_driver_sdmmc esp_driver_sdspi esp_driver_spi esp_driver_ledc esp_adc fatfs
-	         esp_timer littlefs bt esp_hid nvs_flash)
+	         esp_timer littlefs bt esp_hid nvs_flash esp_wifi esp_netif lwip esp_eth)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ${defs})
 
 # the version from git, in a header rewritten only when it changes
