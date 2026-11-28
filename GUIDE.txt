@@ -751,6 +751,11 @@ HTTPGET$(url$)                                                  function
     The page at url$ (GET), up to 255 characters ("String too long"
     beyond). Only "http://host[:port]/path" URLs are allowed.
         PRINT HTTPGET$("http://192.168.1.10/hello.txt")
+    Some public services answer in plain text, e.g. the current time in
+    milliseconds since 1970. Its 13 digits are more than a number keeps
+    (7): work on the string, e.g. LEFT$(T$, 10) for the seconds.
+        PRINT HTTPGET$("http://public-api.siyukatu.com/time.txt")
+                                1795895036058
 
 HTTPPOST$(url$, data$)                                          function
     Sends data$ as a form (POST, application/x-www-form-urlencoded) and
