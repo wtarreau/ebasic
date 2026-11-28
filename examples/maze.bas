@@ -1,7 +1,7 @@
 10 REM MOUSE MAZE - the mouse eats every seed of the hedge maze while
 20 REM three cats chase it. A cheese wedge scares them for a while: the
 30 REM mouse then sends any cat it catches back to its basket. 320x240,
-40 REM 16 colors. Arrows (or W A S D) steer, P pauses, Esc or Q quits.
+40 REM 16 colors. Arrows (W A S D) steer, Space or P pause, Esc or Q quit.
 50 REM On Unix (screen saved at exit): ebasic -L -g 320x240 -o m.png maze
 60 DEFINT A-Z: RANDOMIZE TIMER
 70 DIM M(19, 13), MZ$(13), EX(3), EY(3), SG(9)
@@ -21,7 +21,8 @@
 230 COLOR 14, 0: LOCATE 9, 15: PRINT " MOUSE MAZE ";
 240 COLOR 15, 0: LOCATE 11, 6: PRINT "Eat all the seeds, avoid cats.";
 250 LOCATE 12, 6: PRINT "Cheese makes them flee.";
-260 LOCATE 14, 6: PRINT "Arrows steer, P pause, Esc quit";
+260 LOCATE 14, 6: PRINT "Arrows steer, Space pauses,";
+265 LOCATE 15, 6: PRINT "Esc quits.";
 270 COLOR 10, 0: LOCATE 17, 10: PRINT " Press Enter to start ";
 280 K$ = INKEY$: IF K$ = "" THEN SLEEP .05: GOTO 280
 290 IF K$ = CHR$(27) OR K$ = "q" OR K$ = "Q" THEN 990
@@ -43,7 +44,7 @@
 600 REM ---- a key: arrows give CHR$(0) + H, P, K or M
 610 IF LEN(K$) = 2 THEN K = INSTR("HMPK", RIGHT$(K$, 1)) ELSE K = INSTR("WDSAwdsa", K$): IF K > 4 THEN K = K - 4
 620 IF K$ = CHR$(27) OR K$ = "q" OR K$ = "Q" THEN QU = 1: RETURN
-630 IF K$ = "p" OR K$ = "P" THEN GOSUB 6900: RETURN
+630 IF K$ = " " OR K$ = "p" OR K$ = "P" THEN GOSUB 6900: RETURN
 640 IF K THEN ND = K - 1
 650 RETURN
 900 REM ---- game over

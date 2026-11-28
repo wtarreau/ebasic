@@ -1,6 +1,6 @@
 10 REM HEDGEHOG CROSSING - bring the hedgehogs home across two roads and
 20 REM a railway. 320x240 graphics, 16 colors. Arrows (or W A S D) move,
-30 REM P pauses, Esc or Q quits, F shows the frames per second (about
+30 REM Space or P pause, Esc or Q quit, F shows the frames per second (about
 35 REM 30 at most). Unix: ebasic -L -g 320x240 -o h.png hedgehog
 40 DEFINT A-Z: RANDOMIZE TIMER
 50 DIM RT(14), LR(7), LD(7), LS!(7), LB!(7), LN(7), LL(7), LC(7), SP(7)
@@ -19,8 +19,9 @@
 130 COLOR 14, 0: LOCATE 9, 11: PRINT "  HEDGEHOG CROSSING  ";
 140 COLOR 15, 0: LOCATE 11, 6: PRINT " Bring five hedgehogs home, ";
 150 LOCATE 12, 6: PRINT " safe from cars and trains.  ";
-160 LOCATE 14, 6: PRINT " Arrows move, P pause, Esc quit";
-170 COLOR 10, 0: LOCATE 16, 10: PRINT " Press Enter to start ";
+160 LOCATE 14, 6: PRINT " Arrows move, Space pauses,";
+165 LOCATE 15, 6: PRINT " Esc quits.";
+170 COLOR 10, 0: LOCATE 17, 10: PRINT " Press Enter to start ";
 180 K$ = INKEY$: IF K$ = "" THEN SLEEP .05: GOTO 180
 190 IF K$ = CHR$(27) OR K$ = "q" OR K$ = "Q" THEN 990
 200 IF K$ <> CHR$(13) AND K$ <> " " THEN 180
@@ -52,7 +53,7 @@
 600 REM ---- a key: arrows give CHR$(0) + H, P, K or M
 610 IF LEN(K$) = 2 THEN K = INSTR("HPKM", RIGHT$(K$, 1)) ELSE K = INSTR("WSADwsad", K$): IF K > 4 THEN K = K - 4
 620 IF K$ = CHR$(27) OR K$ = "q" OR K$ = "Q" THEN QU = 1: RETURN
-630 IF K$ = "p" OR K$ = "P" THEN GOSUB 4500: RETURN
+630 IF K$ = " " OR K$ = "p" OR K$ = "P" THEN GOSUB 4500: RETURN
 635 IF K$ = "f" OR K$ = "F" THEN FS = 1 - FS: FC = 0: FT! = T! + 1: LINE (180, 0)-(199, 15), 0, BF: RETURN
 640 IF K = 0 THEN RETURN
 650 NC = PC - (K = 4) + (K = 3): NR = PR - (K = 2) + (K = 1)
