@@ -888,6 +888,19 @@ static void x_chdir(int func)
 	strcpy(B.cwd, dir);
 }
 
+/* VERSION shows the interpreter's version, VERSION$ returns it */
+static void x_version(int func)
+{
+	if (func) {
+		bas_ret_str(BAS_VERSION, strlen(BAS_VERSION));
+		return;
+	}
+	if (!bas_arg_end())
+		err(E_SYNTAX);
+	line_start();
+	out_str("ebasic " BAS_VERSION "\n");
+}
+
 /* the directory named by the statement's argument, without final '/' */
 static void dir_arg(char *dir)
 {
@@ -969,6 +982,7 @@ static void x_ysend(int func)
 static const struct bas_ext core_ext[] = {
 	{ "TYPE", x_type }, { "COPY", x_copy }, { "CHDIR", x_chdir },
 	{ "MKDIR", x_mkdir }, { "RMDIR", x_rmdir },
+	{ "VERSION", x_version }, { "VERSION$", x_version },
 #if BAS_XMODEM
 	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
 #endif

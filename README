@@ -150,6 +150,7 @@ Commands
   CHDIR ["dir"]         changes the current directory, also to another
                         device ("SD:", "FLASH:"); alone, shows it
   MKDIR "d", RMDIR "d"  creates, removes (if empty) a directory
+  VERSION, VERSION$     shows, returns the version of the interpreter
   COPY "f", "g"         copies a file, also across devices; into a
                         device or directory ("SD:", "dir/") by name
   NAME "old" AS "new"   renames a file

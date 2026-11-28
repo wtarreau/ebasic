@@ -1294,6 +1294,11 @@ VAL(s$)                                                         function
     The number at the start of s$, 0 if there is none.
         PRINT VAL("12.5 kg") * 2       25
 
+VERSION, VERSION$                                    statement, function
+    VERSION shows the interpreter's version, as in the banner; VERSION$
+    returns it as a string.
+        VERSION                 ebasic 0.1-35-a1b2c3d
+
 WEND, WHILE condition ... WEND                                 statement
     Repeats the statements up to WEND as long as the condition is true.
         WHILE X < 1000: X = X * 2 + 1: WEND
