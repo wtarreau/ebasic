@@ -185,6 +185,7 @@ they start:
     CHDIR ".."              one level up, "/" to the top of the device
     CHDIR "FLASH:"          back to the internal flash
     CHDIR                   shows the current directory
+    MKDIR "SD:new"          creates a directory, RMDIR removes it
 
 Programs are stored in
 the PC's character set (code page 437, see 6.), like GW-BASIC's files.
@@ -1010,6 +1011,12 @@ MID$(v$, start [, n]) = s$                                     statement
     without changing its length.
         A$ = "HELLO": MID$(A$, 2, 2) = "EY": PRINT A$     HEYLO
 
+MKDIR "directory"                                              statement
+    Creates a directory, where the device has them (not the RAM disk,
+    nor the ESP8266's flash). "Path/File access error" if the name
+    exists, "Path not found" if what should hold it does not.
+        MKDIR "SD:games"
+
 MOD                                                             operator
     Remainder of the division of integers.
         PRINT 17 MOD 5          2
@@ -1166,6 +1173,12 @@ RND [(x)]                                                       function
     A random number from 0 to just below 1. RND(0) repeats the last one,
     a negative x starts a series given by x.
         D = INT(RND * 6) + 1           a die
+
+RMDIR "directory"                                              statement
+    Removes an empty directory. "Path/File access error" if it holds
+    files or the current directory (CHDIR), "Path not found" if it does
+    not exist.
+        RMDIR "SD:old"
 
 RUN [n | "file"]                                               statement
     Runs the program from the start (or line n) after erasing the

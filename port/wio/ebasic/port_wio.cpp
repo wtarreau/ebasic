@@ -298,6 +298,28 @@ int port_fs_remove(const char *name)
 	return f_unlink(path) == FR_OK ? 0 : -1;
 }
 
+int port_fs_mkdir(const char *name)
+{
+	char path[300];
+
+	if (map_name(name, path, sizeof(path), 0) < 0)
+		return -1;
+	return f_mkdir(path) == FR_OK ? 0 : -1;
+}
+
+/* FatFs refuses to remove a directory which is not empty */
+int port_fs_rmdir(const char *name)
+{
+	char path[300];
+	FILINFO fi;
+
+	if (map_name(name, path, sizeof(path), 0) < 0)
+		return -1;
+	if (f_stat(path, &fi) != FR_OK || !(fi.fattrib & AM_DIR))
+		return -1;
+	return f_unlink(path) == FR_OK ? 0 : -1;
+}
+
 int port_fs_rename(const char *from, const char *to)
 {
 	char a[300], b[300];

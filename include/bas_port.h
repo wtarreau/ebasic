@@ -62,6 +62,8 @@ long  port_fs_size(void *f);                             /* <0 if unknown */
 void  port_fs_close(void *f);
 int   port_fs_remove(const char *name);                  /* 0 on success */
 int   port_fs_rename(const char *from, const char *to);  /* 0 on success */
+int   port_fs_mkdir(const char *name);                   /* 0 on success */
+int   port_fs_rmdir(const char *name);                   /* 0 if removed (empty) */
 /* calls cb() for each file of directory <dir> ("" for the top), with
  * size < 0 for subdirectories; stops if cb() returns non-zero. Returns
  * <0 if <dir> cannot be listed.

@@ -27,7 +27,7 @@ static const char errmsg[] =
 	"\66Bad file mode\0\67File already open\0\71Device I/O Error\0"
 	"\72File already exists\0\75Disk full\0\76Input past end\0"
 	"\100Bad file name\0\102Direct statement in file\0\103Too many files\0"
-	"\104Device unavailable\0\106Permission Denied\0\114Path not found\0\120Device in use\0";
+	"\104Device unavailable\0\106Permission Denied\0\113Path/File access error\0\114Path not found\0\120Device in use\0";
 
 static int in_prog(void)
 {
@@ -888,6 +888,60 @@ static void x_chdir(int func)
 	strcpy(B.cwd, dir);
 }
 
+/* the directory named by the statement's argument, without final '/' */
+static void dir_arg(char *dir)
+{
+	int n;
+
+	file_name(dir, 0);
+	if (!bas_arg_end())
+		err(E_SYNTAX);
+	n = strlen(dir);
+	if (n && dir[n - 1] == '/')
+		dir[--n] = 0;
+}
+
+/* MKDIR "dir": "Path/File access error" if it exists, "Path not found"
+ * if its parent does not (or the device has no directories)
+ */
+static void x_mkdir(int func)
+{
+	char dir[FNAME_MAX];
+	void *h;
+
+	if (func)
+		err(E_SYNTAX);
+	dir_arg(dir);
+	h = port_fs_open(dir, "r");
+	if (h)
+		port_fs_close(h);
+	if (h || port_fs_list(dir, copy_dir_cb, NULL) >= 0)
+		err(E_PATHACC);
+	if (port_fs_mkdir(dir))
+		err(E_PATH);
+}
+
+/* RMDIR "dir": only an empty one, which must not hold the current
+ * directory ("Path/File access error")
+ */
+static void x_rmdir(int func)
+{
+	char dir[FNAME_MAX];
+	int n;
+
+	if (func)
+		err(E_SYNTAX);
+	dir_arg(dir);
+	if (port_fs_list(dir, copy_dir_cb, NULL) < 0)
+		err(E_PATH);
+	n = strlen(dir);
+	if (!n || dir[n - 1] == ':' ||
+	    (!strncmp(B.cwd, dir, n) && (!B.cwd[n] || B.cwd[n] == '/')))
+		err(E_PATHACC);
+	if (port_fs_rmdir(dir))
+		err(E_PATHACC);
+}
+
 #if BAS_XMODEM
 static void x_xrecv(int func)
 {
@@ -914,6 +968,7 @@ static void x_ysend(int func)
 
 static const struct bas_ext core_ext[] = {
 	{ "TYPE", x_type }, { "COPY", x_copy }, { "CHDIR", x_chdir },
+	{ "MKDIR", x_mkdir }, { "RMDIR", x_rmdir },
 #if BAS_XMODEM
 	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
 #endif

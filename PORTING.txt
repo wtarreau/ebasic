@@ -16,7 +16,8 @@ routines for float.
   -------  -----------------------------------------------------------
   time     "port_ms()", "port_sleep_ms()", "port_yield()" (called while
            running, to feed watchdogs)
-  files    "port_fs_open/read/write/size/close/remove/rename/list"
+  files    "port_fs_open/read/write/size/close/remove/rename/list",
+           "port_fs_mkdir/rmdir" (returning -1 without directories)
   memory   "port_peek()", "port_poke()" (only with BAS_PEEKPOKE=1)
 
 File names are paths with '/' separators when the file system has

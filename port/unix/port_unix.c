@@ -157,6 +157,16 @@ int port_fs_rename(const char *from, const char *to)
 	return (bad_name(from) || bad_name(to)) ? -1 : rename(from, to);
 }
 
+int port_fs_mkdir(const char *name)
+{
+	return bad_name(name) ? -1 : mkdir(name, 0777);
+}
+
+int port_fs_rmdir(const char *name)
+{
+	return bad_name(name) ? -1 : rmdir(name);
+}
+
 /* stat() of dir/name */
 static int dir_stat(const char *dir, const char *name, struct stat *st)
 {

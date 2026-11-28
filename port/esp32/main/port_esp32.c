@@ -423,6 +423,21 @@ int port_fs_rename(const char *from, const char *to)
 	return rename(a, b);
 }
 
+/* not on SPIFFS (ESP8266) nor on the RAM disk, which have none */
+int port_fs_mkdir(const char *name)
+{
+	char path[300];
+
+	return map_name(name, path, sizeof(path), 0) ? mkdir(path, 0777) : -1;
+}
+
+int port_fs_rmdir(const char *name)
+{
+	char path[300];
+
+	return map_name(name, path, sizeof(path), 0) ? rmdir(path) : -1;
+}
+
 static int name_cmp(const void *a, const void *b)
 {
 	return strcmp(*(char * const *)a, *(char * const *)b);
