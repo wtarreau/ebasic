@@ -40,6 +40,24 @@ Commands of this port
 
     PIN n, v        drives GPIO n to level v (0 or not 0)
     PIN(n)          reads GPIO n (also the level of a driven pin)
+    PINMODE n, m    GPIO n as IN, OUT, OD (open drain), or its pull
+                    resistor UP, DOWN or FLOAT (a word or a string)
+    PULSE(n, l [, ms])  length in us of the next pulse at level l (0
+                    or 1) on GPIO n, like Arduino's pulseIn(); 0 when
+                    none ended within ms (1000 by default)
+    COUNT(n, ms [, e])  edges seen on GPIO n during ms: RISE (the
+                    default), FALL or ANY; the frequency is the count
+                    times 1000 / ms
+    DHT(n [, w [, t]])  a DHT22 (AM2302) or, t = 11, DHT11 sensor on
+                    GPIO n: the temperature in degrees C (w = T, the
+                    default) or the humidity in % (w = H). Two readings
+                    within 2 s give the same measure, a missing sensor
+                    "Device Timeout", a damaged answer "Device I/O
+                    Error". The sensor needs a pull-up (most modules
+                    have one)
+    ADC(0)          millivolts on the only analog input (A0), 0 to 1000
+                    at the chip: the D1 mini divides 3.2 V down to it,
+                    so multiply by 3.2 there
     RESET           restarts the board
 
 GPIO6 to GPIO11 hold the flash and are refused. On the D1 mini, the pins

@@ -84,6 +84,37 @@ Commands of this port
 
     PIN n, v        drives GPIO n to level v (0 or not 0)
     PIN(n)          reads GPIO n (also the level of a driven pin)
+    PINMODE n, m    GPIO n as IN, OUT, OD (open drain), or its pull
+                    resistor UP, DOWN or FLOAT (a word or a string)
+    PULSE(n, l [, ms])  length in us of the next pulse at level l (0
+                    or 1) on GPIO n, like Arduino's pulseIn(); 0 when
+                    none ended within ms (1000 by default)
+    COUNT(n, ms [, e])  edges seen on GPIO n during ms: RISE (the
+                    default), FALL or ANY; the frequency is the count
+                    times 1000 / ms
+    DHT(n [, w [, t]])  a DHT22 (AM2302) or, t = 11, DHT11 sensor on
+                    GPIO n: the temperature in degrees C (w = T, the
+                    default) or the humidity in % (w = H). Two readings
+                    within 2 s give the same measure, a missing sensor
+                    "Device Timeout", a damaged answer "Device I/O
+                    Error". The sensor needs a pull-up (most modules
+                    have one)
+    ADC(n)          millivolts on GPIO n (0 to about 3100), calibrated
+                    with the chip's data; with Wi-Fi on, only GPIO32 to
+                    39 (ADC1): ADC2 is then "Device unavailable"
+    PWM n, f [, d]  a square wave of f Hz on GPIO n, high during d % of
+                    the period (50 by default, decimals allowed: 7.5 at
+                    50 Hz is a servo's 1.5 ms); PWM n, 0 stops it. Up to
+                    8 pins and 4 frequencies (7 and 3 with a display,
+                    whose backlight takes one of each)
+    I2C sda, scl [, khz]  the I2C bus on these pins (internal pull-ups),
+                    100 kHz by default; I2C OFF frees them, I2C alone
+                    shows the bus
+    I2CSCAN         lists the addresses which answer (&H48 ...)
+    I2CWRITE a, s$  writes the bytes of s$ to the device at address a
+    I2CREAD$(a, n [, s$])  writes s$ (usually a register: CHR$(r)) if
+                    given, then reads n bytes; a device which does not
+                    answer is "Device I/O Error"
     RESET           restarts the board
     MEM             the system's memory left (FRE shows BASIC's): the
                     heap, its largest block and its lowest point since
@@ -263,7 +294,9 @@ Files of the port
     main/keys_bt.c       a Bluetooth keyboard as keys
     main/port_esp32.c    time, file systems (LittleFS, FAT on SD), PEEK
                          and POKE
-    main/ext_esp32.c     PIN and RESET
+    main/ext_esp32.c     PIN, PINMODE, RESET, MEM...
+    main/hw_esp32.c      PULSE, COUNT, DHT, ADC, PWM and I2C, as in
+                         esp32shell
     main/net_esp32.c     WIFI, and TCP for LISTEN and HTTP (lwIP)
     main/ramfs_esp32.c   the RAM disk, "RAM:", a VFS on /ram
     main/Kconfig.projbuild  the "ebasic" configuration menu

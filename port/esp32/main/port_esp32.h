@@ -23,6 +23,19 @@ int  esp_btkb_loaded(void);         /* 0 after BTKEYB UNLOAD */
 int  esp_ramfs_init(void);
 void esp_ramfs_usage(int *files, long *bytes);
 
+/* GPIO, ADC, PWM, I2C... (hw_esp32.c; PWM and I2C not on ESP8266) */
+int  esp_arg_name(char *buf, int size);
+void esp_pin_forget(int n);         /* no longer driven by PIN */
+void esp_pulse_x(int func);
+void esp_count_x(int func);
+void esp_dht_x(int func);
+void esp_adc_x(int func);
+void esp_pwm_x(int func);
+void esp_i2c_x(int func);
+void esp_i2cscan_x(int func);
+void esp_i2cwrite_x(int func);
+void esp_i2cread_x(int func);
+
 /* Wi-Fi (net_esp32.c) */
 void esp_wifi_x(int func);
 void esp_wifi_ip_x(int func);

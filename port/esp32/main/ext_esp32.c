@@ -4,6 +4,8 @@
  *
  *   PIN n, v    drives GPIO n to level v (0 or not 0)
  *   PIN(n)      reads GPIO n (also the level of a driven one)
+ *   PINMODE n, mode$  "IN", "OUT", "OD" (open drain), "UP", "DOWN" or
+ *               "FLOAT" (pull resistors)
  *   RESET       restarts the board
  *   MEM         shows the system's memory (heap) left, besides FRE's
  */
@@ -29,11 +31,13 @@ static uint64_t outputs;	/* pins driven by PIN n, v */
 #define PIN_OK(n)      (GPIO_IS_VALID_GPIO(n) && ((n) < 6 || (n) > 11))
 #define PIN_OUT_OK(n)  PIN_OK(n)
 #define PIN_OUT_MODE   GPIO_MODE_OUTPUT
+#define PIN_OD_MODE    GPIO_MODE_OUTPUT_OD
 #define gpio_reset_pin(n)
 #else
 #define PIN_OK(n)      GPIO_IS_VALID_GPIO(n)
 #define PIN_OUT_OK(n)  GPIO_IS_VALID_OUTPUT_GPIO(n)
 #define PIN_OUT_MODE   GPIO_MODE_INPUT_OUTPUT
+#define PIN_OD_MODE    GPIO_MODE_INPUT_OUTPUT_OD
 #endif
 
 static void x_pin(int func)
@@ -58,6 +62,60 @@ static void x_pin(int func)
 		outputs |= 1ULL << n;
 	}
 	gpio_set_level(n, bas_arg_int() != 0);
+}
+
+void esp_pin_forget(int n)
+{
+	outputs &= ~(1ULL << n);
+}
+
+/* PINMODE n, mode: the direction ("IN", "OUT", "OD" for open drain) or
+ * the pull resistor ("UP", "DOWN", "FLOAT") of GPIO n
+ */
+static void x_pinmode(int func)
+{
+	static const char names[] = "IN\0OUT\0OD\0UP\0DOWN\0FLOAT\0";
+	const char *p;
+	char m[8];
+	long n;
+	int i;
+
+	if (func)
+		bas_error(2);
+	n = bas_arg_int();
+	if (n < 0 || n >= 64 || !PIN_OK(n))
+		bas_error(5);
+	if (!bas_arg_next())
+		bas_error(2);
+	esp_arg_name(m, sizeof(m));
+	for (i = 0, p = names; *p && strcmp(p, m); p += strlen(p) + 1, i++)
+		;
+	if (!*p)
+		bas_error(5);
+	if ((i == 1 || i == 2) && !PIN_OUT_OK(n))
+		bas_error(5);
+	switch (i) {
+	case 0:
+		gpio_set_direction(n, GPIO_MODE_INPUT);
+		outputs &= ~(1ULL << n);
+		break;
+	case 1:
+		gpio_set_direction(n, PIN_OUT_MODE);
+		outputs |= 1ULL << n;
+		break;
+	case 2:
+		gpio_set_direction(n, PIN_OD_MODE);
+		outputs |= 1ULL << n;
+		break;
+	case 3:
+		gpio_set_pull_mode(n, GPIO_PULLUP_ONLY);
+		break;
+	case 4:
+		gpio_set_pull_mode(n, GPIO_PULLDOWN_ONLY);
+		break;
+	default:
+		gpio_set_pull_mode(n, GPIO_FLOATING);
+	}
 }
 
 static void x_reset(int func)
@@ -135,6 +193,18 @@ static void x_mem(int func)
 
 static const struct bas_ext esp_ext[] = {
 	{ "PIN", x_pin },
+	{ "PINMODE", x_pinmode },
+	{ "PULSE", esp_pulse_x },
+	{ "COUNT", esp_count_x },
+	{ "DHT", esp_dht_x },
+	{ "ADC", esp_adc_x },
+#if !CONFIG_IDF_TARGET_ESP8266
+	{ "PWM", esp_pwm_x },
+	{ "I2C", esp_i2c_x },
+	{ "I2CSCAN", esp_i2cscan_x },
+	{ "I2CWRITE", esp_i2cwrite_x },
+	{ "I2CREAD$", esp_i2cread_x },
+#endif
 	{ "RESET", x_reset },
 	{ "MEM", x_mem },
 #if CONFIG_EBASIC_LCD_ILI9341
