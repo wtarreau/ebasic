@@ -74,6 +74,9 @@ static int con_ctl(struct bas_stream *s, int op, long *val)
 		*val = (baud + 5) / 10 * 10;
 		return 0;
 	}
+	/* the UART driver adds no CR: BAS_CTL_BINARY has nothing to do */
+	if (op != BAS_CTL_SET_SPEED)
+		return op == BAS_CTL_BINARY ? 0 : -1;
 	if (*val < 300 || *val > 5000000)
 		return -1;
 	uart_wait_tx_done(CON_UART, portMAX_DELAY);
