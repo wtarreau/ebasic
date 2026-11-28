@@ -12,7 +12,7 @@ add_custom_target(ebasic_version ALL
 	BYPRODUCTS ${vh} VERBATIM)
 add_dependencies(${COMPONENT_LIB} ebasic_version)
 target_include_directories(${COMPONENT_LIB} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-target_compile_definitions(${COMPONENT_LIB} PRIVATE BAS_VERSION_H)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE BAS_VERSION_H "BAS_HOME=\"FLASH:\"")
 
 # prepared file system with the examples, written by "idf.py flash"
 set(img ${CMAKE_BINARY_DIR}/storage.bin)

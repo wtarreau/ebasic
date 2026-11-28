@@ -201,7 +201,9 @@ static int map_name(const char *name, char *buf, int size, int dir)
 {
 	int drv = flash_drv;
 
-	if (!strncasecmp(name, "SD:", 3)) {
+	if (!strncasecmp(name, "FLASH:", 6))
+		name += 6;
+	else if (!strncasecmp(name, "SD:", 3)) {
 		if (sd_mount())
 			bas_error(68);
 		name += 3;

@@ -82,7 +82,7 @@ struct val { union slot v; uint8_t t; };
 #define MAXDIM   8
 #define LINE_MAX 255                             /* typed and stored lines */
 #define LMAX     65529                           /* highest line number */
-#define FNAME_MAX 72                             /* file names and paths */
+#define FNAME_MAX 96                             /* file names and paths */
 #define T_EXT    0xff                            /* extension, then 0x40 + index */
 
 /* Keywords. The table is a single string where the last character of each
@@ -152,7 +152,7 @@ enum {
 	E_LBUF = 23, E_DEVTO = 24, E_FORNEXT = 26, E_WHILE = 29, E_WEND,
 	E_FILENUM = 52, E_NOFILE, E_FMODE, E_FOPEN, E_IO = 57, E_EXISTS,
 	E_DISKFULL = 61, E_PASTEND, E_FNAME = 64, E_DIRSTMT = 66, E_TOOMANY,
-	E_NODEV, E_PERM = 70, E_INUSE = 80,
+	E_NODEV, E_PERM = 70, E_PATH = 76, E_INUSE = 80,
 };
 
 /* control stack */
@@ -231,6 +231,7 @@ struct bas {
 	uint8_t cbuf[LINE_MAX + 1];      /* crunched line */
 	struct bfile files[BAS_FILES ? BAS_FILES : 1];
 	struct bfile tf;                 /* LOAD, SAVE */
+	char cwd[FNAME_MAX];             /* CHDIR: "DEV:dir/sub", "" top */
 #if BAS_GRAPHICS
 	uint8_t *fb;                     /* framebuffer, NULL without */
 	uint16_t gw, gh;                 /* its size */

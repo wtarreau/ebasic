@@ -10,6 +10,9 @@
 #include BAS_PORT_CONFIG
 #endif
 
+#ifndef BAS_HOME
+#define BAS_HOME     ""     /* first current directory, e.g. "FLASH:" */
+#endif
 #ifndef BAS_COLS
 #define BAS_COLS     80     /* max screen width kept in the shadow screen */
 #endif

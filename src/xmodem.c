@@ -237,7 +237,7 @@ static void st_xrecv(void)
 	long n = 0, total = -1;
 	void *h = NULL;
 
-	*dir = 0;
+	path_dir(dir);
 	if (!eos(peek()))
 		file_name(dir, 0);
 	nl = strlen(dir);

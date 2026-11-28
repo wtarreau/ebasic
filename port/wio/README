@@ -11,7 +11,8 @@ the terminal if one is open (it answers a cursor position query within
 without clearing either screen. XRECV, XSEND and YSEND (XMODEM and
 YMODEM, see GUIDE.txt) always use the USB serial line.
 
-Files: plain names are on the QSPI flash, names starting with "SD:" on
+Files: plain names are on the QSPI flash ("FLASH:", where the current
+directory starts; CHDIR changes it), names starting with "SD:" on
 the card, both FAT (the flash is formatted the first time). The card is
 mounted on first use and again after an error, so that it may be
 changed between commands. A program saved as "autorun" in the flash is

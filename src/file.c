@@ -146,8 +146,90 @@ static char *base_name(char *s)
 /* evaluates a file name into buf (FNAME_MAX bytes), adding ".bas" if
  * <ext> and its last component has no '.'
  */
+/* length of the device prefix of s ("SD:"), 0 if none */
+static int dev_len(const char *s)
+{
+	int i;
+
+	for (i = 0; is_alpha(s[i] & ~32); i++)
+		;
+	return i && s[i] == ':' ? i + 1 : 0;
+}
+
+/* the full path of name into out (FNAME_MAX): on the device it names or
+ * the current one (in capitals), from the top for "/..." or else from
+ * the current directory, with "." and ".." resolved, not above the top.
+ * A final '/' stays, as it designates a directory.
+ */
+static void path_full(const char *name, char *out)
+{
+	char tmp[2 * FNAME_MAX];
+	const char *p, *e;
+	int nd = dev_len(name), d, k, n, i;
+
+	/* the device, then the directory unless absolute, then the name */
+	if (nd) {
+		d = nd;
+		memcpy(tmp, name, d);
+	} else {
+		d = dev_len(B.cwd);
+		memcpy(tmp, B.cwd, d);
+	}
+	k = d;
+	if (!nd && *name != '/') {
+		n = strlen(B.cwd + d);
+		memcpy(tmp + k, B.cwd + d, n);
+		k += n;
+		tmp[k++] = '/';
+	}
+	n = strlen(name + nd);
+	if (k + n >= (int)sizeof(tmp))
+		err(E_FNAME);
+	memcpy(tmp + k, name + nd, n + 1);
+	for (i = 0; i < d; i++)
+		out[i] = tmp[i] >= 'a' && tmp[i] <= 'z' ? tmp[i] - 32 : tmp[i];
+	k = d;
+	for (p = tmp + d; *p; p = *e ? e + 1 : e) {
+		for (e = p; *e && *e != '/'; e++)
+			;
+		n = e - p;
+		if (!n || (n == 1 && *p == '.'))
+			continue;
+		if (n == 2 && p[0] == '.' && p[1] == '.') {
+			if (k == d)
+				err(E_FNAME);
+			while (k > d && out[k - 1] != '/')
+				k--;
+			k -= k > d;
+			continue;
+		}
+		if (k + n + 1 > FNAME_MAX - 6)
+			err(E_FNAME);
+		if (k > d)
+			out[k++] = '/';
+		memcpy(out + k, p, n);
+		k += n;
+	}
+	n = strlen(name);
+	if (n && name[n - 1] == '/' && k > d)
+		out[k++] = '/';
+	out[k] = 0;
+}
+
+/* the current directory, ready for a name to be appended */
+static void path_dir(char *buf)
+{
+	int n = strlen(B.cwd);
+
+	memcpy(buf, B.cwd, n);
+	if (n && B.cwd[n - 1] != ':')
+		buf[n++] = '/';
+	buf[n] = 0;
+}
+
 static char *file_name(char *buf, int ext)
 {
+	char raw[FNAME_MAX];
 	unsigned n;
 	uint8_t *p;
 
@@ -156,8 +238,10 @@ static char *file_name(char *buf, int ext)
 	B.sp--;
 	if (!n || n > FNAME_MAX - 5 || memchr(p, 0, n))
 		err(E_FNAME);
-	memcpy(buf, p, n);
-	buf[n] = 0;
+	memcpy(raw, p, n);
+	raw[n] = 0;
+	path_full(raw, buf);
+	n = strlen(buf);
 	if (ext && !strchr(base_name(buf), '.'))
 		memcpy(buf + n, ".bas", 5);
 	return buf;
@@ -383,7 +467,7 @@ static void st_files(void)
 {
 	char path[FNAME_MAX], *pat = "*", *b;
 
-	*path = 0;
+	strcpy(path, B.cwd);
 	if (!eos(peek())) {
 		file_name(path, 0);
 		b = base_name(path);

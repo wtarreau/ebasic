@@ -27,7 +27,7 @@ static const char errmsg[] =
 	"\66Bad file mode\0\67File already open\0\71Device I/O Error\0"
 	"\72File already exists\0\75Disk full\0\76Input past end\0"
 	"\100Bad file name\0\102Direct statement in file\0\103Too many files\0"
-	"\104Device unavailable\0\106Permission Denied\0\120Device in use\0";
+	"\104Device unavailable\0\106Permission Denied\0\114Path not found\0\120Device in use\0";
 
 static int in_prog(void)
 {
@@ -815,9 +815,9 @@ static void x_copy(int func)
 		err(E_SYNTAX);
 	n = strlen(dst);
 	/* a device, a directory: the source's name in it */
-	if (dst[n - 1] == ':' || dst[n - 1] == '/' || port_fs_list(dst, copy_dir_cb, NULL) >= 0) {
+	if (!n || dst[n - 1] == ':' || dst[n - 1] == '/' || port_fs_list(dst, copy_dir_cb, NULL) >= 0) {
 		b = base_name(src);
-		if (dst[n - 1] != ':' && dst[n - 1] != '/')
+		if (n && dst[n - 1] != ':' && dst[n - 1] != '/')
 			dst[n++] = '/';
 		if (n + strlen(b) >= sizeof(dst))
 			err(E_FNAME);
@@ -860,6 +860,34 @@ static void x_copy(int func)
 	}
 }
 
+/* CHDIR "dir": the directory of the names without device nor '/', and
+ * of FILES; "SD:", "FLASH:"... change the device too. CHDIR alone shows
+ * it.
+ */
+static void x_chdir(int func)
+{
+	char dir[FNAME_MAX];
+	int n;
+
+	if (func)
+		err(E_SYNTAX);
+	if (bas_arg_end()) {
+		line_start();
+		out_str(*B.cwd ? B.cwd : "/");
+		out_nl();
+		return;
+	}
+	file_name(dir, 0);
+	if (!bas_arg_end())
+		err(E_SYNTAX);
+	n = strlen(dir);
+	if (n && dir[n - 1] == '/')
+		dir[--n] = 0;
+	if (port_fs_list(dir, copy_dir_cb, NULL) < 0)
+		err(E_PATH);
+	strcpy(B.cwd, dir);
+}
+
 #if BAS_XMODEM
 static void x_xrecv(int func)
 {
@@ -885,7 +913,7 @@ static void x_ysend(int func)
 #endif
 
 static const struct bas_ext core_ext[] = {
-	{ "TYPE", x_type }, { "COPY", x_copy },
+	{ "TYPE", x_type }, { "COPY", x_copy }, { "CHDIR", x_chdir },
 #if BAS_XMODEM
 	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
 #endif
@@ -2031,6 +2059,7 @@ int bas_init(void *arena, unsigned int size, struct bas_stream *con)
 	B.dline = B.mem + B.str_top;
 	B.seed = 1;
 	B.line = (uint8_t *)endrec;
+	strcpy(B.cwd, BAS_HOME);
 #if BAS_GRAPHICS
 	B.gfg = 15;
 	gfx_clean();

@@ -1,15 +1,15 @@
 Ok
 Statements:
-AUTO      BAUDRATE  BEEP      CHARSET   CIRCLE    CLEAR     CLOSE     CLS
-COLOR     CONT      COPY      DATA      DEF       DEFDBL    DEFINT    DEFSNG
-DEFSTR    DELETE    DIM       DRAW      EDIT      END       ERASE     ERROR
-FILES     FOR       GOSUB     GOTO      HELP      HTTPPUT   HTTPRECV  HTTPSEND
-IF        INPUT     KEY       KILL      LET       LINE      LIST      LISTEN
-LOAD      LOCATE    MERGE     MID$      NAME      NEW       NEXT      ON
-OPEN      PAINT     PALETTE   POKE      PRESET    PRINT     PSET      RANDOMIZE
-READ      REM       RENUM     RESTORE   RESUME    RETURN    RUN       SAVE
-SCREEN    SLEEP     STOP      SWAP      SYSTEM    TROFF     TRON      TYPE
-WEND      WHILE     WRITE     XRECV     XSEND     YSEND
+AUTO      BAUDRATE  BEEP      CHARSET   CHDIR     CIRCLE    CLEAR     CLOSE
+CLS       COLOR     CONT      COPY      DATA      DEF       DEFDBL    DEFINT
+DEFSNG    DEFSTR    DELETE    DIM       DRAW      EDIT      END       ERASE
+ERROR     FILES     FOR       GOSUB     GOTO      HELP      HTTPPUT   HTTPRECV
+HTTPSEND  IF        INPUT     KEY       KILL      LET       LINE      LIST
+LISTEN    LOAD      LOCATE    MERGE     MID$      NAME      NEW       NEXT
+ON        OPEN      PAINT     PALETTE   POKE      PRESET    PRINT     PSET
+RANDOMIZE READ      REM       RENUM     RESTORE   RESUME    RETURN    RUN
+SAVE      SCREEN    SLEEP     STOP      SWAP      SYSTEM    TROFF     TRON
+TYPE      WEND      WHILE     WRITE     XRECV     XSEND     YSEND
 Functions:
 ABS       ASC       ATN       CDBL      CHR$      CINT      COS       CSNG
 CSRLIN    EOF       ERL       ERR       EXP       FIX       FRE       HEX$

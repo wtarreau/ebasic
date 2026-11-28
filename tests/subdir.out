@@ -19,13 +19,13 @@ d2.txt        prog.bas
 Ok
 Ok
 Ok
-File not found
+Bad file name
 Ok
 File not found
 Ok
 File not found
 Ok
-File not found
+Bad file name
 Ok
 Ok
 10 PRINT "in sub"
@@ -41,5 +41,42 @@ Ok
 Bad file name
 Ok
 Syntax error
+Ok
+/
+Ok
+Ok
+sub
+Ok
+p2.bas        p3.bas        prog.bas      
+Ok
+in sub
+Ok
+10 PRINT "in sub"
+Ok
+Ok
+Ok
+/
+Ok
+in sub
+Ok
+Ok
+sub
+Ok
+Ok
+/
+Ok
+Bad file name
+Ok
+Path not found
+Ok
+Path not found
+Ok
+Ok
+Ok
+Ok
+in sub
+Ok
+Ok
+sub
 Ok
 [exit 0]

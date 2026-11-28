@@ -50,7 +50,8 @@ Two settings of "idf.py menuconfig" are needed, which the script checks:
 Files
 -----
 
-Plain names are files of the internal flash, in LittleFS. They are flat
+Plain names are files of the internal flash ("FLASH:", where the current
+directory starts; CHDIR changes it), in LittleFS. They are flat
 as on the diskettes of the time: subdirectories work but are not meant to
 be used there. Names starting with "SD:" are on the SD card, in FAT, with
 long names and directories, those starting with "RAM:" on a RAM disk:

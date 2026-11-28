@@ -26,3 +26,26 @@ COPY "p2.bas", "p2.bas"
 COPY "none", "x"
 COPY "p2.bas", "nodir/x"
 COPY "p2.bas"
+CHDIR
+CHDIR "sub"
+CHDIR
+FILES
+RUN "prog"
+TYPE "p3.bas"
+OPEN "new.txt" FOR OUTPUT AS 1: PRINT #1, "in sub": CLOSE
+CHDIR ".."
+CHDIR
+TYPE "sub/new.txt"
+CHDIR "sub/./../sub/"
+CHDIR
+CHDIR "/"
+CHDIR
+CHDIR ".."
+CHDIR "nodir"
+CHDIR "p2.bas"
+CHDIR "sub"
+COPY "new.txt", "/"
+CHDIR "/"
+TYPE "new.txt"
+CHDIR("sub")
+CHDIR

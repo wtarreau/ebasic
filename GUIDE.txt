@@ -176,7 +176,17 @@ The ESP32 also has a RAM disk, "RAM:", for temporary files which need
 not wear the flash out: up to 16 files without directories, lost at
 restart, kept in PSRAM when the board has some (MEM shows their size).
 
-Some systems accept directories separated by '/'. Programs are stored in
+Some systems accept directories separated by '/'. CHDIR changes the
+current directory, from which the names without device are taken and
+which FILES lists; on boards, "FLASH:" names the internal flash, where
+they start:
+
+    CHDIR "SD:examples"     then RUN "maze" runs SD:examples/maze.bas
+    CHDIR ".."              one level up, "/" to the top of the device
+    CHDIR "FLASH:"          back to the internal flash
+    CHDIR                   shows the current directory
+
+Programs are stored in
 the PC's character set (code page 437, see 6.), like GW-BASIC's files.
 Adding ",U" converts from and to UTF-8, for files written with a modern
 editor: LOAD "notes",U and SAVE "notes",U.
@@ -599,6 +609,16 @@ CHARSET ["UTF8" | "LATIN1" | "CP437"]                          statement
     startup.
         CHARSET                 UTF8
         CHARSET "LATIN1"
+
+CHDIR ["directory"]                                            statement
+    Changes the current directory, also to another device ("SD:",
+    "FLASH:", "RAM:"). The names without device are then taken from it,
+    and FILES lists it; ".." goes up, a name starting with '/' starts
+    from the top of the device. CHDIR alone shows it ("/" for the top
+    on a machine without devices). "Path not found" when it does not
+    exist.
+        CHDIR "SD:games": FILES
+        CHDIR
 
 CHR$(n)                                                         function
     The character of code n (0 to 255). The reverse of ASC.

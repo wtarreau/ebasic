@@ -147,6 +147,8 @@ Commands
                         "dir" lists a directory, FILES "dir/*.bas" too
   KILL "f"              deletes a file
   TYPE "f"              shows a text file (UTF-8 converted)
+  CHDIR ["dir"]         changes the current directory, also to another
+                        device ("SD:", "FLASH:"); alone, shows it
   COPY "f", "g"         copies a file, also across devices; into a
                         device or directory ("SD:", "dir/") by name
   NAME "old" AS "new"   renames a file

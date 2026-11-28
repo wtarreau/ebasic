@@ -739,7 +739,7 @@ static void x_httprecv(int func)
 	if (func)
 		err(E_SYNTAX);
 	bas_arg_str(url, sizeof(url));
-	*name = 0;
+	path_dir(name);
 	if (bas_arg_next())
 		file_name(name, 0);
 	if (!bas_arg_end())
@@ -1050,7 +1050,7 @@ static void js_skip(struct js *j, char *o, int *k)
  */
 static void x_jsondec(int func)
 {
-	char doc[256], path[64], key[64], o[256];
+	char doc[256], path[64], key[FNAME_MAX], o[256];
 	const char *q, *e;
 	struct js j;
 	int n, k = 0, kl;
@@ -1068,9 +1068,10 @@ static void x_jsondec(int func)
 	j.e = j.p + n;
 	if (n && doc[0] == '@') {
 		doc[n] = 0;
-		if (n == 1 || memchr(doc, 0, n))
+		if (n == 1 || n > FNAME_MAX - 5 || memchr(doc, 0, n))
 			err(E_FNAME);
-		j.f = port_fs_open(doc + 1, "r");
+		path_full(doc + 1, key);
+		j.f = port_fs_open(key, "r");
 		if (!j.f)
 			err(E_NOFILE);
 		j.p = j.e = j.buf;

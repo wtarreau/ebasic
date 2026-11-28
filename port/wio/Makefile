@@ -16,7 +16,8 @@ TOP     := $(abspath ../..)
 VERDIR  := $(abspath .version)
 DEFS    := -I$(TOP)/include -I$(TOP)/src -I$(TOP)/port/lcd -I$(VERDIR) -DBAS_VERSION_H \
            -DBAS_GRAPHICS=1 -DBAS_GFX_BPP=$(strip $(BPP)) -DBAS_ROWS=30 \
-           -DLCD_FONT_H=$(strip $(FONT)) -DWIO_MEMORY=$(strip $(MEMORY))
+           -DLCD_FONT_H=$(strip $(FONT)) -DWIO_MEMORY=$(strip $(MEMORY)) \
+           -DBAS_HOME=\"FLASH:\"
 PROPS   := --build-property "compiler.c.extra_flags=$(DEFS)" \
            --build-property "compiler.cpp.extra_flags=$(DEFS)"
 

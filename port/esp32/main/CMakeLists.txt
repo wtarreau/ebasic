@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 set(srcs "main.c" "port_esp32.c" "ext_esp32.c" "ramfs_esp32.c" "../../../src/basic.c")
 set(incs "." "../../../include")
-set(defs "")
+# names without device are on the internal flash, "FLASH:"
+set(defs "BAS_HOME=\"FLASH:\"")
 
 # a display: the graphics statements and the LCD console
 if(CONFIG_EBASIC_LCD_ILI9341)

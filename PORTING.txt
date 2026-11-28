@@ -28,7 +28,12 @@ inside a given directory, as the Unix port does by refusing absolute paths
 and "..". Other devices are best named with a prefix such as "SD:",
 which FILES keeps apart from the pattern ("SD:*.bas"); the ESP32 port
 maps plain names to the internal flash and "SD:" names to the card, and
-raises "Device unavailable" (bas_error(68)) without a card. A system
+raises "Device unavailable" (bas_error(68)) without a card. The core
+applies the current directory (CHDIR) itself: the port receives full
+paths, the device in capitals ("SD:games/x.bas"), with "." and ".."
+already resolved. A port with devices names its default one too
+("FLASH:" on boards) and sets BAS_HOME to it, the first current
+directory; names without device must still work. A system
 without a file system may return NULL and -1 from these
 functions: LOAD, SAVE and OPEN then report errors. "port_peek()" and
 "port_poke()" return a negative value for addresses which must not be
@@ -145,6 +150,7 @@ Set these with "-D..." or in a header named by
   "BAS_CSTACK"       20       FOR/GOSUB/WHILE nesting (24 bytes each)
   "BAS_DEPTH"        16       nested sub-expressions and FN calls
   "BAS_FILES"        4        files open at once
+  "BAS_HOME"         ""       first current directory, e.g. "FLASH:"
   "BAS_FBUF"         32       buffer per open file
   "BAS_USING"        1        PRINT USING (about 1.4 kB of code)
   "BAS_PEEKPOKE"     1        PEEK and POKE

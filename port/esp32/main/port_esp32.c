@@ -3,8 +3,9 @@
  * ebasic - ESP-IDF and ESP8266_RTOS_SDK port: time, file systems and
  * PEEK/POKE.
  *
- * Plain names are files of the internal flash (LittleFS on ESP32, SPIFFS
- * on ESP8266, flat names as on the diskettes of the time), names starting
+ * Plain names and those starting with "FLASH:" (the core adds it, the
+ * first current directory) are files of the internal flash (LittleFS on
+ * ESP32, SPIFFS on ESP8266, flat names as on the diskettes of the time), names starting
  * with "SD:" are on the SD card (FAT, with directories), those starting
  * with "RAM:" on the RAM disk of ESP32 (flat, lost at restart). The card is
  * mounted on first use, and again after an I/O error or when its first
@@ -319,7 +320,9 @@ static char *map_name(const char *name, char *buf, int size, int dir)
 {
 	const char *top = FLASH_DIR;
 
-	if (!strncasecmp(name, "SD:", 3)) {
+	if (!strncasecmp(name, "FLASH:", 6))
+		name += 6;
+	else if (!strncasecmp(name, "SD:", 3)) {
 #if HAVE_SD
 		if (sd_mount())
 			bas_error(68);
