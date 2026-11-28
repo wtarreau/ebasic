@@ -797,12 +797,16 @@ static int help_group(int t, int g)
 }
 
 /* names in columns of 10 */
+/* in columns of 10, at least one space apart (BRIGHTNESS fills one) */
 static void help_name(const char *s)
 {
-	if (B.cx && (B.cx + 9) / 10 * 10 + 10 > B.cols)
+	int col = B.cx ? (B.cx + 10) / 10 * 10 : 0;
+
+	if (B.cx && col + 10 > B.cols)
 		out_nl();
-	while (B.cx % 10)
-		outc(' ');
+	else
+		while (B.cx < col)
+			outc(' ');
 	out_str(s);
 }
 
