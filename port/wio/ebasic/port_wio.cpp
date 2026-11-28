@@ -403,32 +403,18 @@ int port_poke(unsigned long addr, int val)
 
 /* ---- extensions ---- */
 
-/* pins driven by PIN n, v, read without changing their mode */
-static uint8_t outputs[(PINS_COUNT + 7) / 8];
-
-/* PIN n, v drives Arduino pin n (the Grove and header pins: D0-D8, A0-A8)
- * to v; PIN(n) reads it
- */
-static void x_pin(int func)
-{
-	long n = bas_arg_int();
-
-	if (n < 0 || n >= (long)PINS_COUNT)
-		bas_error(5);
-	if (func) {
-		if (!(outputs[n >> 3] >> (n & 7) & 1))
-			pinMode(n, INPUT);
-		bas_ret_int(digitalRead(n) == HIGH);
-		return;
-	}
-	if (!bas_arg_next())
-		bas_error(2);
-	if (!(outputs[n >> 3] >> (n & 7) & 1)) {
-		pinMode(n, OUTPUT);
-		outputs[n >> 3] |= 1 << (n & 7);
-	}
-	digitalWrite(n, bas_arg_int() ? HIGH : LOW);
-}
+/* the GPIO, ADC, PWM, I2C... statements, in hw_wio.cpp */
+void wio_pin_x(int func);
+void wio_pinmode_x(int func);
+void wio_pulse_x(int func);
+void wio_count_x(int func);
+void wio_dht_x(int func);
+void wio_adc_x(int func);
+void wio_pwm_x(int func);
+void wio_i2c_x(int func);
+void wio_i2cscan_x(int func);
+void wio_i2cwrite_x(int func);
+void wio_i2cread_x(int func);
 
 /* BRIGHTNESS n: the backlight pin has no PWM, so 0 turns it off and
  * any other level on; BRIGHTNESS returns the level set
@@ -458,7 +444,17 @@ static void x_reset(int func)
 }
 
 static const struct bas_ext wio_ext[] = {
-	{ "PIN", x_pin },
+	{ "PIN", wio_pin_x },
+	{ "PINMODE", wio_pinmode_x },
+	{ "PULSE", wio_pulse_x },
+	{ "COUNT", wio_count_x },
+	{ "DHT", wio_dht_x },
+	{ "ADC", wio_adc_x },
+	{ "PWM", wio_pwm_x },
+	{ "I2C", wio_i2c_x },
+	{ "I2CSCAN", wio_i2cscan_x },
+	{ "I2CWRITE", wio_i2cwrite_x },
+	{ "I2CREAD$", wio_i2cread_x },
 	{ "RESET", x_reset },
 	{ "CONSOLE", lcdcon_x_console },
 	{ "BRIGHTNESS", x_brightness },

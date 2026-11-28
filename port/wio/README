@@ -105,6 +105,39 @@ Extensions
     PIN n, v    drives Arduino pin n (D0-D8 and A0-A8 on the Grove
                 and header pins) to level v (0 or not 0)
     PIN(n)      reads pin n
+    PINMODE n, m  pin n as IN, OUT, OD (open drain, emulated: the
+                output turned off for 1), or an input with its pull
+                resistor UP, DOWN or FLOAT (a word or a string)
+    PULSE(n, l [, ms])  length in us of the next pulse at level l on
+                pin n; 0 when none ended within ms (1000 by default)
+    COUNT(n, ms [, e])  edges seen on pin n during ms: RISE (the
+                default), FALL or ANY, by interrupts (to some 100 kHz)
+    DHT(n [, w [, t]])  a DHT22 or, t = 11, DHT11 sensor on pin n: the
+                temperature in degrees C (w = T, the default) or the
+                humidity in % (w = H); two readings within 2 s give
+                the same measure
+    ADC(n)      millivolts on pin n (0 to 3300): D0-D8 on the header
+                and Grove ports
+    PWM n, f [, d]  a square wave of f Hz on pin n, high during d % of
+                the period (50 by default, decimals allowed); PWM n, 0
+                stops it. On D0, D1, D2, D6, D8 and 12 (the buzzer).
+                D1 and D2 go down to 2 Hz with a fine duty (7.5 % at
+                50 Hz drives a servo), D0, D6 and D8 down to 460 Hz
+                only; D0 and D1, D2 and D8 share their frequency
+    I2C sda, scl [, khz]  the I2C bus: 46, 45 (the left Grove port and
+                the header's BCM2/BCM3) or 78, 77 (the header's
+                BCM0/BCM1, shared with the accelerometer at &H18),
+                100 kHz by default; I2C OFF; I2C alone shows the bus
+    I2CSCAN     lists the addresses which answer
+    I2CWRITE a, s$  writes the bytes of s$ to the device at address a
+    I2CREAD$(a, n [, s$])  writes s$ (usually a register: CHR$(r)) if
+                given, then reads n bytes
+
+Errors: "Illegal function call" for a bad pin or value, "Device
+Timeout" for a missing DHT, "Device I/O Error" for a device which does
+not answer, "Device unavailable" for an I2C bus not set up, or for a
+second frequency on a shared PWM timer.
+
     RESET       restarts the board
     CONSOLE "LCD", CONSOLE "SERIAL"
                 moves the text to the LCD or to the USB terminal;
@@ -123,6 +156,7 @@ Files of the port
 
     Makefile             arduino-cli invocation and build options
     ebasic/ebasic.ino    empty: the Arduino tools need it
+    ebasic/hw_wio.cpp    PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM, I2C
     ebasic/port_wio.cpp  time, USB console, display, buttons, files,
                          PEEK/POKE, extensions, startup
     ebasic/core.c        includes the interpreter (src/basic.c)

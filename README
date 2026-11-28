@@ -398,7 +398,8 @@ port, e.g. ebasic </dev/ttyUSB0 >/dev/ttyUSB0).
 The ESP32 and ESP8266 ports (port/esp32/, port/esp8266/, see their
 README) provide PIN, PINMODE, PULSE, COUNT, DHT (temperature and
 humidity sensors) and ADC on the GPIOs, and RESET; the ESP32 adds PWM
-and the I2C bus (I2C, I2CSCAN, I2CWRITE, I2CREAD$). The ESP32
+and the I2C bus (I2C, I2CSCAN, I2CWRITE, I2CREAD$), which the Wio
+Terminal port (port/wio/) has too. The ESP32
 port can use an ILI9341 display as its screen, such as the ODROID-GO's,
 whose buttons then act as keys, as can a Bluetooth keyboard paired
 with BTKEYB; CONSOLE moves the text between the display, the serial
