@@ -19,6 +19,10 @@ int  esp_btkb_key(void);
 void esp_btkb_x(int func);
 int  esp_btkb_loaded(void);         /* 0 after BTKEYB UNLOAD */
 
+/* the RAM disk, "RAM:name" (ramfs_esp32.c, not on ESP8266) */
+int  esp_ramfs_init(void);
+void esp_ramfs_usage(int *files, long *bytes);
+
 /* Wi-Fi (net_esp32.c) */
 void esp_wifi_x(int func);
 void esp_wifi_ip_x(int func);

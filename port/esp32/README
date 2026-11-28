@@ -53,12 +53,19 @@ Files
 Plain names are files of the internal flash, in LittleFS. They are flat
 as on the diskettes of the time: subdirectories work but are not meant to
 be used there. Names starting with "SD:" are on the SD card, in FAT, with
-long names and directories:
+long names and directories, those starting with "RAM:" on a RAM disk:
 
     SAVE "game"                 internal flash
     LOAD "SD:games/poker"       SD card
     FILES "SD:"                 lists the card
     FILES "SD:*.txt"
+    HTTPRECV url$, "RAM:w.json" RAM disk
+
+The RAM disk (main/ramfs_esp32.c) holds up to 16 files of up to 32
+characters, without directories, lost at restart. It suits temporary
+files such as HTTP answers, which need not wear the flash out. The data
+is in PSRAM when there is some, else in the heap; MEM shows how much the
+files take. Not on ESP8266.
 
 The card is mounted when first used, and again after an I/O error or
 when its first sector, read again before an access (at most every
@@ -257,6 +264,7 @@ Files of the port
                          and POKE
     main/ext_esp32.c     PIN and RESET
     main/net_esp32.c     WIFI, and TCP for LISTEN and HTTP (lwIP)
+    main/ramfs_esp32.c   the RAM disk, "RAM:", a VFS on /ram
     main/Kconfig.projbuild  the "ebasic" configuration menu
 
 The LCD console itself (text drawn on the framebuffer, CP437 fonts) is

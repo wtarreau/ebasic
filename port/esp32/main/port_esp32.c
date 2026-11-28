@@ -5,7 +5,8 @@
  *
  * Plain names are files of the internal flash (LittleFS on ESP32, SPIFFS
  * on ESP8266, flat names as on the diskettes of the time), names starting
- * with "SD:" are on the SD card (FAT, with directories). The card is
+ * with "SD:" are on the SD card (FAT, with directories), those starting
+ * with "RAM:" on the RAM disk of ESP32 (flat, lost at restart). The card is
  * mounted on first use, and again after an I/O error or when its first
  * sector changed (removed, swapped), so that it may be changed between
  * commands.
@@ -113,6 +114,7 @@ int esp_spi_bus(void)
 
 #define FLASH_DIR "/f"
 #define SD_DIR    "/sd"
+#define RAM_DIR   "/ram"
 
 /* ---- time ---- */
 
@@ -175,6 +177,7 @@ int esp_fs_init(void)
 		.format_if_mount_failed = true,
 	};
 
+	esp_ramfs_init();
 	return esp_vfs_littlefs_register(&conf) == ESP_OK ? 0 : -1;
 #endif
 }
@@ -324,6 +327,13 @@ static char *map_name(const char *name, char *buf, int size, int dir)
 		top = SD_DIR;
 #else
 		bas_error(68);
+#endif
+	} else if (!strncasecmp(name, "RAM:", 4)) {
+#if CONFIG_IDF_TARGET_ESP8266
+		bas_error(68);
+#else
+		name += 4;
+		top = RAM_DIR;
 #endif
 	}
 	if (bad_name(name) || (!*name && !dir))

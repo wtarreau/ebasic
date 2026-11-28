@@ -120,6 +120,16 @@ static void x_mem(int func)
 		mem_line("PSRAM:", heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
 		         heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM),
 		         heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM));
+	{
+		char l[64];
+		long bytes;
+		int files;
+
+		esp_ramfs_usage(&files, &bytes);
+		snprintf(l, sizeof(l), "%-7s%4ld kB in %d file%s\n", "RAM:", (bytes + 1023) >> 10,
+		         files, files == 1 ? "" : "s");
+		bas_print(l, strlen(l));
+	}
 #endif
 }
 
