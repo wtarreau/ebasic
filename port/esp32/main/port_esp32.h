@@ -26,6 +26,7 @@ void esp_ramfs_usage(int *files, long *bytes);
 /* GPIO, ADC, PWM, I2C... (hw_esp32.c; PWM and I2C not on ESP8266) */
 int  esp_arg_name(char *buf, int size);
 void esp_pin_forget(int n);         /* no longer driven by PIN */
+void esp_pin_gpio(int n);           /* the pad to its GPIO function */
 void esp_pulse_x(int func);
 void esp_count_x(int func);
 void esp_dht_x(int func);

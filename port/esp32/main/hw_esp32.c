@@ -301,6 +301,8 @@ static void dht_read(int pin, int type)
 	/* a value taken more than 2 s apart from the previous one */
 	while (dht_last.used && port_ms() - dht_last.ms < 2000)
 		port_sleep_ms(50);
+	esp_pin_forget(pin);
+	esp_pin_gpio(pin);
 	gpio_set_pull_mode(pin, GPIO_PULLUP_ONLY);
 #if CONFIG_IDF_TARGET_ESP8266
 	/* its pins are always readable */

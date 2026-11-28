@@ -14,8 +14,10 @@
 #include <string.h>
 #include "driver/gpio.h"
 #include "esp_system.h"
+#include "esp_log.h"
 #if !CONFIG_IDF_TARGET_ESP8266
 #include "esp_heap_caps.h"
+#include "esp_rom_gpio.h"
 #endif
 #include "sdkconfig.h"
 #include "basic.h"
@@ -32,13 +34,28 @@ static uint64_t outputs;	/* pins driven by PIN n, v */
 #define PIN_OUT_OK(n)  PIN_OK(n)
 #define PIN_OUT_MODE   GPIO_MODE_OUTPUT
 #define PIN_OD_MODE    GPIO_MODE_OUTPUT_OD
-#define gpio_reset_pin(n)
 #else
 #define PIN_OK(n)      GPIO_IS_VALID_GPIO(n)
 #define PIN_OUT_OK(n)  GPIO_IS_VALID_OUTPUT_GPIO(n)
 #define PIN_OUT_MODE   GPIO_MODE_INPUT_OUTPUT
 #define PIN_OD_MODE    GPIO_MODE_INPUT_OUTPUT_OD
 #endif
+
+/* the pad of GPIO n to its GPIO function: gpio_set_direction() leaves
+ * the one it had, which on GPIO12-15 is JTAG after a reset (the pin then
+ * reads but does not drive)
+ */
+void esp_pin_gpio(int n)
+{
+#if CONFIG_IDF_TARGET_ESP8266
+	gpio_config_t c = { .pin_bit_mask = 1UL << n, .mode = GPIO_MODE_INPUT };
+
+	esp_log_level_set("gpio", ESP_LOG_WARN);
+	gpio_config(&c);
+#else
+	esp_rom_gpio_pad_select_gpio(n);
+#endif
+}
 
 static void x_pin(int func)
 {
@@ -57,7 +74,7 @@ static void x_pin(int func)
 	if (!PIN_OUT_OK(n))
 		bas_error(5);
 	if (!(outputs >> n & 1)) {
-		gpio_reset_pin(n);
+		esp_pin_gpio(n);
 		gpio_set_direction(n, PIN_OUT_MODE);
 		outputs |= 1ULL << n;
 	}
@@ -100,10 +117,12 @@ static void x_pinmode(int func)
 		outputs &= ~(1ULL << n);
 		break;
 	case 1:
+		esp_pin_gpio(n);
 		gpio_set_direction(n, PIN_OUT_MODE);
 		outputs |= 1ULL << n;
 		break;
 	case 2:
+		esp_pin_gpio(n);
 		gpio_set_direction(n, PIN_OD_MODE);
 		outputs |= 1ULL << n;
 		break;
