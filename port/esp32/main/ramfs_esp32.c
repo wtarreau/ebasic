@@ -200,6 +200,17 @@ static int r_close(int fd)
 	}
 	f->users--;
 	fds[fd].f = NULL;
+	/* the room kept for growing is given back once the file is closed */
+	if (!f->users && f->cap > f->size) {
+		uint8_t *p = f->size ? heap_caps_realloc(f->data, f->size, rf_caps()) : NULL;
+
+		if (!f->size)
+			rf_free(f);
+		else if (p) {
+			f->data = p;
+			f->cap = f->size;
+		}
+	}
 	return 0;
 }
 
