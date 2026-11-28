@@ -134,12 +134,18 @@ static void row_down(int cont)
 	B.cont[B.cy] = cont;
 }
 
-static void con_cls(void)
+/* clears the text screen, not the graphics */
+static void scr_clear(void)
 {
 	memset(B.scr, ' ', sizeof(B.scr));
 	memset(B.cont, 0, sizeof(B.cont));
 	con_esc("\x1b[H\x1b[J");
 	B.cx = B.cy = 0;
+}
+
+static void con_cls(void)
+{
+	scr_clear();
 	gfx_cls();
 }
 
@@ -687,15 +693,35 @@ static void con_setup(void)
 	else if (B.tty && !(B.con->flags & BAS_STREAM_CP437)) {
 		int x, y;
 
+		/* on a new line when it is not cleared after */
+		if (B.noclr)
+			con_raw("\n", 1);
 		con_raw("\r\xc3\xa9", 3);
 		if (con_probe(&y, &x) && x > 1)
 			B.charset = x == 2 ? CS_UTF8 : CS_LATIN1;
+		if (B.noclr)
+			con_esc("\r\x1b[K");
 	}
 #endif
 	B.rows = r < BAS_ROWS ? r : BAS_ROWS;
 	B.cols = c < BAS_COLS ? c : BAS_COLS;
 	con_csi(1, B.rows, 'r');
-	con_cls();
+	if (!B.noclr) {
+		/* the graphics are already blank at startup, and are kept
+		 * when the console is elsewhere
+		 */
+		scr_clear();
+		return;
+	}
+	/* bas_console_switch(): what the screen shows is kept but unknown
+	 * to the editor, the text starts on its last row
+	 */
+	B.noclr = 0;
+	memset(B.scr, ' ', sizeof(B.scr));
+	memset(B.cont, 0, sizeof(B.cont));
+	B.cx = 0;
+	B.cy = B.rows - 1;
+	B.ty = 0xff;
 }
 
 /* leaves the terminal usable after us */
@@ -712,13 +738,58 @@ static void con_restore(void)
 static void con_init(void)
 {
 	B.tty = !!(B.con->flags & BAS_STREAM_TTY);
-	B.cx = B.cy = B.escp = 0;
+	B.cx = B.cy = B.escp = B.noclr = 0;
 #if BAS_CHARSET
 	B.charset = B.con->flags & BAS_STREAM_CP437 ? CS_CP437 : CS_UTF8;
 #endif
 	/* an interactive terminal is set up on first use */
 	B.cols = B.tty ? 0 : BAS_COLS;
 	B.rows = BAS_ROWS;
+}
+
+/* what bas_console_switch() saves of a console */
+struct con_state {
+	struct bas_stream *con;
+	uint8_t tty, cx, cy, cols, rows, charset;
+	uint8_t cont[BAS_ROWS];
+	uint8_t scr[BAS_ROWS * BAS_COLS];
+};
+
+typedef char con_state_fits[sizeof(struct con_state) <= BAS_CON_STATE ? 1 : -1];
+
+void bas_console_switch(struct bas_stream *con, void *save, const void *restore)
+{
+	struct con_state *s = save;
+	const struct con_state *r = restore;
+
+	con_flush();
+	if (s) {
+		s->con = B.con;
+		s->tty = B.tty;
+		s->cx = B.cx;
+		s->cy = B.cy;
+		s->cols = B.cols;
+		s->rows = B.rows;
+		s->charset = B.charset;
+		memcpy(s->cont, B.cont, sizeof(s->cont));
+		memcpy(s->scr, B.scr, sizeof(s->scr));
+	}
+	B.con = con;
+	if (r && r->con == con && r->cols) {
+		B.tty = r->tty;
+		B.cx = r->cx;
+		B.cy = r->cy;
+		B.cols = r->cols;
+		B.rows = r->rows;
+		B.charset = r->charset;
+		memcpy(B.cont, r->cont, sizeof(B.cont));
+		memcpy(B.scr, r->scr, sizeof(B.scr));
+		B.escp = 0;
+		B.ty = 0xff;    /* the cursor was moved meanwhile */
+		return;
+	}
+	con_init();
+	B.noclr = B.tty;
 }
 
 /* ---- output channel: console or file ---- */

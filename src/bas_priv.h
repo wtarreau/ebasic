@@ -202,6 +202,7 @@ struct bas {
 	uint8_t tx, ty;                  /* terminal's cursor if ty != 0xff */
 	uint8_t olen, ka_len, autoon, escp, inpart;
 	uint8_t charset;                 /* CS_*: terminal's character set */
+	uint8_t noclr;                   /* set up without clearing it */
 	unsigned autonum, autoinc;
 	unsigned long brk_ms;
 	uint8_t obuf[64];                /* output buffer */

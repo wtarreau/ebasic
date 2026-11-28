@@ -20,6 +20,17 @@ int  bas_init(void *arena, unsigned int size, struct bas_stream *con);
 /* changes the console, e.g. when a telnet client connects */
 void bas_console(struct bas_stream *con);
 
+/* Changes the console to <con> without clearing either screen, e.g. to
+ * move the text between a display and a serial terminal. The screen
+ * editor's copy of the current console is saved in <save>, the one of
+ * <con> restored from <restore>, saved by a previous switch. If NULL, or
+ * saved from another console, what <con> shows is kept but unknown to
+ * the editor, and the text starts on its last row. Each buffer holds
+ * BAS_CON_STATE bytes; <save> may be NULL.
+ */
+#define BAS_CON_STATE (BAS_ROWS * (BAS_COLS + 1) + 16)
+void bas_console_switch(struct bas_stream *con, void *save, const void *restore);
+
 /* replaces the program with <len> bytes of program text */
 int  bas_load(const char *text, int len);
 
