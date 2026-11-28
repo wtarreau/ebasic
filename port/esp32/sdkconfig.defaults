@@ -23,3 +23,6 @@ CONFIG_ESP_WIFI_AMPDU_RX_ENABLED=n
 # PSRAM it overflows): only Wi-Fi's top throughput suffers
 CONFIG_ESP_WIFI_IRAM_OPT=n
 CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+# a TCP window of 8 segments rather than 4: over Wi-Fi, the round trips
+# limit downloads (HTTPRECV) to the window per round trip
+CONFIG_LWIP_TCP_WND_DEFAULT=11520
