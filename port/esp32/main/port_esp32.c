@@ -32,6 +32,16 @@
 #include "basic.h"
 #include "port_esp32.h"
 
+/* the ESP32's SD/MMC host has fixed pins, which a display may use */
+#include "soc/soc_caps.h"
+#if CONFIG_EBASIC_SD_SDMMC && CONFIG_EBASIC_LCD_ILI9341 && !SOC_SDMMC_USE_GPIO_MATRIX
+#define SDMMC_PIN(p) ((p) == 14 || (p) == 15 || (p) == 2 || (CONFIG_EBASIC_SDMMC_WIDTH == 4 && \
+                      ((p) == 4 || (p) == 12 || (p) == 13)))
+#if SDMMC_PIN(CONFIG_EBASIC_LCD_BL) || SDMMC_PIN(CONFIG_EBASIC_LCD_DC) || SDMMC_PIN(CONFIG_EBASIC_LCD_CS)
+#error "the SD/MMC host (GPIO 14, 15, 2...) takes a pin of the LCD: put the SD card on SPI"
+#endif
+#endif
+
 #if CONFIG_EBASIC_SD_SDMMC || CONFIG_EBASIC_SD_SPI
 #include "esp_vfs_fat.h"
 #include "sdmmc_cmd.h"

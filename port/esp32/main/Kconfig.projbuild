@@ -60,7 +60,11 @@ config EBASIC_SD_NONE
 
 config EBASIC_SD_SDMMC
 	bool "SD/MMC host"
-	depends on SOC_SDMMC_HOST_SUPPORTED
+	depends on SOC_SDMMC_HOST_SUPPORTED && !EBASIC_BOARD_ODROID_GO
+	help
+	  On the ESP32, the pins are fixed: CLK 14, CMD 15, D0 2, and D1 4,
+	  D2 12, D3 13 on a 4-bit bus. Not on the ODROID-GO, whose card is
+	  on SPI and whose GPIO14 drives the backlight.
 
 config EBASIC_SD_SPI
 	bool "SPI"
