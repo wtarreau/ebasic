@@ -402,18 +402,19 @@ A few public services answering over plain HTTP (they may change):
     T$ = HTTPGET$("http://public-api.siyukatu.com/time.json")
     PRINT JSONDEC$(T$, "time")
 
-    ' the weather at a latitude and a longitude (here Oslo)
-    U$ = "http://api.open-meteo.com/v1/forecast?latitude=59.91"
-    U$ = U$ + "&longitude=10.75&current=temperature_2m,wind_speed_10m"
-    HTTPRECV U$, "w.json"
-    T$ = JSONDEC$("@w.json", "current.temperature_2m")
-    PRINT T$; JSONDEC$("@w.json", "current_units.temperature_2m")
-
     ' where the network connects from: city, time zone, coordinates
     HTTPRECV "http://ip-api.com/json/", "ip.json"
     C$ = JSONDEC$("@ip.json", "city")
     PRINT C$; " "; JSONDEC$("@ip.json", "timezone")
-    PRINT JSONDEC$("@ip.json", "lat"); " "; JSONDEC$("@ip.json", "lon")
+    LA$ = JSONDEC$("@ip.json", "lat"): LO$ = JSONDEC$("@ip.json", "lon")
+    PRINT LA$; " "; LO$
+
+    ' then the weather there, from these coordinates
+    U$ = "http://api.open-meteo.com/v1/forecast?latitude=" + LA$
+    U$ = U$ + "&longitude=" + LO$ + "&current=temperature_2m"
+    HTTPRECV U$, "w.json"
+    T$ = JSONDEC$("@w.json", "current.temperature_2m")
+    PRINT T$; JSONDEC$("@w.json", "current_units.temperature_2m")
 
 
 11. Errors
