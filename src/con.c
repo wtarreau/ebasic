@@ -341,6 +341,16 @@ int bas_console_net(int last)
 }
 #endif
 
+/* a byte from all the consoles which type (a telnet client too) */
+static int con_byte(int timeout)
+{
+#if BAS_NET
+	return net_getch(timeout);
+#else
+	return B.con->getch(B.con, timeout);
+#endif
+}
+
 /* after an Esc from the stream: the function key sequences of xterm (ESC
  * O P to S, ESC [ 1 1 ~ to 2 1 ~) and of the Linux console (ESC [ [ A to
  * E) start the key's text; other bytes are put back, and so is a key
@@ -350,30 +360,30 @@ static int fkey_seq(void)
 {
 	int c, d, f = 0, n = 0;
 
-	c = B.con->getch(B.con, 20);
+	c = con_byte(20);
 	if (c < 0)
 		return 27;
 	B.pb[n++] = c;
 	if (c == 'O' || c == '[') {
-		d = B.con->getch(B.con, 20);
+		d = con_byte(20);
 		if (d >= 0)
 			B.pb[n++] = d;
 		if (c == 'O' && d >= 'P' && d <= 'S')
 			f = d - 'P' + 1;
 		else if (c == '[' && d == '[') {
-			d = B.con->getch(B.con, 20);
+			d = con_byte(20);
 			if (d >= 0)
 				B.pb[n++] = d;
 			if (d >= 'A' && d <= 'E')
 				f = d - 'A' + 1;
 		} else if (c == '[' && (d == '1' || d == '2')) {
 			c = d - '0';
-			d = B.con->getch(B.con, 20);
+			d = con_byte(20);
 			if (d >= 0)
 				B.pb[n++] = d;
 			if (is_digit(d)) {
 				c = c * 10 + d - '0';
-				d = B.con->getch(B.con, 20);
+				d = con_byte(20);
 				if (d >= 0)
 					B.pb[n++] = d;
 				if (d == '~')
@@ -405,11 +415,7 @@ static int stream_getc(int timeout)
 		memmove(B.pb, B.pb + 1, --B.pb_len);
 		return c;
 	}
-#if BAS_NET
-	c = net_getch(timeout);
-#else
-	c = B.con->getch(B.con, timeout);
-#endif
+	c = con_byte(timeout);
 	return c == 27 ? fkey_seq() : c;
 }
 

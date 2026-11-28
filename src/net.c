@@ -249,26 +249,32 @@ static void net_accept(void)
 /* reads the console for stream_getc(): while it waits for a line in
  * direct mode, a client of the listener is accepted (every 100 ms). While
  * a session exists but the output is elsewhere (CONSOLE "LCD"), the
- * client still types, every 100 ms.
+ * client still types, read at least every 20 ms.
  */
 static int net_getch(int timeout)
 {
 	int c, slice;
 
 	while (N.h >= 0 && B.con != &N.s) {
-		slice = timeout < 0 || timeout > 100 ? 100 : timeout;
+		/* the client's bytes first: those following an ESC came with
+		 * it, and must not wait for the local console's timeout
+		 */
+		c = tel_raw(0);
+		if (c == BAS_EOF) {
+			net_end();
+			continue;
+		}
+		if (c >= 0) {
+			N.last = 1;
+			return c;
+		}
+		slice = timeout < 0 || timeout > 20 ? 20 : timeout;
 		c = B.con->getch(B.con, slice);
 		if (c != BAS_TIMEOUT) {
 			N.last = 0;
 			return c;
 		}
-		c = tel_raw(0);
-		if (c == BAS_EOF)
-			net_end();
-		else if (c >= 0) {
-			N.last = 1;
-			return c;
-		} else if (timeout >= 0 && (timeout -= slice) <= 0)
+		if (timeout >= 0 && (timeout -= slice) <= 0)
 			return c;
 	}
 	N.last = 0;
