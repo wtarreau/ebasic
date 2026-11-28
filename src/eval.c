@@ -472,6 +472,7 @@ static void func(int f)
 		return;
 	case T_INKEYS:
 		a = con_key(0);
+		key_break(a);
 		n = 0;
 		if (a >= K_GLYPH)
 			a &= 0xff;

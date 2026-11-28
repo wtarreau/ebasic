@@ -346,6 +346,18 @@ static int con_key(int timeout)
 }
 
 /* waits for a byte for INPUT$ or SLEEP; ^C stops the program */
+/* ^C read by a program (INKEY$, INPUT$) stops it as between statements:
+ * a program reading keys often would else almost always get it first
+ */
+static void key_break(int c)
+{
+	if (c == 3 && B.tty) {
+		do_break();
+		B.running = 0;
+		LONGJMP(B.jb);
+	}
+}
+
 static int wait_key(void)
 {
 	int c;
@@ -353,11 +365,7 @@ static int wait_key(void)
 	do
 		c = con_key(-1);
 	while (c > 255 && c < K_GLYPH);
-	if (c == 3 && B.tty) {
-		do_break();
-		B.running = 0;
-		LONGJMP(B.jb);
-	}
+	key_break(c);
 	return c & ~K_GLYPH;
 }
 

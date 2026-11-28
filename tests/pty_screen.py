@@ -273,6 +273,14 @@ def main():
     t.wait("Break")
     t.wait("Ok")
 
+    # ^C stops a program reading keys with INKEY$ all the time (the
+    # program used to get it as a key before the check between statements)
+    t.send("\x15CLS\r10 K$ = INKEY$: GOTO 10\rRUN\r")
+    time.sleep(0.3)
+    t.send("\x03")
+    t.wait("Break in 10")
+    t.wait("Ok")
+
     # a syntax error shows the line for editing
     t.send("\x15CLS\r10 PRINT 1 +\rRUN\r")
     t.wait("Syntax error in 10")
