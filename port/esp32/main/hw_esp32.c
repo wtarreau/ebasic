@@ -29,19 +29,19 @@
 /* espux's errors as GW-BASIC ones: "Illegal function call", "Device
  * unavailable", "Device Timeout", "Device I/O Error", "Out of memory"
  */
-static void hw_check(esp_err_t e)
+static void hw_check(ux_err_t e)
 {
 	switch (e) {
-	case ESP_OK:
+	case UX_OK:
 		return;
-	case ESP_ERR_INVALID_STATE:
-	case ESP_ERR_NOT_SUPPORTED:
+	case UX_EBUSY:
+	case UX_ENOTSUP:
 		bas_error(68);
-	case ESP_ERR_TIMEOUT:
+	case UX_ETIMEOUT:
 		bas_error(24);
-	case ESP_ERR_NO_MEM:
+	case UX_ENOMEM:
 		bas_error(7);
-	case ESP_ERR_INVALID_ARG:
+	case UX_EINVAL:
 		bas_error(5);
 	default:
 		bas_error(57);
@@ -106,11 +106,15 @@ void esp_hw_init(void)
 #endif
 	ux_hw_init();
 	ux_pin_reserve(r);
-	ux_set_break(bas_break);
 #if UX_HAVE_PWM && CONFIG_EBASIC_LCD_ILI9341
 	/* LEDC timer and channel 0 drive the backlight */
 	ux_pwm_reserve_first();
 #endif
+}
+
+static int hw_break(void *arg)
+{
+	return bas_break();
 }
 
 /* PIN n, v drives GPIO n to level v (0 or not 0); PIN(n) reads it */
@@ -160,7 +164,7 @@ void esp_pulse_x(int func)
 	lvl = bas_arg_int();
 	if (bas_arg_next())
 		ms = bas_arg_int();
-	hw_check(ux_pulse(pin, lvl, ms, &us));
+	hw_check(ux_pulse(pin, lvl, ms, &us, hw_break, NULL));
 	bas_ret_int(us);
 }
 
@@ -181,7 +185,7 @@ void esp_count_x(int func)
 	ms = bas_arg_int();
 	if (bas_arg_next())
 		edge = name_arg("RISE\0FALL\0ANY\0");
-	hw_check(ux_count(pin, ms, edge, &n));
+	hw_check(ux_count(pin, ms, edge, &n, hw_break, NULL));
 	bas_ret_int(n);
 }
 
@@ -282,16 +286,16 @@ void esp_i2cscan_x(int func)
 {
 	char l[8];
 	int a, found = 0;
-	esp_err_t e;
+	ux_err_t e;
 
 	if (func || !bas_arg_end())
 		bas_error(2);
 	for (a = 0x08; a < 0x78 && !bas_break(); a++) {
 		e = ux_i2c_probe(a);
-		if (e == ESP_OK) {
+		if (e == UX_OK) {
 			snprintf(l, sizeof(l), "%s&H%02X", found++ ? " " : "", a);
 			bas_print(l, strlen(l));
-		} else if (e != ESP_FAIL)
+		} else if (e != UX_EIO)
 			hw_check(e);
 	}
 	if (found)
