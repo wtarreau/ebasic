@@ -91,15 +91,19 @@ int esp_spi_bus(void)
 
 	if (!state) {
 #if CONFIG_IDF_TARGET_ESP32
-		/* a software restart does not reset these with older IDFs, such
-		 * as the ODROID-GO launcher's, which restarts into the new
-		 * firmware with the bus in use: the display and the card stayed
-		 * dead until a power cycle.
+		/* what a previous firmware left survives a software restart:
+		 * the ODROID-GO launcher, after flashing, restarts with the
+		 * card and the display on HSPI, connected to DMA channel 1.
+		 * The driver then connects our host to the first free channel,
+		 * also 1, without disconnecting HSPI: both on the same channel,
+		 * no transfer worked until a power cycle. Older IDFs did not
+		 * reset the controllers either.
 		 */
 		DPORT_SET_PERI_REG_MASK(DPORT_PERIP_RST_EN_REG,
 		                        DPORT_SPI2_RST | DPORT_SPI3_RST | DPORT_SPI_DMA_RST);
 		DPORT_CLEAR_PERI_REG_MASK(DPORT_PERIP_RST_EN_REG,
 		                          DPORT_SPI2_RST | DPORT_SPI3_RST | DPORT_SPI_DMA_RST);
+		DPORT_REG_WRITE(DPORT_SPI_DMA_CHAN_SEL_REG, 0);
 #endif
 		state = spi_bus_initialize(SPI_HOST_ID, &bus, SPI_DMA_CH_AUTO) == ESP_OK ? 1 : -1;
 	}
