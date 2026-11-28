@@ -3,6 +3,8 @@ ebasic for the ESP8266 (ESP8266_RTOS_SDK)
 
 This project builds the sources of ../esp32 with ESP8266_RTOS_SDK v3.4,
 for ESP8266 boards with 4 MB of flash such as the Wemos D1 mini.
+Like the ESP32 port, it needs espux next to ebasic's repository (or
+given with -DESPUX_PATH=dir), see ../esp32/README.
 
 Building and flashing
 ---------------------
@@ -60,7 +62,8 @@ Commands of this port
                     so multiply by 3.2 there
     RESET           restarts the board
 
-GPIO6 to GPIO11 hold the flash and are refused. On the D1 mini, the pins
+GPIO6 to GPIO11 hold the flash and are refused, as are GPIO1 and 3 (the
+console). On the D1 mini, the pins
 named on the board are D0 = GPIO16, D1 = 5, D2 = 4, D3 = 0, D4 = 2 (the
 blue LED, lit at 0), D5 = 14, D6 = 12, D7 = 13, D8 = 15; GPIO1 and 3 are
 the console.

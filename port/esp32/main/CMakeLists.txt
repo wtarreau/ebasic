@@ -33,7 +33,7 @@ idf_component_register(
 	SRCS ${srcs}
 	INCLUDE_DIRS ${incs}
 	REQUIRES esp_driver_uart esp_driver_gpio esp_driver_usb_serial_jtag
-	         esp_driver_sdmmc esp_driver_sdspi esp_driver_spi esp_driver_ledc esp_driver_i2c esp_driver_pcnt esp_adc fatfs
+	         esp_driver_sdmmc esp_driver_sdspi esp_driver_spi esp_driver_ledc esp_driver_i2c esp_driver_pcnt esp_adc espux fatfs
 	         esp_timer littlefs bt esp_hid nvs_flash esp_wifi esp_netif lwip esp_eth)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ${defs})
 

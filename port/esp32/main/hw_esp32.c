@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * ebasic - ESP32 and ESP8266 hardware statements, as esp32shell's:
+ * ebasic - ESP32 and ESP8266 hardware statements, over espux's hardware
+ * layer (espux_hw.h, shared with esp32shell):
  *
+ *   PIN n, v | PIN(n)            drives or reads GPIO n
+ *   PINMODE n, mode$             IN, OUT, OD, UP, DOWN, FLOAT
  *   PULSE(pin, level [, ms])     length in us of the next pulse at level
- *   COUNT(pin, ms [, edge$])     edges seen during ms ("RISE", "FALL", "ANY")
- *   DHT(pin [, what$ [, type]])  DHT22 / DHT11: temperature, "H" humidity
+ *   COUNT(pin, ms [, edge$])     edges seen during ms (RISE, FALL, ANY)
+ *   DHT(pin [, what$ [, type]])  DHT22 / DHT11: temperature, H humidity
  *   ADC(pin)                     millivolts on an analog pin
  * and on the ESP32 only:
  *   PWM pin, freq [, duty]       square wave, duty in % (0 stops it)
@@ -12,594 +15,245 @@
  *   I2CSCAN                      lists the addresses which answer
  *   I2CWRITE addr, data$         writes bytes
  *   I2CREAD$(addr, n [, data$])  writes data$ (a register) then reads n
- *
- * Errors: 5 for a bad pin or value, 24 "Device Timeout" when a DHT does
- * not answer, 57 "Device I/O Error" when a device misbehaves, 68 "Device
- * unavailable" when the bus is not set up or the peripheral is busy.
  */
 #include <string.h>
 #include <stdio.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "freertos/semphr.h"
-#include "driver/gpio.h"
-#include "esp_timer.h"
 #include "sdkconfig.h"
-#if CONFIG_IDF_TARGET_ESP8266
-#include "rom/ets_sys.h"
-#include "driver/adc.h"
-#else
-#include "esp_rom_sys.h"
-#include "soc/soc_caps.h"
-#include "driver/i2c_master.h"
-#include "driver/ledc.h"
-#include "esp_adc/adc_oneshot.h"
-#include "esp_adc/adc_cali.h"
-#include "esp_adc/adc_cali_scheme.h"
-#include "esp_log.h"
+#if !CONFIG_IDF_TARGET_ESP8266
+#include "soc/uart_pins.h"
 #endif
-#if SOC_PCNT_SUPPORTED
-#include "driver/pulse_cnt.h"
-#endif
+#include "espux_hw.h"
 #include "basic.h"
-#include "bas_port.h"
 #include "port_esp32.h"
 
-/* a pin number argument: "Illegal function call" if invalid */
-static int pin_arg(void)
+/* espux's errors as GW-BASIC ones: "Illegal function call", "Device
+ * unavailable", "Device Timeout", "Device I/O Error", "Out of memory"
+ */
+static void hw_check(esp_err_t e)
 {
-	long n = bas_arg_int();
-
-#if CONFIG_IDF_TARGET_ESP8266
-	/* GPIO6-11 are the flash */
-	if (n < 0 || n >= GPIO_NUM_MAX || !GPIO_IS_VALID_GPIO(n) || (n >= 6 && n <= 11))
-#else
-	/* GPIO_IS_VALID_GPIO() shifts by n, undefined past 63 */
-	if (n < 0 || n >= GPIO_NUM_MAX || !GPIO_IS_VALID_GPIO(n))
-#endif
+	switch (e) {
+	case ESP_OK:
+		return;
+	case ESP_ERR_INVALID_STATE:
+	case ESP_ERR_NOT_SUPPORTED:
+		bas_error(68);
+	case ESP_ERR_TIMEOUT:
+		bas_error(24);
+	case ESP_ERR_NO_MEM:
+		bas_error(7);
+	case ESP_ERR_INVALID_ARG:
 		bas_error(5);
-	return n;
+	default:
+		bas_error(57);
+	}
 }
 
-/* a name as a bare word or a string, in capitals; its length */
-int esp_arg_name(char *buf, int size)
+/* a name as a bare word or a string, in any case: its index in names (a
+ * list of strings ended by an empty one), or "Illegal function call"
+ */
+static int name_arg(const char *names)
 {
-	int n = bas_arg_word(buf, size), i;
+	char buf[8];
+	int n = bas_arg_word(buf, sizeof(buf)), i;
 
 	if (!n)
-		n = bas_arg_str(buf, size - 1);
+		n = bas_arg_str(buf, sizeof(buf) - 1);
 	buf[n] = 0;
 	for (i = 0; i < n; i++)
 		if (buf[i] >= 'a' && buf[i] <= 'z')
 			buf[i] -= 32;
-	return n;
+	for (i = 0; *names; names += strlen(names) + 1, i++)
+		if (!strcmp(names, buf))
+			return i;
+	bas_error(5);
 }
 
-static int isr_ready;	/* the GPIO interrupt service is installed */
+#define BIT_IF(n) ((n) >= 0 && (n) < 64 ? 1ULL << (n) : 0)
 
-/* the GPIO interrupt service, once; 0 if ready */
-static int isr_service(void)
+/* the pins of the board's devices, out of PIN's and the others' reach */
+void esp_hw_init(void)
 {
-	int e;
+	uint64_t r = 0;
 
-	if (!isr_ready) {
-		e = gpio_install_isr_service(0);
-		isr_ready = e == ESP_OK || e == ESP_ERR_INVALID_STATE;
+#if CONFIG_IDF_TARGET_ESP8266
+	r |= BIT_IF(1) | BIT_IF(3);     /* the console's UART0 */
+#elif CONFIG_EBASIC_CONSOLE_UART && defined(U0TXD_GPIO_NUM)
+	r |= BIT_IF(U0TXD_GPIO_NUM) | BIT_IF(U0RXD_GPIO_NUM);
+#endif
+#if CONFIG_EBASIC_SD_SPI || CONFIG_EBASIC_LCD_ILI9341
+	r |= BIT_IF(CONFIG_EBASIC_SPI_MOSI) | BIT_IF(CONFIG_EBASIC_SPI_MISO) |
+	     BIT_IF(CONFIG_EBASIC_SPI_SCK);
+#endif
+#if CONFIG_EBASIC_SD_SPI
+	r |= BIT_IF(CONFIG_EBASIC_SD_CS) | BIT_IF(CONFIG_EBASIC_SD_SPI_OTHER_CS);
+#endif
+#if CONFIG_EBASIC_SD_SDMMC
+	r |= BIT_IF(CONFIG_EBASIC_SDMMC_CLK) | BIT_IF(CONFIG_EBASIC_SDMMC_CMD) |
+	     BIT_IF(CONFIG_EBASIC_SDMMC_D0);
+#if CONFIG_EBASIC_SDMMC_WIDTH == 4
+	r |= BIT_IF(CONFIG_EBASIC_SDMMC_D1) | BIT_IF(CONFIG_EBASIC_SDMMC_D2) |
+	     BIT_IF(CONFIG_EBASIC_SDMMC_D3);
+#endif
+#endif
+#if CONFIG_EBASIC_LCD_ILI9341
+	r |= BIT_IF(CONFIG_EBASIC_LCD_CS) | BIT_IF(CONFIG_EBASIC_LCD_DC) |
+	     BIT_IF(CONFIG_EBASIC_LCD_BL);
+#endif
+#if CONFIG_EBASIC_BUTTONS_ODROID_GO
+	/* the buttons, and the joystick on GPIO34 and 35 */
+	r |= BIT_IF(0) | BIT_IF(13) | BIT_IF(27) | BIT_IF(32) | BIT_IF(33) |
+	     BIT_IF(34) | BIT_IF(35) | BIT_IF(39);
+#endif
+	ux_pin_reserve(r);
+	ux_set_break(bas_break);
+#if UX_HAVE_PWM && CONFIG_EBASIC_LCD_ILI9341
+	/* LEDC timer and channel 0 drive the backlight */
+	ux_pwm_reserve_first();
+#endif
+}
+
+/* PIN n, v drives GPIO n to level v (0 or not 0); PIN(n) reads it */
+void esp_pin_x(int func)
+{
+	long n = bas_arg_int();
+
+	if (!ux_pin_ok(n))
+		bas_error(5);
+	if (func) {
+		bas_ret_int(ux_pin_read(n));
+		return;
 	}
-	return isr_ready ? 0 : -1;
+	if (!bas_arg_next())
+		bas_error(2);
+	hw_check(ux_pin_write(n, bas_arg_int() != 0));
 }
 
-/* ---- PULSE ---- */
-
-struct gpulse {
-	SemaphoreHandle_t sem;
-	int pin, level;
-	volatile int phase;     /* 0: in a pulse already, 1: before, 2: in it, 3: done */
-	volatile int64_t t0, t1;
-};
-
-static void IRAM_ATTR pulse_isr(void *arg)
+/* PINMODE n, mode: the direction (IN, OUT, OD for open drain) or the
+ * pull resistor (UP, DOWN, FLOAT) of GPIO n
+ */
+void esp_pinmode_x(int func)
 {
-	struct gpulse *p = arg;
-	int64_t now = esp_timer_get_time();
-	BaseType_t woken = pdFALSE;
+	long n;
 
-	if (gpio_get_level(p->pin) == p->level) {
-		if (p->phase == 1) {
-			p->t0 = now;
-			p->phase = 2;
-		}
-	} else if (p->phase == 2) {
-		p->t1 = now;
-		p->phase = 3;
-		xSemaphoreGiveFromISR(p->sem, &woken);
-	} else if (p->phase == 0)
-		p->phase = 1;
-	if (woken)
-		portYIELD_FROM_ISR();
+	if (func)
+		bas_error(2);
+	n = bas_arg_int();
+	if (!bas_arg_next())
+		bas_error(2);
+	hw_check(ux_pin_mode(n, name_arg("IN\0OUT\0OD\0UP\0DOWN\0FLOAT\0")));
 }
 
 /* PULSE(pin, level [, ms]): the length in us of the next pulse at level
- * (one already there is skipped), timed by interrupts, like Arduino's
- * pulseIn(); 0 if none ended within ms (1000 by default)
+ * (one already there is skipped), like Arduino's pulseIn(); 0 if none
+ * ended within ms (1000 by default)
  */
 void esp_pulse_x(int func)
 {
-	struct gpulse p = { 0 };
-	unsigned long start;
-	long lvl, ms = 1000, r = 0;
+	long pin, lvl, ms = 1000, us;
 
 	if (!func)
 		bas_error(2);
-	p.pin = pin_arg();
+	pin = bas_arg_int();
 	if (!bas_arg_next())
 		bas_error(2);
 	lvl = bas_arg_int();
 	if (bas_arg_next())
 		ms = bas_arg_int();
-	if ((lvl != 0 && lvl != 1) || ms < 1)
-		bas_error(5);
-	p.level = lvl;
-	p.sem = xSemaphoreCreateBinary();
-	if (!p.sem)
-		bas_error(7);
-	p.phase = gpio_get_level(p.pin) == p.level ? 0 : 1;
-	if (isr_service() || gpio_set_intr_type(p.pin, GPIO_INTR_ANYEDGE) != ESP_OK ||
-	    gpio_isr_handler_add(p.pin, pulse_isr, &p) != ESP_OK) {
-		vSemaphoreDelete(p.sem);
-		bas_error(68);
-	}
-#if !CONFIG_IDF_TARGET_ESP8266
-	gpio_intr_enable(p.pin);
-#endif
-	start = port_ms();
-	while (port_ms() - start < (unsigned long)ms && !bas_break()) {
-		if (xSemaphoreTake(p.sem, pdMS_TO_TICKS(50)) == pdTRUE) {
-			r = p.t1 - p.t0;
-			break;
-		}
-	}
-	gpio_isr_handler_remove(p.pin);
-	gpio_set_intr_type(p.pin, GPIO_INTR_DISABLE);
-	vSemaphoreDelete(p.sem);
-	bas_ret_int(r);
-}
-
-/* ---- COUNT ---- */
-
-#if !SOC_PCNT_SUPPORTED
-static void IRAM_ATTR count_isr(void *arg)
-{
-	++*(volatile unsigned long *)arg;
-}
-#endif
-
-/* waits ms milliseconds, ^C stopping */
-static void count_wait(long ms)
-{
-	unsigned long start = port_ms(), left;
-
-	while ((left = ms - (port_ms() - start)) <= (unsigned long)ms && left && !bas_break())
-		port_sleep_ms(left < 50 ? left : 50);
+	hw_check(ux_pulse(pin, lvl, ms, &us));
+	bas_ret_int(us);
 }
 
 /* COUNT(pin, ms [, edge$]): the edges seen on the pin during ms (the
- * rising ones by default, "FALL" or "ANY"): the frequency is the count
- * times 1000 / ms. The pulse counter does it where the chip has one
- * (MHz), interrupts otherwise (up to some 10 kHz).
+ * rising ones by default, FALL or ANY)
  */
 void esp_count_x(int func)
 {
-	volatile unsigned long n = 0;
-	char e[8];
-	int pin, edge = 0;
-	long ms;
+	unsigned long n;
+	long pin, ms;
+	int edge = UX_RISE;
 
 	if (!func)
 		bas_error(2);
-	pin = pin_arg();
+	pin = bas_arg_int();
 	if (!bas_arg_next())
 		bas_error(2);
 	ms = bas_arg_int();
-	if (bas_arg_next()) {
-		esp_arg_name(e, sizeof(e));
-		edge = !strcmp(e, "RISE") ? 0 : !strcmp(e, "FALL") ? 1 : !strcmp(e, "ANY") ? 2 : -1;
-	}
-	if (ms < 1 || ms > 3600000 || edge < 0)
-		bas_error(5);
-#if SOC_PCNT_SUPPORTED
-	{
-		pcnt_unit_config_t uc = {
-			.low_limit = -1, .high_limit = 32767, .flags.accum_count = 1,
-		};
-		pcnt_chan_config_t cc = { .edge_gpio_num = pin, .level_gpio_num = -1 };
-		pcnt_unit_handle_t u = NULL;
-		pcnt_channel_handle_t ch = NULL;
-		int v;
-
-		if (pcnt_new_unit(&uc, &u) != ESP_OK ||
-		    pcnt_new_channel(u, &cc, &ch) != ESP_OK ||
-		    pcnt_channel_set_edge_action(ch,
-		        edge != 1 ? PCNT_CHANNEL_EDGE_ACTION_INCREASE : PCNT_CHANNEL_EDGE_ACTION_HOLD,
-		        edge != 0 ? PCNT_CHANNEL_EDGE_ACTION_INCREASE : PCNT_CHANNEL_EDGE_ACTION_HOLD) != ESP_OK ||
-		    pcnt_unit_add_watch_point(u, 32767) != ESP_OK ||
-		    pcnt_unit_enable(u) != ESP_OK || pcnt_unit_clear_count(u) != ESP_OK) {
-			if (ch)
-				pcnt_del_channel(ch);
-			if (u)
-				pcnt_del_unit(u);
-			bas_error(68);
-		}
-		pcnt_unit_start(u);
-		count_wait(ms);
-		pcnt_unit_stop(u);
-		pcnt_unit_get_count(u, &v);
-		n = v;
-		pcnt_unit_disable(u);
-		pcnt_del_channel(ch);
-		pcnt_del_unit(u);
-	}
-#else
-	if (isr_service() ||
-	    gpio_set_intr_type(pin, edge == 0 ? GPIO_INTR_POSEDGE : edge == 1 ? GPIO_INTR_NEGEDGE :
-	                            GPIO_INTR_ANYEDGE) != ESP_OK ||
-	    gpio_isr_handler_add(pin, count_isr, (void *)&n) != ESP_OK)
-		bas_error(68);
-#if !CONFIG_IDF_TARGET_ESP8266
-	gpio_intr_enable(pin);
-#endif
-	count_wait(ms);
-	gpio_isr_handler_remove(pin);
-	gpio_set_intr_type(pin, GPIO_INTR_DISABLE);
-#endif
+	if (bas_arg_next())
+		edge = name_arg("RISE\0FALL\0ANY\0");
+	hw_check(ux_count(pin, ms, edge, &n));
 	bas_ret_int(n);
 }
 
-/* ---- DHT11 / DHT22 (AM2302) temperature and humidity sensors ---- */
-
-#if CONFIG_IDF_TARGET_ESP8266
-#define DHT_ENTER() portENTER_CRITICAL()
-#define DHT_EXIT()  portEXIT_CRITICAL()
-#define dht_delay_us(us) os_delay_us(us)
-#else
-static portMUX_TYPE dht_mux = portMUX_INITIALIZER_UNLOCKED;
-#define DHT_ENTER() portENTER_CRITICAL(&dht_mux)
-#define DHT_EXIT()  portEXIT_CRITICAL(&dht_mux)
-#define dht_delay_us(us) esp_rom_delay_us(us)
-#endif
-
-/* how long the pin stays at level, in us; -1 beyond max */
-static int dht_level(int pin, int level, int max)
-{
-	int64_t t0 = esp_timer_get_time();
-	int d;
-
-	while (gpio_get_level(pin) == level) {
-		d = esp_timer_get_time() - t0;
-		if (d > max)
-			return -1;
-	}
-	return esp_timer_get_time() - t0;
-}
-
-/* the last reading, given again within 2 s: the sensor needs them apart,
- * and DHT(p) then DHT(p, "H") read both values of one measure
- */
-static struct {
-	int pin, type, t, h, used;
-	unsigned long ms;
-} dht_last = { .pin = -1 };
-
-/* reads the sensor into dht_last, or raises an error */
-static void dht_read(int pin, int type)
-{
-	unsigned char b[5] = { 0 };
-	int i, h, err = 0;
-
-	if (dht_last.pin == pin && dht_last.type == type && port_ms() - dht_last.ms < 2000)
-		return;
-	/* a value taken more than 2 s apart from the previous one */
-	while (dht_last.used && port_ms() - dht_last.ms < 2000)
-		port_sleep_ms(50);
-	esp_pin_forget(pin);
-	esp_pin_gpio(pin);
-	gpio_set_pull_mode(pin, GPIO_PULLUP_ONLY);
-#if CONFIG_IDF_TARGET_ESP8266
-	/* its pins are always readable */
-	gpio_set_direction(pin, GPIO_MODE_OUTPUT_OD);
-#else
-	gpio_set_direction(pin, GPIO_MODE_INPUT_OUTPUT_OD);
-#endif
-	/* the start signal: low for 20 ms (DHT11) or 1.1 ms (DHT22) */
-	gpio_set_level(pin, 0);
-	if (type == 11)
-		vTaskDelay(pdMS_TO_TICKS(20));
-	else
-		dht_delay_us(1100);
-	/* the answer takes about 4 ms, timed with interrupts off */
-	DHT_ENTER();
-	gpio_set_level(pin, 1);
-	/* the sensor pulls low after 20-40 us, for 80 us, then high for 80 */
-	if (dht_level(pin, 1, 100) < 0 || dht_level(pin, 0, 120) < 0 || dht_level(pin, 1, 120) < 0)
-		err = 1;
-	/* 40 bits: low for 50 us, then high for 26-28 us (0) or 70 us (1) */
-	for (i = 0; i < 40 && !err; i++) {
-		if (dht_level(pin, 0, 100) < 0 || (h = dht_level(pin, 1, 120)) < 0)
-			err = 2;
-		else if (h > 45)
-			b[i / 8] |= 0x80 >> (i % 8);
-	}
-	DHT_EXIT();
-	gpio_set_direction(pin, GPIO_MODE_INPUT);
-	dht_last.ms = port_ms();
-	dht_last.used = 1;
-	dht_last.pin = -1;
-	if (err == 1)
-		bas_error(24);
-	if (err || ((b[0] + b[1] + b[2] + b[3]) & 0xff) != b[4])
-		bas_error(57);
-	if (type == 11) {
-		dht_last.h = b[0] * 10 + b[1] % 10;
-		dht_last.t = (b[2] & 0x7f) * 10 + b[3] % 10;
-		if (b[3] & 0x80)
-			dht_last.t = -dht_last.t;
-	} else {
-		dht_last.h = b[0] << 8 | b[1];
-		dht_last.t = (b[2] & 0x7f) << 8 | b[3];
-		if (b[2] & 0x80)
-			dht_last.t = -dht_last.t;
-	}
-	dht_last.pin = pin;
-	dht_last.type = type;
-}
-
-/* DHT(pin [, what$ [, type]]): the temperature in degrees C ("T", the
- * default) or the relative humidity in % ("H") from a DHT22 (AM2302, the
- * default type) or DHT11 sensor. It needs a pull-up resistor (most
- * modules have one); two readings within 2 s give the same measure.
+/* DHT(pin [, what$ [, type]]): the temperature in degrees C (T, the
+ * default) or the relative humidity in % (H) from a DHT22 (the default)
+ * or DHT11 sensor; two readings within 2 s give the same measure
  */
 void esp_dht_x(int func)
 {
-	char what[4] = "T";
-	long type = 22;
-	int pin;
+	long pin, type = 22;
+	int what = 0, t, h;
 
 	if (!func)
 		bas_error(2);
-	pin = pin_arg();
+	pin = bas_arg_int();
 	if (bas_arg_next()) {
-		esp_arg_name(what, sizeof(what));
+		what = name_arg("T\0H\0");
 		if (bas_arg_next())
 			type = bas_arg_int();
 	}
-	if ((strcmp(what, "T") && strcmp(what, "H")) || (type != 11 && type != 22))
-		bas_error(5);
-	dht_read(pin, type);
-	bas_ret_num((bas_num)(*what == 'T' ? dht_last.t : dht_last.h) / 10);
+	hw_check(ux_dht(pin, type, &t, &h));
+	bas_ret_num((bas_num)(what ? h : t) / 10);
 }
 
-/* ---- ADC ---- */
-
-#if CONFIG_IDF_TARGET_ESP8266
-/* ADC(0): the only analog input (TOUT, A0), 0 to 1000 mV at the chip
- * (the Wemos D1 mini divides 3.2 V down to it)
- */
+/* ADC(pin): millivolts on an analog pin */
 void esp_adc_x(int func)
 {
-	static int ready;
-	uint16_t v;
+	int mv;
 
 	if (!func)
 		bas_error(2);
-	if (bas_arg_int() != 0)
-		bas_error(5);
-	if (!ready) {
-		adc_config_t c = { .mode = ADC_READ_TOUT_MODE, .clk_div = 8 };
-
-		if (adc_init(&c) != ESP_OK)
-			bas_error(68);
-		ready = 1;
-	}
-	if (adc_read(&v) != ESP_OK)
-		bas_error(57);
-	bas_ret_int(v * 1000L / 1023);
-}
-#else
-static adc_oneshot_unit_handle_t adc_unit[SOC_ADC_PERIPH_NUM];
-static adc_cali_handle_t adc_cali[SOC_ADC_PERIPH_NUM];
-static int adc_cali_tried[SOC_ADC_PERIPH_NUM];
-
-/* ADC(pin): millivolts on an analog pin (0 to about 3100), calibrated
- * when the chip allows. On the ESP32, ADC2's pins are busy while Wi-Fi
- * is on: GPIO32 to 39 are always available.
- */
-void esp_adc_x(int func)
-{
-	adc_oneshot_chan_cfg_t cc = {
-		.atten = ADC_ATTEN_DB_12,
-		.bitwidth = ADC_BITWIDTH_DEFAULT,
-	};
-	adc_unit_t unit;
-	adc_channel_t ch;
-	int pin, raw, mv;
-
-	if (!func)
-		bas_error(2);
-	pin = pin_arg();
-	if (adc_oneshot_io_to_channel(pin, &unit, &ch) != ESP_OK)
-		bas_error(5);
-	if (!adc_unit[unit]) {
-		adc_oneshot_unit_init_cfg_t uc = { .unit_id = unit };
-
-		if (adc_oneshot_new_unit(&uc, &adc_unit[unit]) != ESP_OK) {
-			adc_unit[unit] = NULL;
-			bas_error(68);
-		}
-	}
-	adc_oneshot_config_channel(adc_unit[unit], ch, &cc);
-	/* on the ESP32, Wi-Fi takes ADC2 */
-	if (adc_oneshot_read(adc_unit[unit], ch, &raw) != ESP_OK)
-		bas_error(68);
-	if (!adc_cali_tried[unit]) {
-		adc_cali_tried[unit] = 1;
-#if ADC_CALI_SCHEME_CURVE_FITTING_SUPPORTED
-		adc_cali_curve_fitting_config_t cf = {
-			.unit_id = unit, .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT,
-		};
-		if (adc_cali_create_scheme_curve_fitting(&cf, &adc_cali[unit]) != ESP_OK)
-			adc_cali[unit] = NULL;
-#elif ADC_CALI_SCHEME_LINE_FITTING_SUPPORTED
-		adc_cali_line_fitting_config_t lf = {
-			.unit_id = unit, .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT,
-		};
-		if (adc_cali_create_scheme_line_fitting(&lf, &adc_cali[unit]) != ESP_OK)
-			adc_cali[unit] = NULL;
-#endif
-	}
-	if (!adc_cali[unit] || adc_cali_raw_to_voltage(adc_cali[unit], raw, &mv) != ESP_OK)
-		mv = raw * 3100 / ((1 << SOC_ADC_RTC_MAX_BITWIDTH) - 1);	/* uncalibrated */
+	hw_check(ux_adc(bas_arg_int(), &mv));
 	bas_ret_int(mv);
 }
 
-/* ---- PWM (LEDC, low speed mode) ---- */
-
-#define PWM_CH  SOC_LEDC_CHANNEL_NUM
-#define PWM_TIM 4                       /* LEDC timers on all chips */
-#if CONFIG_EBASIC_LCD_ILI9341
-#define PWM_FIRST 1                     /* timer and channel 0: the backlight */
-#else
-#define PWM_FIRST 0
-#endif
-
-static struct {
-	int pin;                        /* -1: free */
-	int timer;
-} pwm_ch[PWM_CH];
-static struct {
-	unsigned long freq;
-	int res, users;
-} pwm_tim[PWM_TIM];
-static int pwm_init;
-
-/* a timer running at freq, set up if needed; -1 if all are used */
-static int pwm_timer(unsigned long freq)
-{
-	ledc_timer_config_t tc = {
-		.speed_mode = LEDC_LOW_SPEED_MODE,
-		.clk_cfg = LEDC_AUTO_CLK,
-	};
-	int i, res;
-
-	for (i = PWM_FIRST; i < PWM_TIM; i++)
-		if (pwm_tim[i].users && pwm_tim[i].freq == freq)
-			return i;
-	for (i = PWM_FIRST; i < PWM_TIM && pwm_tim[i].users; i++)
-		;
-	if (i == PWM_TIM)
-		return -1;
-	/* the finest duty resolution the 80 MHz clock allows */
-	for (res = 1; res < 13 && (freq << (res + 1)) <= 80000000UL; res++)
-		;
-	tc.timer_num = i;
-	tc.freq_hz = freq;
-	tc.duty_resolution = res;
-	if (ledc_timer_config(&tc) != ESP_OK)
-		return -1;
-	pwm_tim[i].freq = freq;
-	pwm_tim[i].res = res;
-	return i;
-}
-
+#if UX_HAVE_PWM
 /* PWM pin, freq [, duty]: a square wave of freq Hz, high during duty %
- * of the period (50 by default; 7.5 at 50 Hz is a servo's 1.5 ms);
- * PWM pin, 0 stops it. Up to 8 pins (7 with a display), with up to 4
- * (3) frequencies at once.
+ * of the period (50 by default); PWM pin, 0 stops it
  */
 void esp_pwm_x(int func)
 {
-	ledc_channel_config_t cc = {
-		.speed_mode = LEDC_LOW_SPEED_MODE,
-		.intr_type = LEDC_INTR_DISABLE,
-	};
 	bas_num d = 50;
-	long freq;
-	unsigned long full;
-	int pin, ch, free_ch = -1, t, i;
+	long pin, freq;
 
 	if (func)
 		bas_error(2);
-	pin = pin_arg();
+	pin = bas_arg_int();
 	if (!bas_arg_next())
 		bas_error(2);
 	freq = bas_arg_int();
 	if (bas_arg_next())
 		d = bas_arg_num();
-	if (freq < 0 || freq > 40000000 || d < 0 || d > 100)
+	if (freq < 0)
 		bas_error(5);
-	if (!pwm_init) {
-		for (i = 0; i < PWM_CH; i++)
-			pwm_ch[i].pin = -1;
-		pwm_init = 1;
-	}
-	for (ch = PWM_FIRST; ch < PWM_CH && pwm_ch[ch].pin != pin; ch++)
-		if (pwm_ch[ch].pin < 0 && free_ch < 0)
-			free_ch = ch;
-	if (ch < PWM_CH) {
-		/* the pin's channel and timer are given back, then taken again */
-		ledc_stop(LEDC_LOW_SPEED_MODE, ch, 0);
-		pwm_tim[pwm_ch[ch].timer].users--;
-		pwm_ch[ch].pin = -1;
-		free_ch = ch;
-	}
-	esp_pin_forget(pin);
-	if (!freq) {
-		/* given back as an input, not left driven low by the LEDC */
-		gpio_reset_pin(pin);
-		return;
-	}
-	if (free_ch < 0)
-		bas_error(68);
-	t = pwm_timer(freq);
-	if (t < 0)
-		bas_error(68);
-	full = 1UL << pwm_tim[t].res;
-	cc.gpio_num = pin;
-	cc.channel = free_ch;
-	cc.timer_sel = t;
-	cc.duty = (unsigned long)(d * full / 100 + 0.5f);
-	if (ledc_channel_config(&cc) != ESP_OK)
-		bas_error(5);
-	pwm_tim[t].users++;
-	pwm_ch[free_ch].pin = pin;
-	pwm_ch[free_ch].timer = t;
+	hw_check(ux_pwm(pin, freq, d));
 }
+#endif
 
-/* ---- I2C ---- */
-
-static i2c_master_bus_handle_t i2c_bus;
-static int i2c_sda, i2c_scl, i2c_khz;
-
-/* I2C sda, scl [, khz]: the bus on these pins (with the internal
- * pull-ups) at 100 kHz by default; I2C OFF frees them, I2C alone shows
- * the bus
+#if UX_HAVE_I2C
+/* I2C sda, scl [, khz]: the bus on these pins, 100 kHz by default;
+ * I2C OFF frees them, I2C alone shows the bus
  */
 void esp_i2c_x(int func)
 {
-	i2c_master_bus_config_t bc = {
-		.i2c_port = -1,
-		.clk_source = I2C_CLK_SRC_DEFAULT,
-		.glitch_ignore_cnt = 7,
-		.flags.enable_internal_pullup = true,
-	};
 	char w[4], l[48];
-	long khz = 100;
-	int sda, scl;
+	long sda, scl, khz = 100;
+	int s, c, k;
 
 	if (func)
 		bas_error(2);
 	if (bas_arg_end()) {
-		if (i2c_bus)
-			snprintf(l, sizeof(l), "SDA %d, SCL %d, %d kHz\n", i2c_sda, i2c_scl, i2c_khz);
+		if (ux_i2c_info(&s, &c, &k))
+			snprintf(l, sizeof(l), "SDA %d, SCL %d, %d kHz\n", s, c, k);
 		else
 			snprintf(l, sizeof(l), "Off\n");
 		bas_print(l, strlen(l));
@@ -608,70 +262,16 @@ void esp_i2c_x(int func)
 	if (bas_arg_word(w, sizeof(w))) {
 		if (strcmp(w, "OFF") || !bas_arg_end())
 			bas_error(2);
-		if (i2c_bus)
-			i2c_del_master_bus(i2c_bus);
-		i2c_bus = NULL;
+		ux_i2c_close();
 		return;
 	}
-	sda = pin_arg();
+	sda = bas_arg_int();
 	if (!bas_arg_next())
 		bas_error(2);
-	scl = pin_arg();
+	scl = bas_arg_int();
 	if (bas_arg_next())
 		khz = bas_arg_int();
-	if (khz < 1 || khz > 1000 || sda == scl)
-		bas_error(5);
-	/* a device which does not answer is reported once, as an error */
-	esp_log_level_set("i2c.master", ESP_LOG_NONE);
-	if (i2c_bus)
-		i2c_del_master_bus(i2c_bus);
-	i2c_bus = NULL;
-	bc.sda_io_num = sda;
-	bc.scl_io_num = scl;
-	if (i2c_new_master_bus(&bc, &i2c_bus) != ESP_OK) {
-		i2c_bus = NULL;
-		bas_error(5);
-	}
-	esp_pin_forget(sda);
-	esp_pin_forget(scl);
-	i2c_sda = sda;
-	i2c_scl = scl;
-	i2c_khz = khz;
-}
-
-static int i2c_addr(void)
-{
-	long a = bas_arg_int();
-
-	if (a < 0 || a > 0x7f)
-		bas_error(5);
-	if (!i2c_bus)
-		bas_error(68);
-	return a;
-}
-
-/* a transfer with the device at addr: writes wn bytes, then reads rn */
-static void i2c_xfer(int addr, const uint8_t *w, int wn, uint8_t *r, int rn)
-{
-	i2c_device_config_t dc = {
-		.dev_addr_length = I2C_ADDR_BIT_LEN_7,
-		.device_address = addr,
-		.scl_speed_hz = i2c_khz * 1000,
-	};
-	i2c_master_dev_handle_t dev;
-	esp_err_t e;
-
-	if (i2c_master_bus_add_device(i2c_bus, &dc, &dev) != ESP_OK)
-		bas_error(68);
-	if (wn && rn)
-		e = i2c_master_transmit_receive(dev, w, wn, r, rn, 200);
-	else if (rn)
-		e = i2c_master_receive(dev, r, rn, 200);
-	else
-		e = i2c_master_transmit(dev, w, wn, 200);
-	i2c_master_bus_rm_device(dev);
-	if (e != ESP_OK)
-		bas_error(57);
+	hw_check(ux_i2c_open(sda, scl, khz));
 }
 
 /* I2CSCAN: the addresses of the devices which answer, in hex */
@@ -679,16 +279,17 @@ void esp_i2cscan_x(int func)
 {
 	char l[8];
 	int a, found = 0;
+	esp_err_t e;
 
 	if (func || !bas_arg_end())
 		bas_error(2);
-	if (!i2c_bus)
-		bas_error(68);
 	for (a = 0x08; a < 0x78 && !bas_break(); a++) {
-		if (i2c_master_probe(i2c_bus, a, 50) == ESP_OK) {
+		e = ux_i2c_probe(a);
+		if (e == ESP_OK) {
 			snprintf(l, sizeof(l), "%s&H%02X", found++ ? " " : "", a);
 			bas_print(l, strlen(l));
-		}
+		} else if (e != ESP_FAIL)
+			hw_check(e);
 	}
 	if (found)
 		bas_print("\n", 1);
@@ -700,15 +301,18 @@ void esp_i2cscan_x(int func)
 void esp_i2cwrite_x(int func)
 {
 	char w[256];
-	int addr, n;
+	long addr;
+	int n;
 
 	if (func)
 		bas_error(2);
-	addr = i2c_addr();
+	addr = bas_arg_int();
 	if (!bas_arg_next())
 		bas_error(2);
 	n = bas_arg_str(w, sizeof(w));
-	i2c_xfer(addr, (uint8_t *)w, n, NULL, 0);
+	if (!n)
+		bas_error(5);
+	hw_check(ux_i2c_xfer(addr, w, n, NULL, 0));
 }
 
 /* I2CREAD$(addr, n [, data$]): writes data$ (usually a register number,
@@ -717,12 +321,12 @@ void esp_i2cwrite_x(int func)
 void esp_i2cread_x(int func)
 {
 	char w[256], r[256];
-	long n;
-	int addr, wn = 0;
+	long addr, n;
+	int wn = 0;
 
 	if (!func)
 		bas_error(2);
-	addr = i2c_addr();
+	addr = bas_arg_int();
 	if (!bas_arg_next())
 		bas_error(2);
 	n = bas_arg_int();
@@ -730,7 +334,7 @@ void esp_i2cread_x(int func)
 		wn = bas_arg_str(w, sizeof(w));
 	if (n < 1 || n > 255)
 		bas_error(5);
-	i2c_xfer(addr, (uint8_t *)w, wn, (uint8_t *)r, n);
+	hw_check(ux_i2c_xfer(addr, w, wn, r, n));
 	bas_ret_str(r, n);
 }
 #endif

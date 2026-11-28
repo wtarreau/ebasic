@@ -23,10 +23,12 @@ int  esp_btkb_loaded(void);         /* 0 after BTKEYB UNLOAD */
 int  esp_ramfs_init(void);
 void esp_ramfs_usage(int *files, long *bytes);
 
-/* GPIO, ADC, PWM, I2C... (hw_esp32.c; PWM and I2C not on ESP8266) */
-int  esp_arg_name(char *buf, int size);
-void esp_pin_forget(int n);         /* no longer driven by PIN */
-void esp_pin_gpio(int n);           /* the pad to its GPIO function */
+/* GPIO, ADC, PWM, I2C... over espux (hw_esp32.c; PWM and I2C not on
+ * ESP8266)
+ */
+void esp_hw_init(void);
+void esp_pin_x(int func);
+void esp_pinmode_x(int func);
 void esp_pulse_x(int func);
 void esp_count_x(int func);
 void esp_dht_x(int func);

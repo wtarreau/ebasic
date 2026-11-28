@@ -11,6 +11,10 @@ This port needs ESP-IDF 5.x (tested with 5.4). From this directory:
     idf.py menuconfig               # optional, see "ebasic" below
     idf.py build flash monitor
 
+It also needs espux, the hardware and system layer shared with
+esp32shell, in a repository next to ebasic's (../espux from ebasic's
+top directory), or elsewhere given with "idf.py -DESPUX_PATH=dir build".
+
 The first build fetches the LittleFS component (joltwallet/littlefs)
 from the component registry. "idf.py flash" also writes the file system
 with the programs of ../../examples, so that a new board can LOAD "poker"
@@ -116,6 +120,13 @@ Commands of this port
                     given, then reads n bytes; a device which does not
                     answer is "Device I/O Error"
     RESET           restarts the board
+
+The pins the board uses are refused by all these statements, even for
+reading: the flash and PSRAM (GPIO6 to 11, 16 and 17 on a WROVER such as
+the ODROID-GO's), the console, the SD card, the display and its SPI bus,
+and the ODROID-GO's buttons. They come from espux, the hardware layer
+shared with esp32shell (see "Building and flashing").
+
     MEM             the system's memory left (FRE shows BASIC's): the
                     heap, its largest block and its lowest point since
                     startup, then the RAM usable for DMA (and PSRAM)

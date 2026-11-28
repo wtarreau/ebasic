@@ -10,6 +10,7 @@
  */
 #include "driver/gpio.h"
 #include "esp_adc/adc_oneshot.h"
+#include "espux_hw.h"
 #include "sdkconfig.h"
 #include "basic.h"
 #include "port_esp32.h"
@@ -33,7 +34,6 @@ static adc_oneshot_unit_handle_t adc;
 
 int esp_buttons_init(void)
 {
-	adc_oneshot_unit_init_cfg_t unit = { .unit_id = ADC_UNIT_1 };
 	adc_oneshot_chan_cfg_t chan = { .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_12 };
 	int i;
 
@@ -45,7 +45,8 @@ int esp_buttons_init(void)
 				gpio_set_pull_mode(pins[i], GPIO_PULLUP_ONLY);
 		}
 	}
-	if (adc_oneshot_new_unit(&unit, &adc) != ESP_OK ||
+	/* shared with ADC() */
+	if (ux_adc_unit(ADC_UNIT_1, &adc) != ESP_OK ||
 	    adc_oneshot_config_channel(adc, ADC_CHANNEL_6, &chan) != ESP_OK ||   /* GPIO34 */
 	    adc_oneshot_config_channel(adc, ADC_CHANNEL_7, &chan) != ESP_OK) {   /* GPIO35 */
 		adc = NULL;

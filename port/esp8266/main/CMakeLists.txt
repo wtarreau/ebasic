@@ -3,7 +3,7 @@ set(E ../../esp32/main)
 idf_component_register(
 	SRCS "${E}/main.c" "${E}/port_esp32.c" "${E}/ext_esp32.c" "${E}/hw_esp32.c" "../../../src/basic.c"
 	INCLUDE_DIRS "${E}" "../../../include"
-	REQUIRES spiffs esp8266 pthread)
+	REQUIRES spiffs esp8266 pthread espux)
 
 # the version from git, in a header rewritten only when it changes
 set(vh ${CMAKE_CURRENT_BINARY_DIR}/bas_version.h)
