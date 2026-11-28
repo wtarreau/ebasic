@@ -154,7 +154,8 @@ With a display, the graphics are drawn on it, and the text either on
 it or on the UART terminal, the keys being accepted from both. At
 startup, the text goes to the terminal if one answers a cursor
 position query within 300 ms, else to the display (which then shows
-how to bring it there). CONSOLE "LCD" and CONSOLE "SERIAL" move it,
+how to bring it there). XRECV, XSEND and YSEND always use the UART,
+wherever the text is. CONSOLE "LCD" and CONSOLE "SERIAL" move it,
 without clearing either screen: a program can write on the display,
 placing the text with LOCATE, and come back to the terminal. If the
 picture

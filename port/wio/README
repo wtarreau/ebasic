@@ -8,7 +8,8 @@ it or on a terminal connected to the USB port, the keys being accepted
 from the buttons and from the terminal. At startup, the text goes to
 the terminal if one is open (it answers a cursor position query within
 500 ms), else to the LCD. CONSOLE "LCD" and CONSOLE "SERIAL" move it
-without clearing either screen.
+without clearing either screen. XRECV, XSEND and YSEND (XMODEM and
+YMODEM, see GUIDE.txt) always use the USB serial line.
 
 Files: plain names are on the QSPI flash, names starting with "SD:" on
 the card, both FAT (the flash is formatted the first time). The card is

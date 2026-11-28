@@ -293,6 +293,20 @@ or "M" (right), as on the PC. On boards, the buttons give the same keys.
 Keys typed while a program runs are kept (up to 16) for the next INKEY$,
 INPUT$ or INPUT.
 
+The function keys F1 to F10 type commands, as in GW-BASIC: F1 types
+"LIST ", F2 "RUN" and Enter, F3 LOAD", F4 SAVE", F5 CONT, F6 FILES, F7
+TRON, F8 TROFF, F9 "KEY " and F10 SCREEN 0,0,0. KEY changes them, with
+CHR$(13) for Enter, and KEY LIST shows them:
+
+    KEY 4, "LOAD " + CHR$(34) + "SD:"
+    KEY 5, "LIST 100-200" + CHR$(13)
+
+A key set to CHR$(3) acts as Ctrl-C. A program can read a function key
+with INKEY$: it gets the key's text, or with KEY n, "" CHR$(0) followed
+by ";" (F1) to "D" (F10). On the ODROID-GO, the MENU, VOLUME, SELECT and
+START buttons are F1 to F4, set to Ctrl-C, backspace, Esc and BTKEYB
+(see section 12).
+
 
 8. Control flow
 ---------------
@@ -421,9 +435,10 @@ first time, it starts on the last row. BRIGHTNESS n sets the display's
 backlight from 0 (off) to 100.
 
 With Bluetooth set up (port/esp32/README), a Bluetooth keyboard can type
-instead of the terminal: put it in pairing mode and type BTKEYB, then the
-number shown on the keyboard if asked. It reconnects by itself later.
-BTKEYB "OFF" forgets it.
+instead of the terminal: put it in pairing mode and type BTKEYB (on the
+ODROID-GO, press START, which is F4 and types it, as the line under the
+banner says), then the number shown on the keyboard if asked. It
+reconnects by itself later. BTKEYB "OFF" forgets it.
 
 
 13. Limits

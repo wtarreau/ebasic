@@ -209,9 +209,21 @@ ESP8266 build is only tested on boards.
                             and of many ESP32 boards)
     PRINT FRE(0)            free memory
     RESET                   restarts the board
+    XRECV "SD:"             receives a file from the PC with YMODEM
+                            (or XMODEM with a name: XRECV "x.bas")
+    YSEND "mine.bas"        sends a file to the PC with YMODEM
+    BTKEYB                  pairs a Bluetooth keyboard in pairing mode
+                            (ESP32 with a display, Bluetooth enabled;
+                            START on the ODROID-GO)
 
-A program saved as "autorun" runs at startup. See port/esp32/README and
-port/esp8266/README for the details of each port.
+A program saved as "autorun" runs at startup. Transfers need XMODEM or
+YMODEM on the PC, e.g. lrzsz with picocom (GUIDE.txt, "Files"):
+
+    picocom -b 115200 --send-cmd "sb -vv" --receive-cmd "rb -vv" \
+            /dev/ttyUSB0
+
+then Ctrl-A Ctrl-S sends a file, Ctrl-A Ctrl-R receives one. See
+port/esp32/README and port/esp8266/README for the details of each port.
 
 
 5. Troubleshooting
