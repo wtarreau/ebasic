@@ -246,7 +246,9 @@ static void st_xrecv(void)
 		if (!h)
 			err(E_FNAME);
 	}
-	buf = xm_start("Send with XMODEM or YMODEM now, Ctrl-C cancels");
+	/* only YMODEM gives a name, which is seen at its first block */
+	buf = xm_start(h ? "Send with XMODEM or YMODEM now, Ctrl-C cancels" :
+	               "No file name: send with YMODEM now, Ctrl-C cancels");
 	for (;;) {
 		/* ask for the first block every 3 s for a minute, with a CRC,
 		 * then with a checksum for senders without CRC
