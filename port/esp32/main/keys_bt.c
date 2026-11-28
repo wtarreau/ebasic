@@ -379,6 +379,10 @@ static void bt_task(void *arg)
 	/* the pairings are kept in the "nvs" partition (the launcher's one
 	 * on the ODROID-GO, never erased here)
 	 */
+	/* a keyboard switched off fails to reconnect at startup: told on the
+	 * UART, this would only garble the console
+	 */
+	esp_log_level_set("BT_HIDH", ESP_LOG_NONE);
 	if (nvs_flash_init() != ESP_OK ||
 	    esp_bt_controller_mem_release(ESP_BT_MODE_BLE) != ESP_OK ||
 	    esp_bt_controller_init(&cfg) != ESP_OK ||
@@ -441,7 +445,7 @@ int esp_btkb_loaded(void)
 static void unload(void)
 {
 	char buf[64];
-	size_t before = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+	size_t before = heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 	int i;
 
 	if (kb)
@@ -458,7 +462,7 @@ static void unload(void)
 	esp_bt_controller_deinit();
 	esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
 	snprintf(buf, sizeof(buf), "Bluetooth unloaded until RESET, %u kB freed\r\n",
-	         (unsigned)((heap_caps_get_free_size(MALLOC_CAP_8BIT) - before) >> 10));
+	         (unsigned)((heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) - before) >> 10));
 	say(buf);
 }
 

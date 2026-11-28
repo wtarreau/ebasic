@@ -143,6 +143,23 @@ void port_tcp_close(int h)
 
 static EventGroupHandle_t wifi_ev;
 static esp_netif_t *wifi_if;
+static int net_up;      /* lwIP and the event loop, which stay */
+
+/* heap taken by Wi-Fi, measured on ESP32: 10 kB for lwIP and the event
+ * loop, 25 kB (a 20 kB block among them) for esp_wifi_init(), 10 to 15
+ * kB for esp_wifi_start() and traffic. A failure halfway does not give
+ * everything back, and starves other tasks meanwhile: it is checked
+ * first.
+ */
+#if CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP
+/* with PSRAM taking its buffers, esp_wifi_init() needs 18 kB inside */
+#define WIFI_NEED   (30 * 1024)
+#define WIFI_BLOCK  (12 * 1024)
+#else
+#define WIFI_NEED   (40 * 1024)
+#define WIFI_BLOCK  (24 * 1024)
+#endif
+#define NET_NEED    (10 * 1024)
 static int wifi_on;     /* joins again after a loss */
 
 static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
@@ -171,6 +188,11 @@ static int wifi_init(void)
 	esp_log_level_set("wifi", ESP_LOG_NONE);
 	esp_log_level_set("wifi_init", ESP_LOG_NONE);
 	esp_log_level_set("phy_init", ESP_LOG_NONE);
+#if !CONFIG_EBASIC_QEMU_ETH
+	if (heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) < WIFI_NEED + (net_up ? 0 : NET_NEED) ||
+	    heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) < WIFI_BLOCK)
+		return 7;
+#endif
 	/* the saved network is in the "nvs" partition (on the ODROID-GO the
 	 * launcher's one, never erased here)
 	 */
@@ -185,6 +207,7 @@ static int wifi_init(void)
 	e = esp_event_loop_create_default();
 	if (e != ESP_OK && e != ESP_ERR_INVALID_STATE)
 		return e == ESP_ERR_NO_MEM ? 7 : 68;
+	net_up = 1;
 #if CONFIG_EBASIC_QEMU_ETH
 	{
 		esp_netif_config_t ncfg = ESP_NETIF_DEFAULT_ETH();
@@ -225,12 +248,13 @@ static void out(const char *s)
 /* BASIC error <e>, with the memory left when it is missing */
 static void wifi_fail(int e)
 {
-	char l[64];
+	char l[96];
 
 	if (e == 7) {
-		snprintf(l, sizeof(l), "Wi-Fi needs more RAM: %u kB free, %u kB in one block\n",
-		         (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT) >> 10,
-		         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) >> 10);
+		snprintf(l, sizeof(l), "Wi-Fi needs about %u kB of RAM: %u kB free, %u kB in one block\n",
+		         (unsigned)(WIFI_NEED + (net_up ? 0 : NET_NEED)) >> 10,
+		         (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) >> 10,
+		         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) >> 10);
 		bas_print(l, strlen(l));
 #if CONFIG_EBASIC_BT_KEYBOARD
 		if (esp_btkb_loaded())

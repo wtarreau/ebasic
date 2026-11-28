@@ -94,7 +94,7 @@ static void mem_line(const char *what, unsigned free, unsigned big, unsigned low
 	char l[80];
 	int n;
 
-	n = snprintf(l, sizeof(l), "%-6s%4u kB free, ", what, free >> 10);
+	n = snprintf(l, sizeof(l), "%-7s%4u kB free, ", what, free >> 10);
 	if (big != ~0U)
 		n += snprintf(l + n, sizeof(l) - n, "%u kB in one block, ", big >> 10);
 	snprintf(l + n, sizeof(l) - n, "%u kB at lowest\n", low >> 10);
@@ -109,9 +109,10 @@ static void x_mem(int func)
 #if CONFIG_IDF_TARGET_ESP8266
 	mem_line("Heap:", esp_get_free_heap_size(), ~0U, esp_get_minimum_free_heap_size());
 #else
-	mem_line("Heap:", heap_caps_get_free_size(MALLOC_CAP_8BIT),
-	         heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
-	         heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
+	/* internal RAM, which PSRAM cannot replace for DMA, stacks... */
+	mem_line("Heap:", heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL),
+	         heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL),
+	         heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
 	mem_line("DMA:", heap_caps_get_free_size(MALLOC_CAP_DMA),
 	         heap_caps_get_largest_free_block(MALLOC_CAP_DMA),
 	         heap_caps_get_minimum_free_size(MALLOC_CAP_DMA));
