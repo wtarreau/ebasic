@@ -16,6 +16,19 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pty_xmodem as X  # noqa: E402  (its pseudo-terminal driver)
 
+# a JSON reply longer than a string
+OSLO = """{
+  "datetime": "2026-10-31T17:15:04+01:00",
+  "zone": { "name": "Europe/Oslo", "abbreviation": "CET" },
+  "dst": false,
+  "unixtime": 1793463304,
+  "dst_from": null,
+  "days": ["Mon", "Tue", "Wed"],
+  "utc_datetime": "2026-10-31T16:15:04+00:00",
+  "padding": "%s"
+}
+""" % ("x" * 200)
+
 EBASIC = sys.argv[1] if len(sys.argv) > 1 else "./ebasic"
 X.EBASIC = EBASIC
 STORE = {}
@@ -38,6 +51,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.reply(200, b"hello")
         elif self.path == "/prog.bas":
             self.reply(200, b'10 PRINT "from http"\r\n')
+        elif self.path == "/oslo.json":
+            body = OSLO.encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif self.path in ("/large.bin", "/large-noclen.bin"):
             body = bytes(range(251)) * 1200
             self.send_response(200)
@@ -128,6 +147,14 @@ def main():
         run('PRINT HTTPGET$("%s/noclen")' % url, "until close")
         run('HTTPRECV "%s/prog.bas"' % url, "")
         run('RUN "prog"', "from http")
+        # JSON: a long reply in a file, a short one in a string
+        run('HTTPRECV "%s/oslo.json", "t.json"' % url, "")
+        run('PRINT JSONDEC$("@t.json", "unixtime"); JSONDEC$("@t.json", "zone.name")',
+            "1793463304Europe/Oslo")
+        run('PRINT JSONDEC$("@t.json", "days[1]"); JSONDEC$("@t.json", "none"); "|"', "Tue|")
+        run('PRINT JSONDEC$(HTTPGET$("%s/oslo.json"), "dst")' % url, "String too long")
+        run('Q$ = CHR$(34): A$ = "{" + Q$ + "s" + Q$ + ":" + JSONENC$("a" + Q$ + "b") + "}"', "")
+        run('PRINT A$; " "; JSONDEC$(A$, "s")', '{"s":"a\\"b"} a"b')
         # large files: whole buffers written, dots, then the summary
         for name in ("large.bin", "large-noclen.bin"):
             run('HTTPRECV "%s/%s"' % (url, name), "301200 bytes received in ")

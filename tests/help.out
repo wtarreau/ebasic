@@ -13,10 +13,10 @@ WRITE     XRECV     XSEND     YSEND
 Functions:
 ABS       ASC       ATN       CDBL      CHR$      CINT      COS       CSNG
 CSRLIN    EOF       ERL       ERR       EXP       FIX       FRE       HEX$
-HTTPGET$  HTTPPOST$ HTTPSTS   INKEY$    INPUT$    INSTR     INT       LEFT$
-LEN       LOF       LOG       MID$      OCT$      PEEK      POINT     POS
-RIGHT$    RND       SGN       SIN       SPACE$    SQR       STR$      STRING$
-TAN       TIMER     URLDEC$   URLENC$   VAL
+HTTPGET$  HTTPPOST$ HTTPSTS   INKEY$    INPUT$    INSTR     INT       JSONDEC$
+JSONENC$  LEFT$     LEN       LOF       LOG       MID$      OCT$      PEEK
+POINT     POS       RIGHT$    RND       SGN       SIN       SPACE$    SQR
+STR$      STRING$   TAN       TIMER     URLDEC$   URLENC$   VAL
 Others:
 AND       APPEND    AS        ELSE      EQV       FN        IMP       MOD
 NOT       OR        OUTPUT    SPC       STEP      TAB       THEN      TO

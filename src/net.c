@@ -888,9 +888,299 @@ static void x_urldec(int func)
 	bas_ret_str(s, k);
 }
 
+/* ---- JSON */
+
+/* a JSON document read from a string, or from a file ("@name") */
+struct js {
+	const uint8_t *p, *e;      /* the string, or the file's buffer */
+	void *f;
+	int la;                    /* the byte looked ahead, -1 at the end */
+	uint8_t buf[128];
+};
+
+static void js_next(struct js *j)
+{
+	int n;
+
+	if (j->p == j->e && j->f) {
+		n = port_fs_read(j->f, j->buf, sizeof(j->buf));
+		j->p = j->buf;
+		j->e = j->buf + (n > 0 ? n : 0);
+	}
+	j->la = j->p < j->e ? *j->p++ : -1;
+}
+
+static int js_get(void *arg)
+{
+	struct js *j = arg;
+	int c = j->la;
+
+	js_next(j);
+	return c;
+}
+
+static void js_ws(struct js *j)
+{
+	while (j->la == ' ' || j->la == '\t' || j->la == '\r' || j->la == '\n')
+		js_next(j);
+}
+
+static void js_fail(struct js *j, int e)
+{
+	if (j->f)
+		port_fs_close(j->f);
+	j->f = NULL;
+	err(e);
+}
+
+static void js_put(struct js *j, char *o, int *k, int c)
+{
+	if (*k >= 255)
+		js_fail(j, E_STRLEN);
+	o[(*k)++] = c;
+}
+
+/* CP437 code of Unicode u, '?' if none */
+static int js_char(unsigned u)
+{
+#if BAS_CHARSET
+	int c = cp_find(u);
+
+	return c == 0xff && u != 0xa0 ? '?' : c;
+#else
+	return u < 0x80 ? (int)u : '?';
+#endif
+}
+
+/* the string at the look ahead '"', unescaped into o (up to max bytes,
+ * the rest is dropped when <j> is not the result), returns its length
+ */
+static int js_str(struct js *j, char *o, int max)
+{
+	unsigned u, v;
+	int k = 0, c, i;
+
+	js_next(j);
+	while ((c = js_get(j)) != '"') {
+		if (c < 0)
+			js_fail(j, E_FUNC);
+		if (c == '\\') {
+			c = js_get(j);
+			switch (c) {
+			case 'b': c = 8; break;
+			case 'f': c = 12; break;
+			case 'n': c = 10; break;
+			case 'r': c = 13; break;
+			case 't': c = 9; break;
+			case 'u':
+				for (u = 0, i = 0; i < 4; i++) {
+					v = hexval(js_get(j));
+					if (v > 15)
+						js_fail(j, E_FUNC);
+					u = u << 4 | v;
+				}
+				/* a surrogate pair is outside of the charset anyway */
+				c = js_char(u);
+				break;
+			}
+		}
+#if BAS_CHARSET
+		else if (c >= 0x80)
+			c = utf8_in(c, js_get, j);
+#endif
+		if (k < max)
+			o[k++] = c;
+		else if (max == 255)
+			js_fail(j, E_STRLEN);
+	}
+	return k;
+}
+
+/* skips the value at the look ahead, copied without blanks into o when
+ * not NULL
+ */
+static void js_skip(struct js *j, char *o, int *k)
+{
+	int depth = 0, str = 0, c;
+
+	js_ws(j);
+	if (j->la == '"' || j->la == '{' || j->la == '[') {
+		do {
+			c = js_get(j);
+			if (c < 0)
+				js_fail(j, E_FUNC);
+			if (str) {
+				if (c == '\\') {
+					if (o)
+						js_put(j, o, k, c);
+					c = js_get(j);
+				} else if (c == '"')
+					str = 0;
+			} else if (c == '"')
+				str = 1;
+			else if (c == '{' || c == '[')
+				depth++;
+			else if (c == '}' || c == ']')
+				depth--;
+			else if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+				continue;
+			if (o)
+				js_put(j, o, k, c);
+		} while (depth || str);
+		return;
+	}
+	/* numbers, true, false, null */
+	while (j->la >= 0 && !strchr(",}] \t\r\n", j->la)) {
+		if (o)
+			js_put(j, o, k, j->la);
+		js_next(j);
+	}
+}
+
+/* JSONDEC$(doc$, path$): the value at path$ ("a.b[2].c") in the JSON
+ * text doc$, or in file "name" for doc$ = "@name": a string unescaped,
+ * a number, true, false and null as their text, an object or an array
+ * as its JSON text, "" if missing.
+ */
+static void x_jsondec(int func)
+{
+	char doc[256], path[64], key[64], o[256];
+	const char *q, *e;
+	struct js j;
+	int n, k = 0, kl;
+	long idx;
+
+	if (!func)
+		err(E_SYNTAX);
+	n = bas_arg_str(doc, sizeof(doc));
+	if (!bas_arg_next())
+		err(E_SYNTAX);
+	bas_arg_str(path, sizeof(path) - 1);
+	path[sizeof(path) - 1] = 0;
+	j.f = NULL;
+	j.p = (const uint8_t *)doc;
+	j.e = j.p + n;
+	if (n && doc[0] == '@') {
+		doc[n] = 0;
+		if (n == 1 || memchr(doc, 0, n))
+			err(E_FNAME);
+		j.f = port_fs_open(doc + 1, "r");
+		if (!j.f)
+			err(E_NOFILE);
+		j.p = j.e = j.buf;
+	}
+	js_next(&j);
+	for (q = path; *q;) {
+		js_ws(&j);
+		if (*q == '[') {
+			for (idx = 0, e = q + 1; is_digit(*e) && idx < 100000; e++)
+				idx = idx * 10 + *e - '0';
+			if (e == q + 1 || *e != ']')
+				js_fail(&j, E_FUNC);
+			q = e + 1;
+			if (j.la != '[')
+				goto missing;
+			js_next(&j);
+			for (;; idx--) {
+				js_ws(&j);
+				if (j.la == ']')
+					goto missing;
+				if (!idx)
+					break;
+				js_skip(&j, NULL, NULL);
+				js_ws(&j);
+				if (j.la != ',')
+					goto missing;
+				js_next(&j);
+			}
+		} else {
+			if (*q == '.')
+				q++;
+			for (e = q; *e && *e != '.' && *e != '['; e++)
+				;
+			if (j.la != '{')
+				goto missing;
+			js_next(&j);
+			for (;;) {
+				js_ws(&j);
+				if (j.la != '"')
+					goto missing;
+				kl = js_str(&j, key, sizeof(key));
+				js_ws(&j);
+				if (j.la != ':')
+					js_fail(&j, E_FUNC);
+				js_next(&j);
+				if (kl == e - q && !memcmp(key, q, kl))
+					break;
+				js_skip(&j, NULL, NULL);
+				js_ws(&j);
+				if (j.la != ',')
+					goto missing;
+				js_next(&j);
+			}
+			q = e;
+		}
+	}
+	js_ws(&j);
+	if (j.la == '"')
+		k = js_str(&j, o, 255);
+	else if (j.la >= 0)
+		js_skip(&j, o, &k);
+missing:
+	if (j.f)
+		port_fs_close(j.f);
+	bas_ret_str(o, k);
+}
+
+/* JSONENC$(s$): s$ quoted and escaped for JSON, in ASCII */
+static void x_jsonenc(int func)
+{
+	static const char hex[] = "0123456789abcdef";
+	char s[256], o[256];
+	unsigned u;
+	int n, i, k = 0, c;
+
+	if (!func)
+		err(E_SYNTAX);
+	n = bas_arg_str(s, sizeof(s));
+	o[k++] = '"';
+	for (i = 0; i < n; i++) {
+		c = (uint8_t)s[i];
+		if (c >= 0x20 && c < 0x7f && c != '"' && c != '\\') {
+			if (k >= 254)
+				err(E_STRLEN);
+			o[k++] = c;
+			continue;
+		}
+		if (c == '"' || c == '\\' || c == '\n' || c == '\r' || c == '\t') {
+			if (k >= 253)
+				err(E_STRLEN);
+			o[k++] = '\\';
+			o[k++] = c == '\n' ? 'n' : c == '\r' ? 'r' : c == '\t' ? 't' : c;
+			continue;
+		}
+#if BAS_CHARSET
+		u = cp_ucs(c);
+#else
+		u = c;
+#endif
+		if (k >= 249)
+			err(E_STRLEN);
+		o[k++] = '\\';
+		o[k++] = 'u';
+		o[k++] = hex[u >> 12];
+		o[k++] = hex[(u >> 8) & 15];
+		o[k++] = hex[(u >> 4) & 15];
+		o[k++] = hex[u & 15];
+	}
+	o[k++] = '"';
+	bas_ret_str(o, k);
+}
+
 #define NET_EXT \
 	{ "LISTEN", x_listen }, { "HTTPRECV", x_httprecv }, { "HTTPSEND", x_httpsend }, \
 	{ "HTTPGET$", x_httpget }, { "HTTPPOST$", x_httppost }, { "HTTPPUT", x_httpput }, \
-	{ "HTTPSTS", x_httpsts }, { "URLENC$", x_urlenc }, { "URLDEC$", x_urldec },
+	{ "HTTPSTS", x_httpsts }, { "URLENC$", x_urlenc }, { "URLDEC$", x_urldec }, \
+	{ "JSONDEC$", x_jsondec }, { "JSONENC$", x_jsonenc },
 
 #endif

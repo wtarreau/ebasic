@@ -389,6 +389,13 @@ LISTEN 23 lets a telnet client take the console from another computer:
 "telnet 192.168.1.20 23" there, then type as here; it gives it back on
 leaving or with SYSTEM. Add a password: LISTEN 23, "secret".
 
+Many web services answer in JSON. JSONDEC$ picks a value out of it,
+from a string or, for answers longer than 255 characters, from a file
+named after "@":
+
+    HTTPRECV "http://host/api/time", "t.json"
+    PRINT JSONDEC$("@t.json", "zone.name")
+
 
 11. Errors
 ----------
@@ -829,6 +836,25 @@ INSTR([start,] s$, t$)                                          function
 INT(x)                                                          function
     Largest integer not above x.
         PRINT INT(2.7); INT(-2.5)       2 -3
+
+JSONDEC$(doc$, path$)                                           function
+    The value at path$ in the JSON text doc$, or in a file when doc$ is
+    "@" followed by its name (for texts longer than a string). path$
+    names the keys from the top, separated with ".", and the elements
+    of arrays with [n] counted from 0; "" is the whole text. A string
+    comes back without its quotes and escapes (UTF-8 and \u converted,
+    '?' for characters outside of the charset), a number, true, false
+    and null as their text, an object or an array as its JSON text
+    (without blanks), which JSONDEC$ can read again. A missing key gives
+    "". A value longer than 255 characters is "String too long".
+        A$ = JSONDEC$("@w.json", "list[0].main.temp")
+        PRINT JSONDEC$("[3, 4]", "[1]")                         4
+
+JSONENC$(s$)                                                    function
+    s$ as a JSON string: within quotes, with \" \\ \n \r \t, and the
+    other characters out of ASCII as \uXXXX, ready to be sent:
+        Q$ = CHR$(34)
+        D$ = "{" + Q$ + "name" + Q$ + ":" + JSONENC$(N$) + "}"
 
 KEY n, s$                                                      statement
 KEY LIST
