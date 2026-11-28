@@ -149,6 +149,7 @@ def main():
         run('RUN "prog"', "from http")
         # JSON: a long reply in a file, a short one in a string
         run('HTTPRECV "%s/oslo.json", "t.json"' % url, "")
+        run('TYPE "t.json"', '"unixtime": 1793463304,')
         run('PRINT JSONDEC$("@t.json", "unixtime"); JSONDEC$("@t.json", "zone.name")',
             "1793463304Europe/Oslo")
         run('PRINT JSONDEC$("@t.json", "days[1]"); JSONDEC$("@t.json", "none"); "|"', "Tue|")

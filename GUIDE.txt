@@ -143,6 +143,7 @@ or edited on a computer. Later, or after a restart:
     RUN "game"      the same, then runs it
     FILES           lists the files ("FILES "*.bas"" with a pattern)
     KILL "old.bas"  deletes a file
+    TYPE "notes.txt"  shows a text file
     NAME "a.bas" AS "b.bas"   renames one
     MERGE "part"    adds the lines of a file to the program in memory
 
@@ -395,6 +396,8 @@ named after "@":
 
     HTTPRECV "http://host/api/time", "t.json"
     PRINT JSONDEC$("@t.json", "zone.name")
+
+TYPE "t.json" shows the whole answer, to see which keys it has.
 
 A few public services answering over plain HTTP (they may change):
 
@@ -1218,6 +1221,13 @@ TROFF, TRON                                                    statement
     Stops / starts tracing: the number of each line executed is printed
     in brackets.
         TRON: RUN
+
+TYPE "file"                                                    statement
+    Shows a text file: its UTF-8 characters converted to the charset,
+    other control characters than tabs and line ends as '.'. ^C stops.
+    Handy to see what a downloaded file holds, e.g. the keys of a JSON
+    answer to pick with JSONDEC$.
+        TYPE "w.json"
 
 URLDEC$(s$)                                                     function
     Decodes %XX codes, and "+" as a space, as found in URLs and forms.

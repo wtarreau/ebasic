@@ -741,7 +741,51 @@ static void st_list(void)
 /* ---- extensions: the core's statements without keyword (the tokens
  * are all taken), then the port's
  */
-#if BAS_XMODEM || BAS_NET
+/* TYPE "name": shows a text file, UTF-8 sequences converted, other
+ * control characters than line ends and tabs as '.', ^C stops
+ */
+static void x_type(int func)
+{
+	char name[FNAME_MAX];
+	struct bfile f;
+	int c, d;
+
+	if (func)
+		err(E_SYNTAX);
+	file_name(name, 0);
+	if (!bas_arg_end())
+		err(E_SYNTAX);
+	f.h = NULL;
+	file_open(&f, name, 'I');
+	line_start();
+	while ((c = file_getc(&f)) >= 0) {
+		if (c == '\n') {
+			out_nl();
+			if (bas_break()) {
+				file_close(&f);
+				LONGJMP(B.jb);
+			}
+			continue;
+		}
+#if BAS_CHARSET && BAS_FILE_UTF8
+		/* UTF-8 when a continuation byte follows, else CP437 */
+		if (c >= 0xc2 && c < 0xf0) {
+			d = file_getc(&f);
+			if (d >= 0)
+				f.pos--;
+			if ((d & 0xc0) == 0x80)
+				c = utf8_in(c, file_getc_v, &f);
+		}
+#endif
+		if (c == '\r')
+			continue;
+		con_putc(c < 0x20 && c != '\t' ? '.' : c);
+	}
+	file_close(&f);
+	line_start();
+	(void)d;
+}
+
 #if BAS_XMODEM
 static void x_xrecv(int func)
 {
@@ -767,6 +811,7 @@ static void x_ysend(int func)
 #endif
 
 static const struct bas_ext core_ext[] = {
+	{ "TYPE", x_type },
 #if BAS_XMODEM
 	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
 #endif
@@ -775,10 +820,6 @@ static const struct bas_ext core_ext[] = {
 #endif
 };
 #define CORE_EXT (int)(sizeof(core_ext) / sizeof(core_ext[0]))
-#else
-static const struct bas_ext core_ext[1];
-#define CORE_EXT 0
-#endif
 
 static int ext_count(void)
 {

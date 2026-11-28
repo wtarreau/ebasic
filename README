@@ -146,6 +146,7 @@ Commands
                         directories (shown with a trailing '/'); FILES
                         "dir" lists a directory, FILES "dir/*.bas" too
   KILL "f"              deletes a file
+  TYPE "f"              shows a text file (UTF-8 converted)
   NAME "old" AS "new"   renames a file
   XRECV ["f"|"dir/"]    receives a file with XMODEM or YMODEM on the
                         serial line, without a name: YMODEM's own
