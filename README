@@ -118,8 +118,8 @@ its character set, detected at startup (before the screen is cleared):
   --------  ----------------------------  -------------------------------
   UTF8      most current terminals        all CP437 characters shown and
                                           typed through UTF-8
-  LATIN1    ISO-8859-1 terminals          accented letters, '?' for the
-                                          others
+  LATIN1    ISO-8859-1 terminals          accented letters, box lines
+                                          as - | +, '?' for the others
   CP437     PC-like terminals (SyncTERM,  bytes sent as they are
             PuTTY in CP437, the Linux
             console with its PC font)

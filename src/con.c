@@ -48,6 +48,29 @@ static void con_raw(const char *s, int n)
 	}
 }
 
+#if BAS_CHARSET
+/* Latin-1 has no box drawing: the lines of forms become '-' and '|',
+ * the corners and crossings '+', other characters '?'
+ */
+static unsigned box_ascii(unsigned u)
+{
+	if (u < 0x2500 || u > 0x257f)
+		return '?';
+	u -= 0x2500;
+	/* single, heavy and dashed straight lines, then the double ones */
+	if (u <= 0x0b || (u >= 0x4c && u <= 0x4f))
+		return u >> 1 & 1 ? '|' : '-';
+	if (u == 0x50 || u == 0x51)
+		return u & 1 ? '|' : '-';
+	/* half lines, then the diagonals */
+	if (u >= 0x74)
+		return u & 1 ? '|' : '-';
+	if (u >= 0x71)
+		return "/\\X"[u - 0x71];
+	return '+';
+}
+#endif
+
 /* characters, transliterated for the terminal */
 static void con_text(const uint8_t *s, int n)
 {
@@ -59,7 +82,7 @@ static void con_text(const uint8_t *s, int n)
 		for (; n--; s++) {
 			u = *s >= ' ' && *s < 0x7f ? *s : *s == 0xff ? '?' : cp_ucs(*s);
 			if (B.charset == CS_LATIN1 && u > 0xff)
-				u = '?';
+				u = box_ascii(u);
 			if (B.charset == CS_LATIN1 || u < 0x80) {
 				buf[0] = u;
 				con_raw(buf, 1);
