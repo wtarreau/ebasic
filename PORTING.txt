@@ -241,6 +241,10 @@ x86) use the console stream, or the one given to bas_serial() when the
 console is not the raw serial line, e.g. lcdcon's which mixes in the
 buttons. A stream whose driver adds CRs (a Unix terminal) handles
 BAS_CTL_BINARY in ctl() to write bytes as they are during the transfer.
+Meanwhile, the console's ctl() is asked for BAS_CTL_LOCAL_KEY every
+50 ms: a byte typed on the device itself (buttons, keyboard), never
+from the serial line, or -1. Ctrl-C there, or a function key typing it,
+cancels the transfer. lcdcon answers it with its key function.
 
 Display and terminal: lcdcon also provides a console writing to the
 stream the keys come from. lcdcon_auto() picks the terminal if it

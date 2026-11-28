@@ -1118,9 +1118,11 @@ YSEND "file"
     Receive a file from the serial line with XMODEM or YMODEM, or send
     one with XMODEM (XSEND) or YMODEM (YSEND): CRC or checksum, 128 or
     1024-byte blocks. Without a file name, XRECV uses the one sent by
-    YMODEM, in the directory given if any. Ctrl-C cancels before the
-    transfer starts; a failed transfer gives "Device I/O Error". Names
-    are used as they are (".bas" is not added). See "Files".
+    YMODEM, in the directory given if any. Ctrl-C on the terminal
+    cancels before the transfer starts, and Ctrl-C on the device's own
+    keys (MENU on the ODROID-GO) at any time; a failed transfer gives
+    "Device I/O Error". Names are used as they are (".bas" is not
+    added). See "Files".
         XRECV "SD:new.bas"
         XRECV "SD:"
         YSEND "data.txt"

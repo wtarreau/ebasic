@@ -22,11 +22,60 @@ static struct bas_stream *xm_line(void)
 	return B.ser ? B.ser : B.con;
 }
 
+/* the console limited to the device's own keys, see local_break() */
+static int local_getch(struct bas_stream *s, int ms)
+{
+	long c;
+
+	(void)ms;
+	return s->ctl(s, BAS_CTL_LOCAL_KEY, &c) < 0 || c < 0 ? BAS_TIMEOUT : (int)c;
+}
+
+/* 1 if Ctrl-C (or a function key typing it) was pressed on the device
+ * itself while the transfer uses another stream: the function keys are
+ * expanded as usual, by the console reading only these keys
+ */
+static int local_break(void)
+{
+	struct bas_stream loc = *B.con, *con = B.con;
+	int c, brk = 0;
+
+	loc.getch = local_getch;
+	B.con = &loc;
+	while ((c = stream_getc(0)) >= 0)
+		if (c == 3)
+			brk = 1;
+	B.con = con;
+	return brk;
+}
+
+/* a byte, BAS_TIMEOUT, or XM_BREAK for Ctrl-C on the device's keys,
+ * polled every 50 ms while waiting
+ */
+#define XM_BREAK (-10)
+
 static int xm_getc(int ms)
 {
+	static unsigned long kms;	/* last poll of the keys */
 	struct bas_stream *s = xm_line();
+	unsigned long now;
+	int c, slice;
 
-	return s->getch(s, ms);
+	if (s == B.con || !B.con->ctl)
+		return s->getch(s, ms);
+	for (;;) {
+		now = port_ms();
+		if (now - kms >= 50) {
+			kms = now;
+			if (local_break())
+				return XM_BREAK;
+		}
+		slice = ms < 50 ? ms : 50;
+		c = s->getch(s, slice);
+		ms -= slice;
+		if (c != BAS_TIMEOUT || ms <= 0)
+			return c;
+	}
 }
 
 static void xm_putc(int c)
@@ -131,7 +180,7 @@ static int xm_body(uint8_t *buf, int size, int crc)
 	for (i = 0; i < size + 1 + crc; i++) {
 		c = xm_getc(1000);
 		if (c < 0)
-			return -1;
+			return c == XM_BREAK ? XM_BREAK : -1;
 		if (i < size)
 			buf[i] = c;
 		else
@@ -210,6 +259,14 @@ static void st_xrecv(void)
 			tries++;
 		}
 		c = xm_getc(got ? 10000 : 3000);
+		/* nothing to skip before the first block: no sender yet */
+		if ((c == 3 || c == XM_BREAK) && !got) {
+			xm_putc(CAN);
+			xm_putc(CAN);
+			goto fail;
+		}
+		if (c == XM_BREAK)
+			goto cancel;
 		if (c < 0) {
 			if (got && ++tries > 10)
 				goto cancel;
@@ -217,8 +274,6 @@ static void st_xrecv(void)
 				xm_putc(NAK);
 			continue;
 		}
-		if (c == 3 && !got)
-			goto cancel;
 		if (c == CAN)
 			goto fail;
 		if (c == EOT)
@@ -229,6 +284,8 @@ static void st_xrecv(void)
 		got = 1;
 		num = xm_getc(1000);
 		c = xm_getc(1000);
+		if (num == XM_BREAK || c == XM_BREAK)
+			goto cancel;
 		if (num < 0 || c < 0 || (num ^ c) != 0xff)
 			goto bad;
 		if (num == (int)((blk - 1) & 0xff) && (blk > 1 || ymodem)) {
@@ -258,7 +315,10 @@ static void st_xrecv(void)
 			n += c;
 			len = 0;
 		}
-		if (xm_body(buf, size, crc))
+		c = xm_body(buf, size, crc);
+		if (c == XM_BREAK)
+			goto cancel;
+		if (c)
 			goto bad;
 		tries = 0;
 		xm_putc(ACK);
@@ -321,7 +381,7 @@ static int xm_wait_req(int s, int sum)
 		c = xm_getc(1000);
 		if (c == 'C' || (sum && c == NAK))
 			return c == 'C';
-		if (c == 3 || c == CAN)
+		if (c == 3 || c == CAN || c == XM_BREAK)
 			return -1;
 	}
 	return -1;
@@ -351,6 +411,8 @@ static int xm_block(unsigned blk, const uint8_t *buf, int size, int crc)
 			return 0;
 		if (c == CAN)
 			return -1;
+		if (c == XM_BREAK)
+			break;
 	}
 	xm_cancel();
 	return -1;
@@ -380,9 +442,13 @@ static long xm_send(void *h, uint8_t *buf, int crc)
 	/* YMODEM receivers often answer the first EOT with a NAK */
 	for (i = 0; i < 10; i++) {
 		xm_putc(EOT);
-		if (xm_getc(5000) == ACK)
+		len = xm_getc(5000);
+		if (len == ACK)
 			return n;
+		if (len == XM_BREAK)
+			break;
 	}
+	xm_cancel();
 	return -1;
 }
 

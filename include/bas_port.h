@@ -21,6 +21,10 @@ enum {
 	BAS_CTL_SET_SPEED,        /* sets speed *val */
 	BAS_CTL_BINARY,           /* *val != 0: bytes written as they are (no
 	                           * "\n" to "\r\n" by a terminal driver) */
+	BAS_CTL_LOCAL_KEY,        /* *val = a byte typed on the device itself
+	                           * (buttons, keyboard), or -1: what is not
+	                           * read from the serial line, for Ctrl-C
+	                           * during transfers on it */
 };
 
 /* stream flags */

@@ -432,11 +432,20 @@ static int lcd_getch(struct bas_stream *s, int to)
 	return c;
 }
 
-/* BAUDRATE applies to the stream the keys come from */
+/* BAUDRATE applies to the stream the keys come from; the keys of the
+ * function alone may be read, without the stream
+ */
 static int lcd_ctl(struct bas_stream *s, int op, long *val)
 {
 	struct lcdcon *l = s->priv;
 
+	if (op == BAS_CTL_LOCAL_KEY) {
+		if (l->kqh != l->kqt)
+			*val = l->kq[l->kqh++ % sizeof(l->kq)];
+		else
+			*val = l->key ? l->key() : -1;
+		return 0;
+	}
 	return l->in && l->in->ctl ? l->in->ctl(l->in, op, val) : -1;
 }
 
