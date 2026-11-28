@@ -17,6 +17,7 @@ int  esp_buttons_key(void);
 void esp_btkb_init(void);
 int  esp_btkb_key(void);
 void esp_btkb_x(int func);
+int  esp_btkb_loaded(void);         /* 0 after BTKEYB UNLOAD */
 
 /* Wi-Fi (net_esp32.c) */
 void esp_wifi_x(int func);

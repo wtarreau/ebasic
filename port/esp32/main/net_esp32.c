@@ -217,6 +217,11 @@ static int wifi_init(void)
 	return 0;
 }
 
+static void out(const char *s)
+{
+	bas_print(s, strlen(s));
+}
+
 /* BASIC error <e>, with the memory left when it is missing */
 static void wifi_fail(int e)
 {
@@ -227,6 +232,10 @@ static void wifi_fail(int e)
 		         (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT) >> 10,
 		         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) >> 10);
 		bas_print(l, strlen(l));
+#if CONFIG_EBASIC_BT_KEYBOARD
+		if (esp_btkb_loaded())
+			out("BTKEYB UNLOAD frees Bluetooth's memory until RESET\n");
+#endif
 	}
 	bas_error(e);
 }
@@ -264,11 +273,6 @@ static void ip_str(char *buf, uint32_t a)
 	esp_ip4_addr_t ip = { a };
 
 	snprintf(buf, 16, IPSTR, IP2STR(&ip));
-}
-
-static void out(const char *s)
-{
-	bas_print(s, strlen(s));
 }
 
 /* waits for the address (20 s, ^C stops), then shows it */

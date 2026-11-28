@@ -453,7 +453,9 @@ With Bluetooth set up (port/esp32/README), a Bluetooth keyboard can type
 instead of the terminal: put it in pairing mode and type BTKEYB (on the
 ODROID-GO, press START, which is F4 and types it, as the line under the
 banner says), then the number shown on the keyboard if asked. It
-reconnects by itself later. BTKEYB "OFF" forgets it.
+reconnects by itself later. BTKEYB DROP forgets it. BTKEYB UNLOAD
+stops Bluetooth until the next RESET, which leaves more memory to
+Wi-Fi (MEM shows the system's memory).
 
 On the ESP32, WIFI CONNECT "network", "key" joins a Wi-Fi network (an
 open one needs no key) and remembers it: WIFI CONNECT alone joins it

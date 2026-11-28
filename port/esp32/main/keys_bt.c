@@ -6,7 +6,9 @@
  * reconnects by itself, at startup or when a key is pressed on it. The
  * keyboard's reports give key positions, turned into the bytes a terminal
  * would send with the US or French layout chosen in menuconfig. Other
- * reports (e.g. a touchpad) are ignored.
+ * reports (e.g. a touchpad) are ignored. BTKEYB DROP forgets the
+ * keyboard, BTKEYB UNLOAD stops Bluetooth until the next reset, giving
+ * its memory (several tens of kB) to Wi-Fi or others.
  *
  * The Bluetooth callbacks run in their own tasks: they only fill a small
  * ring of typed bytes and a few status variables, read by the interpreter.
@@ -22,6 +24,7 @@
 #include "esp_hidh.h"
 #include "esp_random.h"
 #include "esp_timer.h"
+#include "esp_heap_caps.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 #include "basic.h"
@@ -224,6 +227,7 @@ int esp_btkb_key(void)
 #define MAX_FOUND 4
 
 static volatile int bt_ready;          /* the stack is up */
+static int bt_unloaded;                /* by BTKEYB UNLOAD, until reset */
 static esp_hidh_dev_t *volatile kb;    /* the keyboard connected */
 
 /* pairing in progress, reported to BTKEYB */
@@ -425,8 +429,42 @@ static int wait_while(volatile int *flag, int ms)
 	return 1;
 }
 
-/* BTKEYB pairs with the nearest keyboard in pairing mode, BTKEYB OFF
- * forgets it; BTKEYB returns -1 when a keyboard is connected
+/* 1 while Bluetooth holds its memory */
+int esp_btkb_loaded(void)
+{
+	return !bt_unloaded;
+}
+
+/* the whole stack stopped and its memory freed, the controller's static
+ * part too: it cannot start again before a reset
+ */
+static void unload(void)
+{
+	char buf[64];
+	size_t before = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+	int i;
+
+	if (kb)
+		esp_hidh_dev_close(kb);
+	for (i = 0; kb && i < 40; i++)
+		vTaskDelay(pdMS_TO_TICKS(50));
+	bt_ready = 0;
+	bt_unloaded = 1;
+	esp_bt_gap_set_scan_mode(ESP_BT_NON_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
+	esp_hidh_deinit();
+	esp_bluedroid_disable();
+	esp_bluedroid_deinit();
+	esp_bt_controller_disable();
+	esp_bt_controller_deinit();
+	esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
+	snprintf(buf, sizeof(buf), "Bluetooth unloaded until RESET, %u kB freed\r\n",
+	         (unsigned)((heap_caps_get_free_size(MALLOC_CAP_8BIT) - before) >> 10));
+	say(buf);
+}
+
+/* BTKEYB pairs with the nearest keyboard in pairing mode, BTKEYB DROP
+ * forgets it, BTKEYB UNLOAD stops Bluetooth; BTKEYB returns -1 when a
+ * keyboard is connected
  */
 void esp_btkb_x(int func)
 {
@@ -437,17 +475,29 @@ void esp_btkb_x(int func)
 		bas_ret_int(kb ? -1 : 0);
 		return;
 	}
+	if (bt_unloaded) {
+		say("Bluetooth was unloaded, RESET to use it again\r\n");
+		bas_error(68);
+	}
 	/* START may be pressed at once: the stack takes a moment to start */
 	for (i = 0; !bt_ready && i < 100 && !bas_break(); i++)
 		vTaskDelay(pdMS_TO_TICKS(50));
 	if (!bt_ready)
 		bas_error(68);
 	if (!bas_arg_end()) {
-		i = bas_arg_str(buf, sizeof(buf));
-		if (i != 3 || (buf[0] & ~0x20) != 'O' || (buf[1] & ~0x20) != 'F' ||
-		    (buf[2] & ~0x20) != 'F')
+		/* a bare word, or a string as in older programs */
+		if (!bas_arg_word(buf, sizeof(buf))) {
+			bas_arg_str(buf, sizeof(buf));
+			for (i = 0; buf[i]; i++)
+				if (buf[i] >= 'a' && buf[i] <= 'z')
+					buf[i] -= 32;
+		}
+		if (!strcmp(buf, "DROP"))
+			forget();
+		else if (!strcmp(buf, "UNLOAD"))
+			unload();
+		else
 			bas_error(5);
-		forget();
 		return;
 	}
 

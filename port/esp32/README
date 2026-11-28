@@ -87,7 +87,9 @@ Commands of this port
                     PWM; BRIGHTNESS returns the level
     BTKEYB          with a Bluetooth keyboard (see below): pairs with
                     the nearest keyboard in pairing mode
-    BTKEYB "OFF"    forgets it; BTKEYB returns -1 while one is connected
+    BTKEYB DROP     forgets it; BTKEYB returns -1 while one is connected
+    BTKEYB UNLOAD   stops Bluetooth until RESET, freeing its memory
+                    (several tens of kB) e.g. for Wi-Fi
     WIFI CONNECT ssid$ [, key$]  joins a Wi-Fi network (no key: open)
                     and saves it; WIFI CONNECT alone joins the saved one
     WIFI            shows the network and the address
@@ -102,9 +104,10 @@ until WIFI CONNECT (about 50 kB then), and an "autorun" program may
 start with WIFI CONNECT. The network is lost and joined again by
 itself; WIFI tells where it is. Without enough RAM (the ODROID-GO's
 framebuffer and Bluetooth keyboard take most of it), WIFI CONNECT says
-how much is left and fails with "Out of memory"; "sdkconfig.defaults"
-already gives Wi-Fi fewer buffers than ESP-IDF does, and a 4-bit
-framebuffer would leave 38 kB more.
+how much is left and fails with "Out of memory"; BTKEYB UNLOAD then
+gives it Bluetooth's memory. "sdkconfig.defaults" already gives Wi-Fi
+fewer buffers than ESP-IDF does, and a 4-bit framebuffer would leave
+38 kB more.
 
 BAUDRATE changes the speed of UART0 (shown rounded to 10 bauds, as the
 driver reports the speed it obtained, e.g. 115201). PEEK and POKE reach
