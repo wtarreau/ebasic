@@ -753,11 +753,18 @@ static void x_xsend(int func)
 {
 	if (func)
 		err(E_SYNTAX);
-	st_xsend();
+	st_xsend(0);
+}
+
+static void x_ysend(int func)
+{
+	if (func)
+		err(E_SYNTAX);
+	st_xsend(1);
 }
 
 static const struct bas_ext core_ext[] = {
-	{ "XRECV", x_xrecv }, { "XSEND", x_xsend },
+	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
 };
 #define CORE_EXT (int)(sizeof(core_ext) / sizeof(core_ext[0]))
 #else

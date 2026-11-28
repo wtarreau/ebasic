@@ -341,21 +341,24 @@ FOR APPEND adds to the end of an existing file. WRITE # separates the
 values with commas and puts strings in quotes, so that INPUT # can read
 them back separately.
 
-Files go to and from a computer with XMODEM on the serial line, the one
-of the terminal (or the board's serial line when the text is on a
-display). XRECV "name" waits up to a minute for the computer to send a
-file, XSEND "name" sends one; then LOAD it as usual. With lrzsz on the
-computer, picocom runs them with Ctrl-A Ctrl-S (send) and Ctrl-A Ctrl-R
-(receive):
+Files go to and from a computer with XMODEM or YMODEM on the serial
+line, the one of the terminal (or the board's serial line when the text
+is on a display). XRECV waits up to a minute for the computer to send a
+file, with either; XSEND "name" sends one with XMODEM, YSEND "name" with
+YMODEM. Then LOAD it as usual. YMODEM also gives the file's name and
+exact size, so that XRECV alone, or with a directory such as "SD:" or
+"games/", keeps the computer's name. With lrzsz on the computer,
+picocom runs them with Ctrl-A Ctrl-S (send) and Ctrl-A Ctrl-R (receive):
 
-    picocom -b 115200 --send-cmd "sx -vv" --receive-cmd "rx -vv" \
+    picocom -b 115200 --send-cmd "sb -vv" --receive-cmd "rb -vv" \
             /dev/ttyUSB0
 
-    XRECV "SD:game.bas"     then Ctrl-A Ctrl-S and the file name
-    XSEND "scores.txt"      then Ctrl-A Ctrl-R and the file name
+    XRECV "SD:"             then Ctrl-A Ctrl-S and the file name
+    YSEND "scores.txt"      then Ctrl-A Ctrl-R
 
-XMODEM pads the end of files with Ctrl-Z characters (26), which XRECV
-removes: a file really ending with them loses them.
+With XMODEM (sx and rx), XRECV needs a file name. XMODEM pads the end of
+files with Ctrl-Z characters (26), which XRECV removes: a file really
+ending with them loses them, which YMODEM avoids.
 
 
 11. Errors
@@ -1094,14 +1097,18 @@ WRITE #n, items
         WRITE 1, "a, b", 2.5           1,"a, b",2.5
         WRITE #1, NAME$, SCORE
 
-XRECV "file"                                                   statement
+XRECV ["file" | "directory/" | "SD:"]                          statement
 XSEND "file"
-    Receive a file from the serial line, or send one, with XMODEM
-    (CRC or checksum, 128 or 1024-byte blocks). Ctrl-C cancels before
-    the transfer starts; a failed transfer gives "Device I/O Error".
-    The name is used as is (".bas" is not added). See "Files".
+YSEND "file"
+    Receive a file from the serial line with XMODEM or YMODEM, or send
+    one with XMODEM (XSEND) or YMODEM (YSEND): CRC or checksum, 128 or
+    1024-byte blocks. Without a file name, XRECV uses the one sent by
+    YMODEM, in the directory given if any. Ctrl-C cancels before the
+    transfer starts; a failed transfer gives "Device I/O Error". Names
+    are used as they are (".bas" is not added). See "Files".
         XRECV "SD:new.bas"
-        XSEND "data.txt"
+        XRECV "SD:"
+        YSEND "data.txt"
 
 XOR                                                             operator
     True when exactly one side is true; bitwise exclusive OR.

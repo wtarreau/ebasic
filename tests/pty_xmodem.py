@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""XRECV and XSEND against an XMODEM peer written here from the protocol:
-1K and 128-byte blocks with CRC, a corrupted block sent again, the ^Z
-padding removed, a checksum receiver, ^C before the transfer."""
+"""XRECV, XSEND and YSEND against XMODEM and YMODEM peers written here
+from the protocols: 1K and 128-byte blocks with CRC, a corrupted block
+sent again, the ^Z padding removed, a checksum receiver, YMODEM's names
+and exact sizes, ^C before the transfer."""
 import os
 import pty
 import random
@@ -73,6 +74,24 @@ def check(cond, msg):
         raise RuntimeError(msg)
 
 
+def block(t, n, body):
+    """sends a block with a CRC until acknowledged"""
+    c = crc16(body)
+    t.send(bytes([STX if len(body) == 1024 else SOH, n & 0xff, ~n & 0xff]) + body +
+           bytes([c >> 8, c & 0xff]))
+    r = t.getc()
+    check(r == ACK, "block %d answered %d" % (n, r))
+
+
+def ysend(t, name, data):
+    """YMODEM's sender, after the receiver's 'C'"""
+    block(t, 0, (name + b"\0" + str(len(data)).encode() + b" 0").ljust(128, b"\0"))
+    check(t.getc() == ord("C"), "no C after block 0")
+    send_file(t, data, 1024)
+    check(t.getc() == ord("C"), "no C after the file")
+    block(t, 0, bytes(128))
+
+
 def send_file(t, data, size, corrupt=None):
     """the sender's side, after the receiver's 'C'"""
     blocks = [data[i:i + size] for i in range(0, len(data), size)]
@@ -94,12 +113,18 @@ def send_file(t, data, size, corrupt=None):
     check(t.getc() == ACK, "EOT not acknowledged")
 
 
-def recv_file(t, crc):
+def recv_file(t, crc, ymodem=False):
     """the receiver's side: returns the data with its padding"""
     t.send(b"C" if crc else bytes([NAK]))
     data, expect = b"", 1
     while True:
         c = t.getc()
+        if c == EOT and ymodem:
+            # as rb does: the first EOT refused
+            t.send(bytes([NAK]))
+            check(t.getc() == EOT, "EOT not sent again")
+            t.send(bytes([ACK]))
+            return data
         if c == EOT:
             t.send(bytes([ACK]))
             return data
@@ -157,6 +182,49 @@ def main():
         got = recv_file(t, False)
         check(got.rstrip(bytes([SUB])) == data and len(got) == 3072, "sent data differs (sum)")
         t.wait(b"3003 bytes sent")
+        t.wait(b"Ok")
+
+        # YMODEM: the name and exact size given, trailing ^Z kept, without
+        # a name or in a directory
+        ydata = data + bytes([SUB, SUB])
+        t.send(b"XRECV\r")
+        t.wait(b"Ctrl-C cancels")
+        t.wait(b"C")
+        ysend(t, b"dir/y.bin", ydata)
+        t.wait(b"3005 bytes received")
+        check(open(os.path.join(d, "y.bin"), "rb").read() == ydata, "YMODEM data differs")
+        os.mkdir(os.path.join(d, "sub"))
+        t.send(b'XRECV "sub/"\r')
+        t.wait(b"Ctrl-C cancels")
+        t.wait(b"C")
+        ysend(t, b"z.bin", ydata[:100])
+        t.wait(b"100 bytes received")
+        check(open(os.path.join(d, "sub", "z.bin"), "rb").read() == ydata[:100], "sub/z.bin")
+
+        # YSEND: block 0 with the name and size, the batch ended
+        t.send(b'YSEND "y.bin"\r')
+        t.wait(b"Ctrl-C cancels\r\n")
+        t.send(b"C")
+        check(t.read(3) == bytes([SOH, 0, 0xff]), "block 0 header")
+        b0 = t.read(128)
+        hi, lo = t.getc(), t.getc()
+        check(hi << 8 | lo == crc16(b0), "block 0 CRC")
+        check(b0.startswith(b"y.bin\x003005\x00"), "block 0 contents %r" % b0[:20])
+        t.send(bytes([ACK]))
+        got = recv_file(t, True, ymodem=True)
+        check(got[:3005] == ydata and len(got) == 3072, "YSEND data differs")
+        t.send(b"C")
+        check(t.read(3) == bytes([SOH, 0, 0xff]) and t.read(130)[:128] == bytes(128), "end block 0")
+        t.send(bytes([ACK]))
+        t.wait(b"3005 bytes sent")
+        t.wait(b"Ok")
+
+        # XMODEM gives no name to XRECV without one
+        t.send(b"XRECV\r")
+        t.wait(b"Ctrl-C cancels")
+        t.wait(b"C")
+        t.send(bytes([SOH, 1, 0xfe]) + bytes(128) + b"\0\0")
+        t.wait(b"Bad file name")
         t.wait(b"Ok")
 
         # ^C before the transfer, a missing file
