@@ -396,6 +396,25 @@ named after "@":
     HTTPRECV "http://host/api/time", "t.json"
     PRINT JSONDEC$("@t.json", "zone.name")
 
+A few public services answering over plain HTTP (they may change):
+
+    ' the time, in milliseconds since 1970
+    T$ = HTTPGET$("http://public-api.siyukatu.com/time.json")
+    PRINT JSONDEC$(T$, "time")
+
+    ' the weather at a latitude and a longitude (here Oslo)
+    U$ = "http://api.open-meteo.com/v1/forecast?latitude=59.91"
+    U$ = U$ + "&longitude=10.75&current=temperature_2m,wind_speed_10m"
+    HTTPRECV U$, "w.json"
+    T$ = JSONDEC$("@w.json", "current.temperature_2m")
+    PRINT T$; JSONDEC$("@w.json", "current_units.temperature_2m")
+
+    ' where the network connects from: city, time zone, coordinates
+    HTTPRECV "http://ip-api.com/json/", "ip.json"
+    C$ = JSONDEC$("@ip.json", "city")
+    PRINT C$; " "; JSONDEC$("@ip.json", "timezone")
+    PRINT JSONDEC$("@ip.json", "lat"); " "; JSONDEC$("@ip.json", "lon")
+
 
 11. Errors
 ----------
@@ -845,7 +864,8 @@ JSONDEC$(doc$, path$)                                           function
     comes back without its quotes and escapes (UTF-8 and \u converted,
     '?' for characters outside of the charset), a number, true, false
     and null as their text, an object or an array as its JSON text
-    (without blanks), which JSONDEC$ can read again. A missing key gives
+    (without blanks, its strings as received), which JSONDEC$ can read
+    again. A missing key gives
     "". A value longer than 255 characters is "String too long".
         A$ = JSONDEC$("@w.json", "list[0].main.temp")
         PRINT JSONDEC$("[3, 4]", "[1]")                         4
