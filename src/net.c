@@ -9,7 +9,7 @@
  *   HTTPGET$(url$)              GET, returns the body
  *   HTTPPOST$(url$, data$)      POST a form, returns the body
  *   HTTPPUT url$, data$         PUT a string
- *   HTTP                        status of the last request (200, 404...)
+ *   HTTPSTS                     status of the last request (200, 404...)
  *   URLENC$(s$), URLDEC$(s$)    %XX encoding for URLs and forms
  *
  * A client is accepted while the console waits for a line in direct mode:
@@ -29,7 +29,7 @@ static struct {
 	struct bas_stream s;       /* the console over the session */
 	struct bas_stream *local;  /* the console before it */
 	int lsn, h, http;          /* listener, session, request: -1 if none */
-	int port, serve, status;   /* serve: bas_listen(); status: HTTP's */
+	int port, serve, status;   /* serve: bas_listen(); status: HTTPSTS */
 	void *f;                   /* file of HTTPRECV/HTTPSEND */
 	uint8_t buf[64], pos, len, ts, dead;
 	uint8_t last, tsaved;      /* the client typed last; tstate valid */
@@ -538,7 +538,7 @@ static void http_request(const char *method, const char *url, const char *type, 
 
 /* the status line and the headers: returns the Content-Length, or -1.
  * A status other than 2xx is an error: 404 "File not found", 401 and 403
- * "Permission Denied", others "Device I/O Error" (HTTP gives it).
+ * "Permission Denied", others "Device I/O Error" (HTTPSTS gives it).
  */
 static long http_reply(void)
 {
@@ -749,7 +749,7 @@ static void x_httpsend(int func)
 	http_close();
 }
 
-static void x_http(int func)
+static void x_httpsts(int func)
 {
 	if (!func)
 		err(E_SYNTAX);
@@ -811,6 +811,6 @@ static void x_urldec(int func)
 #define NET_EXT \
 	{ "LISTEN", x_listen }, { "HTTPRECV", x_httprecv }, { "HTTPSEND", x_httpsend }, \
 	{ "HTTPGET$", x_httpget }, { "HTTPPOST$", x_httppost }, { "HTTPPUT", x_httpput }, \
-	{ "HTTP", x_http }, { "URLENC$", x_urlenc }, { "URLDEC$", x_urldec },
+	{ "HTTPSTS", x_httpsts }, { "URLENC$", x_urlenc }, { "URLDEC$", x_urldec },
 
 #endif

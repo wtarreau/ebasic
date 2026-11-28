@@ -252,7 +252,7 @@ Meanwhile, the console's ctl() is asked for BAS_CTL_LOCAL_KEY every
 from the serial line, or -1. Ctrl-C there, or a function key typing it,
 cancels the transfer. lcdcon answers it with its key function.
 
-LISTEN, HTTPRECV, HTTPSEND, HTTPPUT, HTTPGET$, HTTPPOST$, HTTP, URLENC$
+LISTEN, HTTPRECV, HTTPSEND, HTTPPUT, HTTPGET$, HTTPPOST$, HTTPSTS, URLENC$
 and URLDEC$ come with BAS_NET (src/net.c, about 7 kB on x86). The port
 gives TCP connections, as small integer handles, in "include/bas_port.h":
 port_tcp_connect(host, port) resolves the host if it can,

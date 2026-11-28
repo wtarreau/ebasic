@@ -813,7 +813,7 @@ static void help_name(const char *s)
 /* 1 for the core's extensions used in expressions */
 static int core_func(const char *name)
 {
-	return name[strlen(name) - 1] == '$' || !strcmp(name, "HTTP");
+	return name[strlen(name) - 1] == '$' || !strcmp(name, "HTTPSTS");
 }
 
 static void st_help(void)

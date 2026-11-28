@@ -747,15 +747,6 @@ HEX$(n)                                                         function
     n written in hexadecimal.
         PRINT HEX$(255)         FF
 
-HTTP                                                            function
-    The HTTP status of the last request made by HTTPRECV, HTTPSEND,
-    HTTPPUT, HTTPGET$ or HTTPPOST$: 200 when it worked, 404 when the
-    server has no such file, 0 when no answer came. A status other than
-    2xx is also an error: 404 "File not found", 401 and 403 "Permission
-    Denied", others "Device I/O Error". No connection gives "Device
-    unavailable", 10 seconds without data "Device Timeout".
-        HTTPPUT "http://host/kv/a", "1": PRINT HTTP     201
-
 HTTPGET$(url$)                                                  function
     The page at url$ (GET), up to 255 characters ("String too long"
     beyond). Only "http://host[:port]/path" URLs are allowed.
@@ -779,6 +770,15 @@ HTTPRECV url$ [, "file" | "directory/" | "SD:"]                statement
 HTTPSEND url$, "file"                                          statement
     Uploads a file to url$ (PUT); the server must accept PUT.
         HTTPSEND "http://host/up/scores.txt", "scores.txt"
+
+HTTPSTS                                                         function
+    The HTTP status of the last request made by HTTPRECV, HTTPSEND,
+    HTTPPUT, HTTPGET$ or HTTPPOST$: 200 when it worked, 404 when the
+    server has no such file, 0 when no answer came. A status other than
+    2xx is also an error: 404 "File not found", 401 and 403 "Permission
+    Denied", others "Device I/O Error". No connection gives "Device
+    unavailable", 10 seconds without data "Device Timeout".
+        HTTPPUT "http://host/kv/a", "1": PRINT HTTPSTS  201
 
 IF condition THEN statements | n [ELSE statements | n]         statement
 IF condition GOTO n [ELSE ...]

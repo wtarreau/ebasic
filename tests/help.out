@@ -13,7 +13,7 @@ WRITE     XRECV     XSEND     YSEND
 Functions:
 ABS       ASC       ATN       CDBL      CHR$      CINT      COS       CSNG
 CSRLIN    EOF       ERL       ERR       EXP       FIX       FRE       HEX$
-HTTP      HTTPGET$  HTTPPOST$ INKEY$    INPUT$    INSTR     INT       LEFT$
+HTTPGET$  HTTPPOST$ HTTPSTS   INKEY$    INPUT$    INSTR     INT       LEFT$
 LEN       LOF       LOG       MID$      OCT$      PEEK      POINT     POS
 RIGHT$    RND       SGN       SIN       SPACE$    SQR       STR$      STRING$
 TAN       TIMER     URLDEC$   URLENC$   VAL

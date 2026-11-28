@@ -259,7 +259,7 @@ Functions
               it does not wrap), FRE(x) (free bytes, FRE("")
               compacts the strings first), POS(x), CSRLIN, PEEK(addr),
               ERR, ERL, EOF(f), LOF(f)
-  network     HTTPGET$(url$), HTTPPOST$(url$, data$), HTTP (status of
+  network     HTTPGET$(url$), HTTPPOST$(url$, data$), HTTPSTS (status of
               the last request), URLENC$(s$), URLDEC$(s$); see Network
 
 RND or RND(x) returns a number in [0, 1); x < 0 reseeds, x = 0 repeats the
@@ -349,7 +349,7 @@ redirections, and serve the console over telnet:
     T$ = HTTPGET$("http://host/temp?id=" + URLENC$(ID$))
     R$ = HTTPPOST$("http://host/form", "name=" + URLENC$(N$))
     HTTPPUT "http://host/kv/score", STR$(S)
-    PRINT HTTP                                   ' 200, 404...
+    PRINT HTTPSTS                                ' 200, 404...
     LISTEN 23, "secret"                          ' then telnet to port 23
 
 HTTPRECV writes to the name given, or under the URL's own name (in the

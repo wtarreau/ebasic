@@ -116,7 +116,7 @@ def main():
             t.wait(expect.encode(), timeout)
             t.wait(b"Ok")
 
-        run('A$ = HTTPGET$("%s/hello.txt"): PRINT A$; HTTP' % url, "hello 200")
+        run('A$ = HTTPGET$("%s/hello.txt"): PRINT A$; HTTPSTS' % url, "hello 200")
         run('PRINT HTTPGET$("%s/noclen")' % url, "until close")
         run('HTTPRECV "%s/prog.bas"' % url, "")
         run('RUN "prog"', "from http")
@@ -125,7 +125,7 @@ def main():
         check(os.path.exists(os.path.join(d, "sub", "prog.bas")), "HTTPRECV into a directory")
         with open(os.path.join(d, "data.bin"), "wb") as f:
             f.write(bytes(range(256)) * 10)
-        run('HTTPSEND "%s/up/data.bin", "data.bin": PRINT HTTP' % url, "201")
+        run('HTTPSEND "%s/up/data.bin", "data.bin": PRINT HTTPSTS' % url, "201")
         check(STORE.get("/up/data.bin") == bytes(range(256)) * 10, "HTTPSEND data")
         check(STORE.get("/up/data.bin:host") == url[7:].encode(), "Host header")
         run('HTTPPUT "%s/kv/a", "value 1"' % url, "")
@@ -138,7 +138,7 @@ def main():
 
         # errors
         run('PRINT HTTPGET$("%s/none")' % url, "File not found")
-        run('PRINT HTTP', "404")
+        run('PRINT HTTPSTS', "404")
         run('PRINT HTTPGET$("%s/secret")' % url, "Permission Denied")
         run('PRINT HTTPGET$("%s/big")' % url, "String too long")
         run('HTTPRECV "%s/none", "keep.txt"' % url, "File not found")
