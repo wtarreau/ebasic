@@ -108,10 +108,17 @@ static void con_nl(void)
 	con_raw(&"\r\n"[!crlf], 1 + crlf);
 }
 
-/* ESC [ a ; b <c> */
+/* ESC [ a ; b <c>; the rows of positions (H) and of the scrolling
+ * region (r) are ours, below those of a terminal taller than BAS_ROWS
+ */
 static void con_csi(int a, int b, int c)
 {
 	char buf[16], *p = buf;
+
+	if (c == 'H' || c == 'r')
+		a += B.top;
+	if (c == 'r')
+		b += B.top;
 
 	*p++ = 27;
 	*p++ = '[';
@@ -162,7 +169,8 @@ static void scr_clear(void)
 {
 	memset(B.scr, ' ', sizeof(B.scr));
 	memset(B.cont, 0, sizeof(B.cont));
-	con_esc("\x1b[H\x1b[J");
+	con_csi(1, 1, 'H');
+	con_esc("\x1b[J");
 	B.cx = B.cy = 0;
 }
 
@@ -784,7 +792,8 @@ static int con_line(void)
 			ed_clear(1);
 			break;
 		case 12:     /* ^L */
-			con_esc("\x1b[H\x1b[J");
+			con_csi(1, 1, 'H');
+	con_esc("\x1b[J");
 			redraw(0, 0, B.rows - 1);
 			break;
 		case '\t':
@@ -848,7 +857,9 @@ static void con_setup(void)
 			con_esc("\r\x1b[K");
 	}
 #endif
+	/* a taller terminal: its last rows, where prompts usually are */
 	B.rows = r < BAS_ROWS ? r : BAS_ROWS;
+	B.top = r - B.rows < 256 ? r - B.rows : 0;
 	B.cols = c < BAS_COLS ? c : BAS_COLS;
 	con_csi(1, B.rows, 'r');
 	if (!B.noclr) {
@@ -883,7 +894,7 @@ static void con_restore(void)
 static void con_init(void)
 {
 	B.tty = !!(B.con->flags & BAS_STREAM_TTY);
-	B.cx = B.cy = B.escp = B.noclr = 0;
+	B.cx = B.cy = B.escp = B.noclr = B.top = 0;
 #if BAS_CHARSET
 	B.charset = B.con->flags & BAS_STREAM_CP437 ? CS_CP437 : CS_UTF8;
 #endif
@@ -895,7 +906,7 @@ static void con_init(void)
 /* what bas_console_switch() saves of a console */
 struct con_state {
 	struct bas_stream *con;
-	uint8_t tty, cx, cy, cols, rows, charset;
+	uint8_t tty, cx, cy, cols, rows, top, charset;
 	uint8_t cont[BAS_ROWS];
 	uint8_t scr[BAS_ROWS * BAS_COLS];
 };
@@ -920,6 +931,7 @@ void bas_console_switch(struct bas_stream *con, void *save, const void *restore)
 		s->cy = B.cy;
 		s->cols = B.cols;
 		s->rows = B.rows;
+		s->top = B.top;
 		s->charset = B.charset;
 		memcpy(s->cont, B.cont, sizeof(s->cont));
 		memcpy(s->scr, B.scr, sizeof(s->scr));
@@ -931,6 +943,7 @@ void bas_console_switch(struct bas_stream *con, void *save, const void *restore)
 		B.cy = r->cy;
 		B.cols = r->cols;
 		B.rows = r->rows;
+		B.top = r->top;
 		B.charset = r->charset;
 		memcpy(B.cont, r->cont, sizeof(B.cont));
 		memcpy(B.scr, r->scr, sizeof(B.scr));

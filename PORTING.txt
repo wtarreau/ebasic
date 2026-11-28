@@ -139,7 +139,8 @@ Set these with "-D..." or in a header named by
   option             default  meaning
   -----------------  -------  -------------------------------------------
   "BAS_COLS"         80       largest screen kept by the editor; the
-  "BAS_ROWS"         25       shadow screen takes COLS x ROWS bytes
+  "BAS_ROWS"         25       shadow screen takes COLS x ROWS bytes;
+                              a taller terminal uses its last rows
   "BAS_VSTACK"       24       expression value stack (8 bytes each)
   "BAS_CSTACK"       20       FOR/GOSUB/WHILE nesting (24 bytes each)
   "BAS_DEPTH"        16       nested sub-expressions and FN calls

@@ -211,6 +211,7 @@ struct bas {
 	/* console */
 	struct bas_stream *con;
 	uint8_t tty, cx, cy, cols, rows, ins, in_row, in_col;
+	uint8_t top;     /* terminal rows above ours (taller than BAS_ROWS) */
 	uint8_t tx, ty;                  /* terminal's cursor if ty != 0xff */
 	uint8_t olen, ka_len, autoon, escp, inpart;
 	uint8_t charset;                 /* CS_*: terminal's character set */
