@@ -366,6 +366,8 @@ static void x_listen(int func)
 	*pw = 0;
 	if (bas_arg_next())
 		bas_arg_str(pw, sizeof(pw));
+	if (!bas_arg_end())
+		err(E_SYNTAX);
 	N.lsn = port_tcp_listen(port);
 	if (N.lsn < 0)
 		err(E_NODEV);
@@ -654,6 +656,9 @@ static void x_httpput(int func)
 	if (!bas_arg_next())
 		err(E_SYNTAX);
 	n = bas_arg_str(data, sizeof(data));
+	/* a typo is told before the transfer, not after */
+	if (!bas_arg_end())
+		err(E_SYNTAX);
 	http_request("PUT", url, "application/octet-stream", n);
 	http_write(data, n);
 	http_reply();
@@ -678,6 +683,8 @@ static void x_httprecv(int func)
 	*name = 0;
 	if (bas_arg_next())
 		file_name(name, 0);
+	if (!bas_arg_end())
+		err(E_SYNTAX);
 	nl = strlen(name);
 	if (!nl || name[nl - 1] == '/' || name[nl - 1] == ':') {
 		e = strchr(url, '?');
@@ -726,6 +733,8 @@ static void x_httpsend(int func)
 	if (!bas_arg_next())
 		err(E_SYNTAX);
 	file_name(name, 0);
+	if (!bas_arg_end())
+		err(E_SYNTAX);
 	need(1024);
 	http_close();
 	N.f = port_fs_open(name, "r");

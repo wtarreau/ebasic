@@ -150,6 +150,12 @@ def main():
         run('PRINT HTTPGET$("http://127.0.0.1:%d/")' % closed, "Device unavailable")
         run('PRINT HTTPGET$("ftp://host/x")', "Bad file name")
         run('HTTPSEND "%s/x", "missing.bin"' % url, "File not found")
+        # a missing comma is told before anything is transferred
+        n = len(STORE)
+        run('HTTPRECV "%s/hello.txt" "x/"' % url, "Syntax error")
+        check(not os.path.exists(os.path.join(d, "hello.txt")), "HTTPRECV ran before the syntax error")
+        run('HTTPPUT "%s/kv/b" "v"' % url, "Syntax error")
+        check(len(STORE) == n, "HTTPPUT ran before the syntax error")
 
         # LISTEN with a password: a wrong one, then the right one
         s = socket.socket()
