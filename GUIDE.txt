@@ -385,6 +385,21 @@ computer; HELP lists them under "Port:", and the documentation of the
 machine describes them. BAUDRATE changes the speed of a serial terminal,
 PEEK and POKE read and write the memory where the machine allows it.
 
+On machines with a display and a serial port, the text goes to one of
+them, the keys being accepted from both. It starts on the serial
+terminal if one is connected, else on the display. CONSOLE "LCD" moves
+it to the display and CONSOLE "SERIAL" back to the terminal, without
+clearing either, so that a program can write on the display, with
+LOCATE to choose where, while the terminal stays for typing:
+
+    10 CONSOLE "LCD": CLS
+    20 LOCATE 15, 15: PRINT "Hello"
+    30 CONSOLE "SERIAL"
+
+CONSOLE returns 1 while the text is on the display. When coming back
+to a screen, the text continues where it was; on a screen used for the
+first time, it starts on the last row.
+
 
 13. Limits
 ----------

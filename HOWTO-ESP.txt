@@ -82,8 +82,9 @@ Serial/JTAG port of the C3/S3/C6), the SD card wiring and board presets:
               on GPIO4 off)
   ODROID-GO   its display as the screen (text and graphics), its
               buttons as keys, the SD card on SPI (MOSI 23, MISO 19,
-              SCK 18, CS 22); programs are still typed on a terminal
-              connected to its USB port, which shows nothing
+              SCK 18, CS 22); the text goes to the terminal on its
+              USB port when one is open at startup, else to the
+              display, and CONSOLE "LCD" / CONSOLE "SERIAL" move it
 
 2.4. Flashing
 

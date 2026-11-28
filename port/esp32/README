@@ -48,6 +48,9 @@ Commands of this port
     PIN n, v        drives GPIO n to level v (0 or not 0)
     PIN(n)          reads GPIO n (also the level of a driven pin)
     RESET           restarts the board
+    CONSOLE "LCD"   with a display: the text goes to the display, or
+    CONSOLE "SERIAL"  to the UART terminal; CONSOLE returns 1 while on
+                    the display
 
 BAUDRATE changes the speed of UART0 (shown rounded to 10 bauds, as the
 driver reports the speed it obtained, e.g. 115201). PEEK and POKE reach
@@ -110,8 +113,14 @@ Board presets:
               cross, CHR$(13) for A, " " for B. The table is in
               main/keys_odroid.c.
 
-With a display, the text and the graphics are drawn on it, the UART
-being only used for the keys: a terminal shows nothing. If the picture
+With a display, the graphics are drawn on it, and the text either on
+it or on the UART terminal, the keys being accepted from both. At
+startup, the text goes to the terminal if one answers a cursor
+position query within 300 ms, else to the display (which then shows
+how to bring it there). CONSOLE "LCD" and CONSOLE "SERIAL" move it,
+without clearing either screen: a program can write on the display,
+placing the text with LOCATE, and come back to the terminal. If the
+picture
 is mirrored, upside down or red and blue are swapped, change the LCD
 MADCTL value: 0x20 swaps rows and columns (the landscape mode), then
 0x40 flips the picture vertically and 0x80 horizontally, and 0x08

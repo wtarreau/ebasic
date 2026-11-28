@@ -416,6 +416,7 @@ static void x_reset(int func)
 static const struct bas_ext wio_ext[] = {
 	{ "PIN", x_pin },
 	{ "RESET", x_reset },
+	{ "CONSOLE", lcdcon_x_console },
 };
 
 /* ---- startup ---- */
@@ -439,8 +440,11 @@ void setup(void)
 	tft.begin();
 	tft.setRotation(3);
 	tft.fillScreen(TFT_BLACK);
-	if (fbuf)
-		con = lcdcon_init(&lcd, fbuf, LCD_W, LCD_H, &usb, buttons_key);
+	if (fbuf) {
+		lcdcon_init(&lcd, fbuf, LCD_W, LCD_H, &usb, buttons_key);
+		/* on the USB terminal if one is open, else on the LCD */
+		con = lcdcon_auto(&lcd, 500);
+	}
 
 	arena = malloc(WIO_MEMORY);
 	flash_mount();

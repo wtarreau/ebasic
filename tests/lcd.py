@@ -115,3 +115,20 @@ check('scrolling', lines, [
     'Ok',
     'LOCATE 3, 25: PRINT "here"; CSRLIN; POS(',
     '0)'])
+
+# CONSOLE moves the text to the input stream (here not a terminal, so
+# lines end with \n there) and back, the LCD keeping what it showed
+lines, colors = run(b'PRINT "one"\rCONSOLE "SERIAL"\r'
+                    b'PRINT "two"; CONSOLE\nCONSOLE "lcd"\n'
+                    b'PRINT "three"; CONSOLE\r')
+check('console', lines, [
+    '32501 Bytes free',
+    'Ok',
+    'PRINT "one"',
+    'one',
+    'Ok',
+    'CONSOLE "SERIAL"',
+    'Ok',
+    'PRINT "three"; CONSOLE',
+    'three 1',
+    'Ok'])

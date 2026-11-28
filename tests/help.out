@@ -20,6 +20,6 @@ AND       APPEND    AS        ELSE      EQV       FN        IMP       MOD
 NOT       OR        OUTPUT    SPC       STEP      TAB       THEN      TO
 USING     XOR
 Port:
-PIN       MILLIS    SHELL
+PIN       MILLIS    SHELL     CONSOLE
 Ok
 [exit 0]

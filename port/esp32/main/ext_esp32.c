@@ -9,8 +9,12 @@
 #include <stdint.h>
 #include "driver/gpio.h"
 #include "esp_system.h"
+#include "sdkconfig.h"
 #include "basic.h"
 #include "port_esp32.h"
+#if CONFIG_EBASIC_LCD_ILI9341
+#include "lcdcon.h"
+#endif
 
 static uint64_t outputs;	/* pins driven by PIN n, v */
 
@@ -60,6 +64,9 @@ static void x_reset(int func)
 static const struct bas_ext esp_ext[] = {
 	{ "PIN", x_pin },
 	{ "RESET", x_reset },
+#if CONFIG_EBASIC_LCD_ILI9341
+	{ "CONSOLE", lcdcon_x_console },
+#endif
 };
 
 void esp_ext_register(void)

@@ -3,10 +3,12 @@ ebasic for the Wio Terminal
 
 The Wio Terminal (Seeed Studio, ATSAMD51P19 at 120 MHz, 192 kB of RAM)
 has a 320x240 LCD, a 5-way switch, three buttons, a 4 MB QSPI flash and
-a microSD slot. ebasic uses the LCD as its screen, with the text and the
-graphics statements drawn on it; the keys come from the buttons and from
-a terminal on the USB port, which is still needed to type programs and
-shows nothing.
+a microSD slot. ebasic draws the graphics on the LCD, and the text on
+it or on a terminal connected to the USB port, the keys being accepted
+from the buttons and from the terminal. At startup, the text goes to
+the terminal if one is open (it answers a cursor position query within
+500 ms), else to the LCD. CONSOLE "LCD" and CONSOLE "SERIAL" move it
+without clearing either screen.
 
 Files: plain names are on the QSPI flash, names starting with "SD:" on
 the card, both FAT (the flash is formatted the first time). The card is
@@ -102,6 +104,9 @@ Extensions
                 and header pins) to level v (0 or not 0)
     PIN(n)      reads pin n
     RESET       restarts the board
+    CONSOLE "LCD", CONSOLE "SERIAL"
+                moves the text to the LCD or to the USB terminal;
+                CONSOLE returns 1 while on the LCD
 
 PEEK reads the RAM and the internal flash, POKE writes the RAM.
 BAUDRATE has no effect on the USB port ("Illegal function call").

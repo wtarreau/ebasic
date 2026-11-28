@@ -106,7 +106,9 @@ static struct bas_stream con = {
 #if CONFIG_EBASIC_LCD_ILI9341
 static struct lcdcon lcd;
 
-/* the display becomes the console, the keys still come from <con> */
+/* the display or the UART terminal becomes the console, the keys come
+ * from both
+ */
 static struct bas_stream *lcd_console(void **fb)
 {
 	*fb = heap_caps_malloc(BAS_GFX_BPP == 4 ? 320 * 240 / 2 : 320 * 240,
@@ -119,9 +121,12 @@ static struct bas_stream *lcd_console(void **fb)
 	}
 #if CONFIG_EBASIC_BUTTONS_ODROID_GO
 	if (esp_buttons_init() == 0)
-		return lcdcon_init(&lcd, *fb, 320, 240, &con, esp_buttons_key);
+		lcdcon_init(&lcd, *fb, 320, 240, &con, esp_buttons_key);
+	else
 #endif
-	return lcdcon_init(&lcd, *fb, 320, 240, &con, NULL);
+		lcdcon_init(&lcd, *fb, 320, 240, &con, NULL);
+	/* on the terminal if one is connected, else on the display */
+	return lcdcon_auto(&lcd, 300);
 }
 #endif
 

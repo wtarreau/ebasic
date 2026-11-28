@@ -232,6 +232,12 @@ its lcdkeys_next() is the key function given to lcdcon_init(). See the
 ODROID-GO (port/esp32/main/keys_odroid.c) and Wio Terminal
 (port/wio/ebasic/port_wio.cpp) ports.
 
+Display and terminal: lcdcon also provides a console writing to the
+stream the keys come from. lcdcon_auto() picks the terminal if it
+answers a cursor position query, and lcdcon_x_console, registered as
+"CONSOLE", moves the text between both with bas_console_switch(), which
+keeps the screen editor's copy of each screen instead of clearing it.
+
 Arduino: a sketch cannot include files outside of its directory by
 relative paths, since the tools copy it elsewhere. port/wio/Makefile
 gives arduino-cli the include paths through build properties, and the

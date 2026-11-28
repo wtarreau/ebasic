@@ -13,6 +13,9 @@
  */
 #include "compat.h"
 #include "basic.h"
+#if BAS_GRAPHICS
+#include "lcdcon.h"
+#endif
 #include "port_unix.h"
 
 static unsigned char pins[32];
@@ -113,6 +116,9 @@ static const struct bas_ext unix_ext[] = {
 	{ "PIN", x_pin },
 	{ "MILLIS", x_millis },
 	{ "SHELL", x_shell },
+#if BAS_GRAPHICS
+	{ "CONSOLE", lcdcon_x_console },   /* with -L */
+#endif
 };
 
 void unix_ext_register(void)

@@ -11,6 +11,12 @@
  *   bas_init(arena, size, lcdcon_init(&lcd, fb, 320, 240, &uart, NULL));
  *   bas_gfx(fb, 320, 240);
  *
+ * The text may also go to the stream the keys come from, a serial
+ * terminal, the keys of both sources being always accepted: CONSOLE
+ * "SERIAL" and CONSOLE "LCD" move it without clearing either screen
+ * (register lcdcon_x_console as "CONSOLE"), and lcdcon_auto() starts on
+ * the terminal if one answers.
+ *
  * Build option: LCD_FONT_H, the height of the 8-pixel wide font, 8 (the
  * default: 40x30 characters on 320x240) or 16 (40x15, more readable on
  * large pixels). BAS_ROWS and BAS_COLS must allow the resulting size.
@@ -29,7 +35,8 @@ extern "C" {
 #endif
 
 struct lcdcon {
-	struct bas_stream s;             /* the console given to the interpreter */
+	struct bas_stream s;             /* the console drawn on the LCD */
+	struct bas_stream t;             /* or on <in>, with the same keys */
 	struct bas_stream *in;           /* keys from there, may be NULL */
 	int (*key)(void);                /* or from there: byte, <0 if none */
 	uint8_t *fb;
@@ -42,10 +49,32 @@ struct lcdcon {
 	uint8_t rlen, rpos;
 	uint8_t under[16];               /* pixels under the cursor */
 	int dx0, dy0, dx1, dy1;          /* changed area, empty if dx0 > dx1 */
+	uint8_t on_lcd, saved[2];        /* console used, state saved: */
+	uint8_t state[2][BAS_CON_STATE]; /* [0] terminal, [1] LCD */
 };
 
+/* returns the LCD console, the text being drawn on <fb> of <w> x <h>
+ * pixels; keys from <in> and from <key> (a byte, <0 if none), each may
+ * be NULL
+ */
 struct bas_stream *lcdcon_init(struct lcdcon *l, void *fb, int w, int h,
                                struct bas_stream *in, int (*key)(void));
+
+/* the console to give to bas_init(): on the terminal if it answers a
+ * cursor position query within <ms> ms (a note is written on the LCD),
+ * else on the LCD
+ */
+struct bas_stream *lcdcon_auto(struct lcdcon *l, int ms);
+
+/* moves the text to the LCD (lcd != 0) or to the terminal; <0 if no
+ * terminal
+ */
+int lcdcon_select(struct lcdcon *l, int lcd);
+
+/* CONSOLE "LCD" | "SERIAL" (also "UART", "USB"); CONSOLE() returns 1
+ * when the text is on the LCD
+ */
+void lcdcon_x_console(int func);
 
 #ifdef __cplusplus
 }
