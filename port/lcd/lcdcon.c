@@ -243,6 +243,8 @@ static void csi(struct lcdcon *l, int c)
 	}
 }
 
+static void sample_keys(struct lcdcon *l);
+
 static int lcd_write(struct bas_stream *s, const void *buf, int len)
 {
 	struct lcdcon *l = s->priv;
@@ -308,6 +310,7 @@ static int lcd_write(struct bas_stream *s, const void *buf, int len)
 		}
 	}
 	flush(l);
+	sample_keys(l);
 	return len;
 }
 
@@ -342,15 +345,44 @@ static void cursor(struct lcdcon *l, int on)
 	flush(l);
 }
 
+/* The function is only read when keys are asked for: while a program
+ * prints, the interpreter looks for ^C every 50 ms at best, and a short
+ * press of a button could be missed. So it is also read while writing,
+ * every 20 ms, the bytes being kept until asked for (^C replacing the
+ * last one when full).
+ */
+static void sample_keys(struct lcdcon *l)
+{
+	unsigned long now = port_ms();
+	int c;
+
+	if (!l->key || now - l->kms < 20)
+		return;
+	l->kms = now;
+	while ((c = l->key()) >= 0) {
+		if ((uint8_t)(l->kqt - l->kqh) < sizeof(l->kq))
+			l->kq[l->kqt++ % sizeof(l->kq)] = c;
+		else if (c == 3)
+			l->kq[(l->kqt - 1) % sizeof(l->kq)] = c;
+	}
+}
+
 /* a key from the stream or the function, waiting at most <to> ms */
 static int get_key(struct lcdcon *l, int to)
 {
 	unsigned long end = port_ms() + to;
 	int c, slice;
 
+	if (l->kqh != l->kqt)
+		return l->kq[l->kqh++ % sizeof(l->kq)];
 	for (;;) {
-		if (l->key && (c = l->key()) >= 0)
+		if (l->key && (c = l->key()) >= 0) {
+			l->kms = port_ms();
 			return c;
+		}
+		/* no wait: the stream is still read */
+		if (!to)
+			return l->in ? l->in->getch(l->in, 0) : BAS_TIMEOUT;
 		slice = to < 0 ? 20 : (int)(end - port_ms());
 		if (slice <= 0)
 			return BAS_TIMEOUT;
@@ -418,7 +450,9 @@ static int term_write(struct bas_stream *s, const void *buf, int len)
 {
 	struct lcdcon *l = s->priv;
 
-	return l->in->write(l->in, buf, len);
+	len = l->in->write(l->in, buf, len);
+	sample_keys(l);
+	return len;
 }
 
 static struct lcdcon *lcd_main;   /* the one CONSOLE acts on */

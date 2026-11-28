@@ -132,3 +132,16 @@ check('console', lines, [
     'PRINT "three"; CONSOLE',
     'three 1',
     'Ok'])
+
+# ^C typed on the key stream stops a running program
+lines, colors = run(b'10 GOTO 10\rRUN\r\x03PRINT "after"\r')
+check('break', lines, [
+    '32501 Bytes free',
+    'Ok',
+    '10 GOTO 10',
+    'RUN',
+    'Break',
+    'Ok',
+    'PRINT "after"',
+    'after',
+    'Ok'])

@@ -49,6 +49,8 @@ struct lcdcon {
 	uint8_t rlen, rpos;
 	uint8_t under[16];               /* pixels under the cursor */
 	int dx0, dy0, dx1, dy1;          /* changed area, empty if dx0 > dx1 */
+	uint8_t kq[16], kqh, kqt;        /* keys read while writing */
+	unsigned long kms;               /* when <key> was last read */
 	uint8_t on_lcd, saved[2];        /* console used, state saved: */
 	uint8_t state[2][BAS_CON_STATE]; /* [0] terminal, [1] LCD */
 };
