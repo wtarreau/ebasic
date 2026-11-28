@@ -135,6 +135,8 @@ int esp_lcd_init(void *fb)
 		return -1;
 	}
 	fbuf = fb;
+	/* the pins may start in another function (GPIO14 is JTAG's MTMS) */
+	gpio_reset_pin(CONFIG_EBASIC_LCD_DC);
 	gpio_set_direction(CONFIG_EBASIC_LCD_DC, GPIO_MODE_OUTPUT);
 	while (p < init_seq + sizeof(init_seq)) {
 		int n = p[1] & 0x7f;
@@ -145,6 +147,7 @@ int esp_lcd_init(void *fb)
 		p += 2 + n;
 	}
 #if CONFIG_EBASIC_LCD_BL >= 0
+	gpio_reset_pin(CONFIG_EBASIC_LCD_BL);
 	gpio_set_direction(CONFIG_EBASIC_LCD_BL, GPIO_MODE_OUTPUT);
 	gpio_set_level(CONFIG_EBASIC_LCD_BL, 1);
 #endif

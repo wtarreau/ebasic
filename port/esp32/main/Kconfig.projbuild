@@ -157,14 +157,14 @@ config EBASIC_LCD_MHZ
 	default 40
 config EBASIC_LCD_MADCTL
 	hex "LCD memory access control (orientation, RGB/BGR)"
-	default 0xa8 if EBASIC_BOARD_ODROID_GO
+	default 0xe8 if EBASIC_BOARD_ODROID_GO
 	default 0x28
 	help
 	  The ILI9341's MADCTL register: 0x20 swaps rows and columns (the
-	  landscape mode, required), 0x40 mirrors horizontally, 0x80
-	  vertically, 0x08 selects BGR panels. Try 0xe8, 0x28 or 0x68 if
-	  the picture is mirrored or upside down, remove 0x08 if red and
-	  blue are swapped.
+	  landscape mode, required); then 0x40 flips the picture
+	  vertically and 0x80 horizontally; 0x08 selects BGR panels.
+	  Toggle 0x40 if it is upside down, 0x80 if mirrored, 0x08 if
+	  red and blue are swapped.
 
 choice EBASIC_LCD_FONT
 	prompt "Font"

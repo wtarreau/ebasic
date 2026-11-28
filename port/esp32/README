@@ -80,7 +80,7 @@ Configuration ("idf.py menuconfig", menu "ebasic")
   display                 none      ILI9341 320x240 on SPI
   LCD CS, DC, backlight   5, 21     backlight -1 (none), 14 on ODROID-GO
   LCD SPI clock           40 MHz
-  LCD MADCTL              0x28      orientation and RGB/BGR order (0xa8
+  LCD MADCTL              0x28      orientation and RGB/BGR order (0xe8
                                     on ODROID-GO), see below
   font                    8x8       40x30 characters, or 8x16 (40x15)
   bits per pixel          8         256 colors (76.8 kB of RAM), or 4:
@@ -113,9 +113,9 @@ Board presets:
 With a display, the text and the graphics are drawn on it, the UART
 being only used for the keys: a terminal shows nothing. If the picture
 is mirrored, upside down or red and blue are swapped, change the LCD
-MADCTL value (0x20 swaps rows and columns, the landscape mode; 0x40
-mirrors horizontally, 0x80 vertically; 0x08 selects BGR panels): try
-0xe8, 0x28 or 0x68. When the display cannot be set up (no memory, SPI
+MADCTL value: 0x20 swaps rows and columns (the landscape mode), then
+0x40 flips the picture vertically and 0x80 horizontally, and 0x08
+selects BGR panels. When the display cannot be set up (no memory, SPI
 error), the console stays on the UART, which prints "No display".
 
 In QEMU, which has no display nor ADC, the buttons' ADC reads never
