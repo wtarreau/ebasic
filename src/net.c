@@ -685,21 +685,21 @@ static unsigned long xfer_t0;
 
 static void xfer_dots(long n, long total)
 {
-	static long next;
+	static long dots;
 
 	if (n < 0) {
-		next = 0;
+		dots = 0;
 		xfer_t0 = port_ms();
 		return;
 	}
 	if (in_prog() || (total >= 0 && total < 65536))
 		return;
-	while (n >= next && (total < 0 || next <= total)) {
-		if (next) {
-			outc('.');
-			con_flush();
-		}
-		next += total >= 0 ? total / 32 + 1 : 32768;
+	/* dot k when n reaches k/32 of the total */
+	while (total < 0 ? n >= (dots + 1) * 32768 :
+	       dots < 32 && n >= (long)((long long)total * (dots + 1) / 32)) {
+		outc('.');
+		con_flush();
+		dots++;
 	}
 }
 
