@@ -195,8 +195,10 @@ config EBASIC_BUTTONS_ODROID_GO
 	default y if EBASIC_BOARD_ODROID_GO
 	depends on IDF_TARGET_ESP32 && EBASIC_LCD_ILI9341
 	help
-	  The cross gives the arrow keys, A Enter, B space, SELECT Esc,
-	  START Tab, MENU Ctrl-C (break) and VOLUME backspace.
+	  The cross gives the arrow keys, A Enter, B space. MENU, VOLUME,
+	  SELECT and START are the function keys F1 to F4, typing Ctrl-C
+	  (break), backspace, Esc and BTKEYB (or Tab without Bluetooth
+	  keyboard) unless changed with KEY.
 
 config EBASIC_BT_KEYBOARD
 	bool "Bluetooth keyboard"

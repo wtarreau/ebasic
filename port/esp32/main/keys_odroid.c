@@ -4,7 +4,9 @@
  * on two ADC inputs (GPIO34 left/right, GPIO35 up/down), the other
  * buttons on GPIOs, all active low. They are polled by the LCD console
  * every 20 ms; a key pressed gives the bytes a terminal would send, the
- * cross repeating while held (see ../../lcd/lcdkeys.c).
+ * cross repeating while held (see ../../lcd/lcdkeys.c). MENU, VOLUME,
+ * SELECT and START are the function keys F1 to F4, whose text is set by
+ * main.c and changed with KEY.
  */
 #include "driver/gpio.h"
 #include "esp_adc/adc_oneshot.h"
@@ -21,8 +23,8 @@ enum { B_UP, B_DOWN, B_LEFT, B_RIGHT, B_A, B_B, B_SELECT, B_START, B_MENU, B_VOL
 static const char *const keys_map[B_NUM] = {
 	"\x1b[A", "\x1b[B", "\x1b[D", "\x1b[C",    /* the cross: arrows */
 	"\r", " ",                                 /* A: Enter, B: space */
-	"\x1b", "\t",                              /* SELECT: Esc, START: Tab */
-	"\x03", "\x08",                            /* MENU: break, VOLUME: backspace */
+	"\x1bOR", "\x1bOS",                        /* SELECT: F3, START: F4 */
+	"\x1bOP", "\x1bOQ",                        /* MENU: F1, VOLUME: F2 */
 };
 
 static const int8_t pins[B_NUM] = { -1, -1, -1, -1, 32, 33, 27, 39, 13, 0 };

@@ -182,6 +182,19 @@ static void basic_task(void *arg)
 #endif
 	(void)fb;
 	esp_ext_register();
+#if CONFIG_EBASIC_BUTTONS_ODROID_GO
+	/* MENU, VOLUME, SELECT and START send F1 to F4: break, backspace and
+	 * Esc as before, START pairs a Bluetooth keyboard if there is one
+	 */
+	bas_key_set(1, "\x03");
+	bas_key_set(2, "\x08");
+	bas_key_set(3, "\x1b");
+#if CONFIG_EBASIC_BT_KEYBOARD
+	bas_key_set(4, "BTKEYB\r");
+#else
+	bas_key_set(4, "\t");
+#endif
+#endif
 #if CONFIG_EBASIC_BT_KEYBOARD
 	/* in the background: it takes a while and the console is ready */
 	if (fb)

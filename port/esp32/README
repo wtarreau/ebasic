@@ -132,18 +132,21 @@ Board presets:
   ODROID-GO   The display is the screen: ILI9341 on SPI (MOSI 23, SCK
               18, CS 5, DC 21, backlight 14), sharing the bus with the
               SD card (MISO 19, CS 22). The keys come from its USB port
-              (UART0, a terminal is still needed to type programs) and
-              from the buttons:
+              (UART0), from a Bluetooth keyboard (see below) and from
+              the buttons:
                   cross        arrow keys (repeat when held)
                   A            Enter
                   B            space
-                  SELECT       Esc
-                  START        Tab
-                  MENU         Ctrl-C (break)
-                  VOLUME       backspace
-              INKEY$ returns CHR$(0)+"H", "P", "K" or "M" for the
-              cross, CHR$(13) for A, " " for B. The table is in
-              main/keys_odroid.c.
+                  MENU         F1: Ctrl-C (break)
+                  VOLUME       F2: backspace
+                  SELECT       F3: Esc
+                  START        F4: BTKEYB and Enter (pairs a Bluetooth
+                               keyboard), Tab without Bluetooth
+              KEY n, s$ changes what F1 to F4 type, e.g. KEY 4, "RUN"
+              + CHR$(13); KEY n, "" makes INKEY$ return CHR$(0) and
+              ";" to ">" for them. INKEY$ returns CHR$(0)+"H", "P", "K"
+              or "M" for the cross, CHR$(13) for A, " " for B. The table
+              is in main/keys_odroid.c, the defaults in main/main.c.
 
 With a display, the graphics are drawn on it, and the text either on
 it or on the UART terminal, the keys being accepted from both. At

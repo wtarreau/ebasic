@@ -89,6 +89,12 @@ static const char comma_shift[] = "<";
 _Static_assert(sizeof(row) / sizeof(row[0]) == ROW_LAST - ROW_FIRST + 1, "row");
 _Static_assert(sizeof(letters) == 27, "letters");
 
+/* usages 0x3a to 0x43: F1 to F10, with the text set by KEY */
+static const char *const fkeys[] = {
+	"\x1bOP", "\x1bOQ", "\x1bOR", "\x1bOS", "\x1b[15~", "\x1b[17~",
+	"\x1b[18~", "\x1b[19~", "\x1b[20~", "\x1b[21~",
+};
+
 /* usages 0x49 to 0x52: the editing keys and arrows */
 static const char *const edit[] = {
 	"\x1b[2~", "\x1b[H", "\x1b[5~", "\x1b[3~", "\x1b[F", "\x1b[6~",
@@ -131,6 +137,8 @@ static const char *key_str(int u, int mod, int caps)
 			return k->a;
 		return shift ? k->s : k->n;
 	}
+	if (u >= 0x3a && u <= 0x43)
+		return fkeys[u - 0x3a];
 	if (u >= 0x49 && u <= 0x52)
 		return edit[u - 0x49];
 	if (u >= 0x54 && u <= 0x63) {
