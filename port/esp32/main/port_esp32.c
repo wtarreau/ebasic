@@ -34,6 +34,9 @@
 #endif
 #include "basic.h"
 #include "port_esp32.h"
+#if !CONFIG_IDF_TARGET_ESP8266
+#include "espux_ramfs.h"
+#endif
 
 /* the ESP32's SD/MMC host has fixed pins, which a display may use (the
  * ESP8266 SDK has neither of them, nor soc_caps.h)
@@ -178,7 +181,7 @@ int esp_fs_init(void)
 		.format_if_mount_failed = true,
 	};
 
-	esp_ramfs_init();
+	ux_ramfs_mount("/ram");	/* "RAM:", espux's RAM disk */
 	return esp_vfs_littlefs_register(&conf) == ESP_OK ? 0 : -1;
 #endif
 }

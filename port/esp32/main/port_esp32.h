@@ -19,9 +19,6 @@ int  esp_btkb_key(void);
 void esp_btkb_x(int func);
 int  esp_btkb_loaded(void);         /* 0 after BTKEYB UNLOAD */
 
-/* the RAM disk, "RAM:name" (ramfs_esp32.c, not on ESP8266) */
-int  esp_ramfs_init(void);
-void esp_ramfs_usage(int *files, long *bytes);
 
 /* GPIO, ADC, PWM, I2C... over espux (hw_esp32.c; PWM and I2C not on
  * ESP8266)

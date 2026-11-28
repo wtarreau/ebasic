@@ -66,11 +66,11 @@ long names and directories, those starting with "RAM:" on a RAM disk:
     FILES "SD:*.txt"
     HTTPRECV url$, "RAM:w.json" RAM disk
 
-The RAM disk (main/ramfs_esp32.c) holds up to 16 files of up to 32
-characters, without directories, lost at restart. It suits temporary
-files such as HTTP answers, which need not wear the flash out. The data
-is in PSRAM when there is some, else in the heap; MEM shows how much the
-files take. Not on ESP8266.
+The RAM disk (espux's, src/ramfs_esp.c there) holds up to 16 files of
+up to 32 characters, without directories, lost at restart. It suits
+temporary files such as HTTP answers, which need not wear the flash out.
+The data is in PSRAM when there is some, else in the heap; MEM shows how
+much the files take. Not on ESP8266.
 
 The card is mounted when first used, and again after an I/O error or
 when its first sector, read again before an access (at most every
@@ -309,7 +309,6 @@ Files of the port
     main/hw_esp32.c      PULSE, COUNT, DHT, ADC, PWM and I2C, as in
                          esp32shell
     main/net_esp32.c     WIFI, and TCP for LISTEN and HTTP (lwIP)
-    main/ramfs_esp32.c   the RAM disk, "RAM:", a VFS on /ram
     main/Kconfig.projbuild  the "ebasic" configuration menu
 
 The LCD console itself (text drawn on the framebuffer, CP437 fonts) is

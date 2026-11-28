@@ -17,6 +17,9 @@
 #include "sdkconfig.h"
 #include "basic.h"
 #include "port_esp32.h"
+#if !CONFIG_IDF_TARGET_ESP8266
+#include "espux_ramfs.h"
+#endif
 #if CONFIG_EBASIC_LCD_ILI9341
 #include "lcdcon.h"
 #endif
@@ -86,7 +89,7 @@ static void x_mem(int func)
 		long bytes;
 		int files;
 
-		esp_ramfs_usage(&files, &bytes);
+		ux_ramfs_usage(&files, &bytes, NULL);
 		snprintf(l, sizeof(l), "%-7s%4ld kB in %d file%s\n", "RAM:", (bytes + 1023) >> 10,
 		         files, files == 1 ? "" : "s");
 		bas_print(l, strlen(l));
