@@ -1267,6 +1267,69 @@ static void st_color(void)
 	con_color(f, b);
 }
 
+/* KEY n, s$ sets the text of function key n, KEY LIST shows them as
+ * KEY statements; KEY ON and KEY OFF are accepted (GW-BASIC's line of
+ * the keys at the bottom of the screen is not shown)
+ */
+static void st_key(void)
+{
+	const char *s;
+	unsigned len;
+	uint8_t *p;
+	int n, q;
+
+	if (accept(T_ON))
+		return;
+	if ((*B.tp & ~0x20) == 'O' && (B.tp[1] & ~0x20) == 'F' &&
+	    (B.tp[2] & ~0x20) == 'F' && !is_alnum(B.tp[3])) {
+		B.tp += 3;
+		return;
+	}
+	if (accept(T_LIST)) {
+		for (n = 1; n <= 10; n++) {
+			out_str("KEY ");
+			out_uint(n);
+			out_str(", ");
+			s = B.fkey[n - 1];
+			if (!*s)
+				out_str("\"\"");
+			/* "text" and CHR$(n) pieces joined with '+' */
+			for (q = 0; *s; s++) {
+				if (*s >= ' ' && *s != '"' && *s != 127) {
+					if (!q && s != B.fkey[n - 1])
+						outc('+');
+					if (!q)
+						outc('"');
+					q = 1;
+					outc(*s);
+					continue;
+				}
+				if (q)
+					outc('"');
+				if (s != B.fkey[n - 1])
+					outc('+');
+				q = 0;
+				out_str("CHR$(");
+				out_uint((uint8_t)*s);
+				outc(')');
+			}
+			if (q)
+				outc('"');
+			out_nl();
+		}
+		return;
+	}
+	n = eval_range(1, 10);
+	expect(',');
+	expr();
+	p = top_str(&len);
+	if (len > sizeof(B.fkey[0]) - 1)
+		len = sizeof(B.fkey[0]) - 1;
+	memcpy(B.fkey[n - 1], p, len);
+	B.fkey[n - 1][len] = 0;
+	B.sp--;
+}
+
 static void st_locate(void)
 {
 	int r = B.cy + 1, c = B.cx + 1;
@@ -1451,6 +1514,9 @@ static void statement(int c)
 		break;
 	case T_LOCATE:
 		st_locate();
+		break;
+	case T_KEY:
+		st_key();
 		break;
 	case T_COLOR:
 		st_color();
@@ -1781,6 +1847,7 @@ int bas_init(void *arena, unsigned int size, struct bas_stream *con)
 	gfx_palette_reset();
 #endif
 	bas_console(con);
+	fkey_init();
 	prog_new();
 	return 0;
 }

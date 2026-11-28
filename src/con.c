@@ -264,19 +264,111 @@ static void con_color(int f, int b)
 
 /* ---- input ---- */
 
-/* a byte from the console, keys typed while running first */
-static int raw_getc(int timeout)
+/* ---- function keys: KEY n, "text" ---- */
+
+/* the defaults of GW-BASIC, but FILES on F6 (no printer) */
+static const char fkey_def[] =
+	"LIST \0RUN\r\0LOAD\"\0SAVE\"\0CONT\r\0FILES\r\0TRON\r\0TROFF\r\0"
+	"KEY \0SCREEN 0,0,0\r";
+
+void bas_key_set(int n, const char *s)
+{
+	if (n >= 1 && n <= 10) {
+		strncpy(B.fkey[n - 1], s, sizeof(B.fkey[0]) - 1);
+		B.fkey[n - 1][sizeof(B.fkey[0]) - 1] = 0;
+	}
+}
+
+static void fkey_init(void)
+{
+	const char *s = fkey_def;
+	int n;
+
+	for (n = 1; n <= 10; n++, s += strlen(s) + 1)
+		bas_key_set(n, s);
+}
+
+static int stream_getc(int timeout);
+
+/* after an Esc from the stream: the function key sequences of xterm (ESC
+ * O P to S, ESC [ 1 1 ~ to 2 1 ~) and of the Linux console (ESC [ [ A to
+ * E) start the key's text; other bytes are put back, and so is a key
+ * without text, which con_key() then returns as K_F1...
+ */
+static int fkey_seq(void)
+{
+	int c, d, f = 0, n = 0;
+
+	c = B.con->getch(B.con, 20);
+	if (c < 0)
+		return 27;
+	B.pb[n++] = c;
+	if (c == 'O' || c == '[') {
+		d = B.con->getch(B.con, 20);
+		if (d >= 0)
+			B.pb[n++] = d;
+		if (c == 'O' && d >= 'P' && d <= 'S')
+			f = d - 'P' + 1;
+		else if (c == '[' && d == '[') {
+			d = B.con->getch(B.con, 20);
+			if (d >= 0)
+				B.pb[n++] = d;
+			if (d >= 'A' && d <= 'E')
+				f = d - 'A' + 1;
+		} else if (c == '[' && (d == '1' || d == '2')) {
+			c = d - '0';
+			d = B.con->getch(B.con, 20);
+			if (d >= 0)
+				B.pb[n++] = d;
+			if (is_digit(d)) {
+				c = c * 10 + d - '0';
+				d = B.con->getch(B.con, 20);
+				if (d >= 0)
+					B.pb[n++] = d;
+				if (d == '~')
+					f = c >= 11 && c <= 15 ? c - 10 : c >= 17 && c <= 21 ? c - 11 : 0;
+			}
+		}
+	}
+	if (f && B.fkey[f - 1][0]) {
+		B.fx = B.fkey[f - 1];
+		return stream_getc(0);
+	}
+	B.pb_len = n;
+	return 27;
+}
+
+/* a byte from the console stream, function keys expanded */
+static int stream_getc(int timeout)
 {
 	int c;
 
+	if (B.fx) {
+		c = (uint8_t)*B.fx++;
+		if (!*B.fx)
+			B.fx = NULL;
+		return c;
+	}
+	if (B.pb_len) {
+		c = B.pb[0];
+		memmove(B.pb, B.pb + 1, --B.pb_len);
+		return c;
+	}
+	c = B.con->getch(B.con, timeout);
+	return c == 27 ? fkey_seq() : c;
+}
+
+/* a byte from the console, keys typed while running first */
+static int raw_getc(int timeout)
+{
 	if (B.ka_len) {
-		c = B.ka[0];
+		int c = B.ka[0];
+
 		memmove(B.ka, B.ka + 1, --B.ka_len);
 		return c;
 	}
 	con_flush();
-	c = B.con->getch(B.con, timeout);
-	return c;
+	return stream_getc(timeout);
 }
 
 #if BAS_CHARSET
@@ -332,6 +424,8 @@ static int con_key(int timeout)
 		case 'D': return K_LEFT;
 		case 'H': return K_HOME;
 		case 'F': return K_END;
+		case 'P': case 'Q': case 'R': case 'S':
+			return K_F1 + c - 'P';
 		case '~':
 			switch (n) {
 			case 1: case 7: return K_HOME;
@@ -339,6 +433,8 @@ static int con_key(int timeout)
 			case 2: return K_INS;
 			case 3: return K_DEL;
 			}
+			if (n >= 11 && n <= 21 && n != 16)
+				return K_F1 + n - (n < 16 ? 11 : 12);
 		}
 		if (timeout >= 0)
 			return BAS_TIMEOUT;
@@ -386,7 +482,7 @@ static int poll_break(void)
 	port_yield();
 	con_flush();
 	/* when full, the rest waits in the stream */
-	while (B.ka_len < sizeof(B.ka) && (c = B.con->getch(B.con, 0)) >= 0) {
+	while (B.ka_len < sizeof(B.ka) && (c = stream_getc(0)) >= 0) {
 		if (c == 3) {
 			B.ka_len = 0;
 			return 1;

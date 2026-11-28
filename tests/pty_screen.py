@@ -281,6 +281,30 @@ def main():
     t.wait("Break in 10")
     t.wait("Ok")
 
+    # function keys type their text: F2 is RUN and Enter (xterm's ESC O Q)
+    t.send("\x15CLS\rNEW\r10 PRINT \"ran\"\r")
+    t.send("\x1bOQ")
+    t.wait("ran")
+    # a key set to CHR$(3) stops a program reading INKEY$, as ^C does
+    t.send("\x15CLS\rKEY 1, CHR$(3)\r10 K$ = INKEY$: GOTO 10\rRUN\r")
+    time.sleep(0.3)
+    t.send("\x1bOP")
+    t.wait("Break in 10")
+    # without text, INKEY$ returns CHR$(0) and the scan code (F5 is 63),
+    # and Esc alone is still CHR$(27)
+    t.send("\x15CLS\rNEW\rKEY 5, \"\"\r")
+    t.send("10 K$ = INKEY$: IF K$ = \"\" THEN 10\r")
+    t.send("20 PRINT ASC(K$); LEN(K$); ASC(MID$(K$, LEN(K$)))\r30 GOTO 10\rRUN\r")
+    time.sleep(0.3)
+    t.send("\x1b[15~")
+    t.wait(" 0  2  63")
+    t.send("\x1b")
+    t.wait(" 27  1  27")
+    t.send("\x03")
+    t.wait("Break")
+    t.wait("Ok")
+    t.send("\x15CLS\rNEW\rKEY 1, \"LIST \": KEY 5, \"CONT\" + CHR$(13)\r")
+
     # a syntax error shows the line for editing
     t.send("\x15CLS\r10 PRINT 1 +\rRUN\r")
     t.wait("Syntax error in 10")

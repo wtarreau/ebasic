@@ -478,7 +478,7 @@ static void func(int f)
 			a &= 0xff;
 		else if (a >= K_UP) {
 			buf[n++] = 0;
-			a = "HPMKGORS"[a - K_UP];
+			a = "HPMKGORS;<=>?@ABCD"[a - K_UP];
 		}
 		if (a >= 0)
 			buf[n++] = a;

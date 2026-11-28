@@ -31,6 +31,12 @@ void bas_console(struct bas_stream *con);
 #define BAS_CON_STATE (BAS_ROWS * (BAS_COLS + 1) + 16)
 void bas_console_switch(struct bas_stream *con, void *save, const void *restore);
 
+/* sets the text typed by function key n (1 to 10), as KEY n, s$ does:
+ * a port may change the defaults after bas_init(), e.g. for its buttons
+ * sending F1 to F4 (ESC O P to ESC O S)
+ */
+void bas_key_set(int n, const char *s);
+
 /* replaces the program with <len> bytes of program text */
 int  bas_load(const char *text, int len);
 

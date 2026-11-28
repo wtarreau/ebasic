@@ -218,6 +218,7 @@ Statements
   ON ERROR GOTO n, RESUME [0 | NEXT | n], ERROR n
   END, STOP, REM, '
   CLS, LOCATE [row][, col], COLOR [fg][, bg] (alone: default), BEEP
+  KEY n, s$, KEY LIST   function keys (GW-BASIC defaults, F6 is FILES)
   SLEEP [seconds]       fractions allowed; waits for a key without argument
   POKE addr, byte
   OPEN, CLOSE, PRINT #, WRITE #, INPUT #, LINE INPUT # (see Files)
@@ -241,7 +242,8 @@ Functions
   strings     LEN ASC VAL LEFT$ RIGHT$ MID$ CHR$ STR$ HEX$ OCT$ SPACE$
               STRING$(n, c|s$) INSTR([start,] s$, t$)
   input       INKEY$ (arrows give CHR$(0) + "H", "P", "K" or "M" as on
-              PC), INPUT$(n[, #f])
+              PC, function keys without text CHR$(0) + ";" to "D"),
+              INPUT$(n[, #f])
   system      TIMER (seconds since midnight when started, UTC on Unix;
               it does not wrap), FRE(x) (free bytes, FRE("")
               compacts the strings first), POS(x), CSRLIN, PEEK(addr),

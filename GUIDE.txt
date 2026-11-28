@@ -697,7 +697,8 @@ IMP                                                             operator
 
 INKEY$                                                          function
     The key pressed, without waiting, or "" if none. Arrows give CHR$(0)
-    followed by "H", "P", "K" or "M".
+    followed by "H", "P", "K" or "M". A function key gives its text (see
+    KEY), or CHR$(0) followed by ";" (F1) to "D" (F10) if it has none.
         10 K$ = INKEY$: IF K$ = "" THEN 10
         20 PRINT "you pressed "; K$
 
@@ -725,6 +726,18 @@ INSTR([start,] s$, t$)                                          function
 INT(x)                                                          function
     Largest integer not above x.
         PRINT INT(2.7); INT(-2.5)       2 -3
+
+KEY n, s$                                                      statement
+KEY LIST
+    Sets the text typed by function key n (1 to 10, up to 15
+    characters), CHR$(13) standing for Enter. KEY LIST shows them as
+    KEY statements. The defaults are those of GW-BASIC (F1 "LIST ", F2
+    "RUN" and Enter...), but F6 types FILES; the ODROID-GO's buttons set
+    their own (port/esp32/README). KEY ON and KEY OFF are accepted and do
+    nothing: the line of the keys at the bottom of the screen is not
+    shown.
+        KEY 2, "RUN" + CHR$(13)
+        KEY 1, CHR$(3)         F1 now stops the program, as Ctrl-C
 
 KILL "file"                                                    statement
     Deletes a file (".bas" is not added).

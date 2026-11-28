@@ -3,12 +3,12 @@ Statements:
 AUTO      BAUDRATE  BEEP      CHARSET   CIRCLE    CLEAR     CLOSE     CLS
 COLOR     CONT      DATA      DEF       DEFDBL    DEFINT    DEFSNG    DEFSTR
 DELETE    DIM       DRAW      EDIT      END       ERASE     ERROR     FILES
-FOR       GOSUB     GOTO      HELP      IF        INPUT     KILL      LET
-LINE      LIST      LOAD      LOCATE    MERGE     MID$      NAME      NEW
-NEXT      ON        OPEN      PAINT     PALETTE   POKE      PRESET    PRINT
-PSET      RANDOMIZE READ      REM       RENUM     RESTORE   RESUME    RETURN
-RUN       SAVE      SCREEN    SLEEP     STOP      SWAP      SYSTEM    TROFF
-TRON      WEND      WHILE     WRITE
+FOR       GOSUB     GOTO      HELP      IF        INPUT     KEY       KILL
+LET       LINE      LIST      LOAD      LOCATE    MERGE     MID$      NAME
+NEW       NEXT      ON        OPEN      PAINT     PALETTE   POKE      PRESET
+PRINT     PSET      RANDOMIZE READ      REM       RENUM     RESTORE   RESUME
+RETURN    RUN       SAVE      SCREEN    SLEEP     STOP      SWAP      SYSTEM
+TROFF     TRON      WEND      WHILE     WRITE
 Functions:
 ABS       ASC       ATN       CDBL      CHR$      CINT      COS       CSNG
 CSRLIN    EOF       ERL       ERR       EXP       FIX       FRE       HEX$

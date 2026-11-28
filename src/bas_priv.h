@@ -110,7 +110,7 @@ struct val { union slot v; uint8_t t; };
 	X(DEFINT, "DEFINt") X(DEFSNG, "DEFSNg") X(DEFDBL, "DEFDBl") \
 	X(DEFSTR, "DEFSTr") X(LINE, "LINe") X(WRITE, "WRITe") X(SLEEP, "SLEEp") \
 	X(MIDS, "MID$") X(HELP, "HELp") X(BAUDRATE, "BAUDRATe")\
-	X(CHARSET, "CHARSEt") KW_GFX(X) \
+	X(CHARSET, "CHARSEt") X(KEY, "KEy") KW_GFX(X) \
 	/* not statements */ \
 	X(ELSE, "ELSe") X(THEN, "THEn") X(TO, "To") X(STEP, "STEp") \
 	X(FN, "Fn") X(USING, "USINg") X(AS, "As") X(OUTPUT, "OUTPUt") \
@@ -165,7 +165,8 @@ struct bfile {
 enum { CS_CP437, CS_LATIN1, CS_UTF8 };
 
 /* keys returned by con_key() besides bytes */
-enum { K_UP = 256, K_DOWN, K_RIGHT, K_LEFT, K_HOME, K_END, K_INS, K_DEL };
+enum { K_UP = 256, K_DOWN, K_RIGHT, K_LEFT, K_HOME, K_END, K_INS, K_DEL,
+       K_F1 };   /* to K_F1 + 9: function keys without text */
 /* a typed character whose CP437 code is that of a control key (e.g. the
  * card suits, 3 to 6) is returned with this flag, to tell it from ^C...
  */
@@ -209,6 +210,9 @@ struct bas {
 	unsigned long brk_ms;
 	uint8_t obuf[64];                /* output buffer */
 	uint8_t ka[16];                  /* keys typed while running */
+	uint8_t pb[4], pb_len;           /* bytes read after an Esc, put back */
+	const char *fx;                  /* rest of a function key's text */
+	char fkey[10][16];               /* KEY n, "text" */
 	uint8_t scr[BAS_ROWS * BAS_COLS];
 	uint8_t cont[BAS_ROWS];          /* row continues the previous one */
 	char lbuf[LINE_MAX + 1];         /* typed line */
