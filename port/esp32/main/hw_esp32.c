@@ -104,6 +104,7 @@ void esp_hw_init(void)
 	r |= BIT_IF(0) | BIT_IF(13) | BIT_IF(27) | BIT_IF(32) | BIT_IF(33) |
 	     BIT_IF(34) | BIT_IF(35) | BIT_IF(39);
 #endif
+	ux_hw_init();
 	ux_pin_reserve(r);
 	ux_set_break(bas_break);
 #if UX_HAVE_PWM && CONFIG_EBASIC_LCD_ILI9341
@@ -246,14 +247,14 @@ void esp_pwm_x(int func)
 void esp_i2c_x(int func)
 {
 	char w[4], l[48];
-	long sda, scl, khz = 100;
-	int s, c, k;
+	long sda, scl, khz = 100, hz;
+	int s, c;
 
 	if (func)
 		bas_error(2);
 	if (bas_arg_end()) {
-		if (ux_i2c_info(&s, &c, &k))
-			snprintf(l, sizeof(l), "SDA %d, SCL %d, %d kHz\n", s, c, k);
+		if (ux_i2c_info(&s, &c, &hz))
+			snprintf(l, sizeof(l), "SDA %d, SCL %d, %ld kHz\n", s, c, hz / 1000);
 		else
 			snprintf(l, sizeof(l), "Off\n");
 		bas_print(l, strlen(l));
@@ -271,7 +272,9 @@ void esp_i2c_x(int func)
 	scl = bas_arg_int();
 	if (bas_arg_next())
 		khz = bas_arg_int();
-	hw_check(ux_i2c_open(sda, scl, khz));
+	if (khz < 1 || khz > 1000)
+		bas_error(5);
+	hw_check(ux_i2c_open(sda, scl, khz * 1000));
 }
 
 /* I2CSCAN: the addresses of the devices which answer, in hex */
