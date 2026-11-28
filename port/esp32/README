@@ -106,8 +106,17 @@ itself; WIFI tells where it is. Without enough RAM (the ODROID-GO's
 framebuffer and Bluetooth keyboard take most of it), WIFI CONNECT says
 how much is left and fails with "Out of memory"; BTKEYB UNLOAD then
 gives it Bluetooth's memory. "sdkconfig.defaults" already gives Wi-Fi
-fewer buffers than ESP-IDF does, and a 4-bit framebuffer would leave
-38 kB more.
+fewer buffers than ESP-IDF does, and keeps its code out of IRAM.
+
+PSRAM: boards with some (the ODROID-GO's ESP32-WROVER has 4 MB) should
+enable it in "Component config / ESP PSRAM", with "SPI RAM access
+method" set to "Make RAM allocatable using heap_caps_malloc(...,
+MALLOC_CAP_SPIRAM)", then "Try to allocate memories of WiFi and LWIP in
+SPIRAM firstly" and, in the Bluetooth options, "Allocate memory from
+SPIRAM first". The framebuffer then goes to PSRAM too, which leaves
+about 210 kB of internal RAM instead of 130 kB, so that Wi-Fi fits
+next to the Bluetooth keyboard. BASIC's memory stays internal, for
+speed. tools/odroid-go-fw.py warns when PSRAM is off.
 
 BAUDRATE changes the speed of UART0 (shown rounded to 10 bauds, as the
 driver reports the speed it obtained, e.g. 115201). PEEK and POKE reach
@@ -145,6 +154,7 @@ Configuration ("idf.py menuconfig", menu "ebasic")
   font                    8x8       40x30 characters, or 8x16 (40x15)
   bits per pixel          8         256 colors (76.8 kB of RAM), or 4:
                                     16 colors (38.4 kB)
+  framebuffer in PSRAM    on        when PSRAM is enabled (see below)
   ODROID-GO buttons       on        the buttons as keys (ODROID-GO)
   Bluetooth keyboard      on        once Bluetooth is set up, see below
   keyboard layout         US        or French (AZERTY)

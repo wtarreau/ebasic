@@ -188,6 +188,16 @@ config EBASIC_LCD_BPP
 	help
 	  The framebuffer takes 76.8 kB of RAM at 8 bits per pixel, 38.4 kB
 	  at 4.
+
+config EBASIC_LCD_FB_PSRAM
+	bool "Framebuffer in PSRAM"
+	default y
+	depends on SPIRAM
+	help
+	  With PSRAM (the ODROID-GO has 4 MB, enabled in "Component config /
+	  ESP PSRAM"), the framebuffer goes there, leaving its 76.8 kB of
+	  internal RAM to Wi-Fi and Bluetooth. Drawing is somewhat slower.
+	  The internal RAM is used when no PSRAM is found.
 endif
 
 config EBASIC_BUTTONS_ODROID_GO

@@ -124,6 +124,11 @@ def main():
         fail("the launcher's partition table has no MD5 checksum, so ebasic would not\n"
              "find its files: turn off \"Partition Table / Generate an MD5 checksum\" in\n"
              "\"idf.py menuconfig\" (CONFIG_PARTITION_TABLE_MD5=n), then \"idf.py build\"")
+    if sdkconfig("SPIRAM", "n") != "y":
+        print("odroid-go-fw: warning: PSRAM is off: Wi-Fi will not fit next to Bluetooth and\n"
+              "the framebuffer; enable \"Component config / ESP PSRAM / Support for external\n"
+              "PSRAM\" with \"SPI RAM access method\" set to heap_caps_malloc only",
+              file=sys.stderr)
     if sdkconfig("ESPTOOLPY_FLASHSIZE") != "16MB":
         fail("the files partition lies beyond 4 MB, which ESP-IDF only reads when the\n"
              "application says the flash has 16 MB: choose \"Serial flasher config / Flash\n"

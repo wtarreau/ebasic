@@ -148,8 +148,14 @@ static int (*keys_init(void))(void)
  */
 static struct bas_stream *lcd_console(void **fb)
 {
-	*fb = heap_caps_malloc(BAS_GFX_BPP == 4 ? 320 * 240 / 2 : 320 * 240,
-	                       MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
+	size_t size = BAS_GFX_BPP == 4 ? 320 * 240 / 2 : 320 * 240;
+
+	*fb = NULL;
+#if CONFIG_EBASIC_LCD_FB_PSRAM
+	*fb = heap_caps_malloc(size, MALLOC_CAP_8BIT | MALLOC_CAP_SPIRAM);
+#endif
+	if (!*fb)
+		*fb = heap_caps_malloc(size, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
 	if (!*fb || esp_lcd_init(*fb) < 0) {
 		con_write(&con, "No display\r\n", 12);
 		free(*fb);
