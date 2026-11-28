@@ -22,6 +22,31 @@ Without a board, Espressif's QEMU runs the ESP32 and ESP32-C3 builds:
     idf_tools.py install qemu-xtensa qemu-riscv32
     idf.py qemu monitor
 
+ODROID-GO launcher
+------------------
+
+Instead of replacing the ODROID-GO's launcher with "idf.py flash",
+ebasic can be installed from the SD card like the launcher's other
+firmwares. After "idf.py build" with the ODROID-GO preset:
+
+    tools/odroid-go-fw.py
+
+packs build/ebasic.fw, to copy to the card's "odroid/firmware"
+directory. It holds the application (2 MB partition) and a 12 MB
+"storage" partition with the programs of ../../examples, which the
+launcher creates and writes (--app-kb and --files-kb change the sizes,
+--files another directory). Installing it again replaces the files
+saved on the board. The format is the one of the launcher's mkfw tool
+(odroid-go-firmware, tools/mkfw), which the script needs not.
+
+Two settings of "idf.py menuconfig" are needed, which the script checks:
+  - Partition Table, "Generate an MD5 checksum" off: the launcher writes
+    its partition table without it, and ESP-IDF would then find no
+    partition at all;
+  - Serial flasher config, "Flash size" 16 MB: the files partition is
+    placed after the application, mostly past 4 MB, which ESP-IDF does
+    not read when the application says the flash has 4 MB.
+
 Files
 -----
 
