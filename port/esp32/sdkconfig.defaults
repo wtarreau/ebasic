@@ -26,3 +26,6 @@ CONFIG_ESP_WIFI_RX_IRAM_OPT=n
 # a TCP window of 8 segments rather than 4: over Wi-Fi, the round trips
 # limit downloads (HTTPRECV) to the window per round trip
 CONFIG_LWIP_TCP_WND_DEFAULT=11520
+# lwIP's task on core 0 with Wi-Fi and Bluetooth, the interpreter
+# having core 1 for itself (main.c)
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y

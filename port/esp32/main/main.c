@@ -222,5 +222,13 @@ static void basic_task(void *arg)
 
 void app_main(void)
 {
+#if !CONFIG_IDF_TARGET_ESP8266 && !CONFIG_FREERTOS_UNICORE
+	/* on the second core, away from Wi-Fi, lwIP and Bluetooth (core 0):
+	 * their packets and beacons would otherwise take the program's time
+	 */
+	xTaskCreatePinnedToCore(basic_task, "basic", CONFIG_EBASIC_STACK, NULL, 1, NULL,
+	                        portNUM_PROCESSORS - 1);
+#else
 	xTaskCreate(basic_task, "basic", CONFIG_EBASIC_STACK, NULL, 1, NULL);
+#endif
 }
