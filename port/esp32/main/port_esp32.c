@@ -71,6 +71,7 @@
  * GPIO matrix and its speed limits.
  */
 #if CONFIG_IDF_TARGET_ESP32
+#include "soc/dport_reg.h"
 #define SPI_HOST_ID SPI3_HOST
 #else
 #define SPI_HOST_ID SPI2_HOST
@@ -88,8 +89,20 @@ int esp_spi_bus(void)
 		.max_transfer_sz = 16384,
 	};
 
-	if (!state)
+	if (!state) {
+#if CONFIG_IDF_TARGET_ESP32
+		/* a software restart does not reset these with older IDFs, such
+		 * as the ODROID-GO launcher's, which restarts into the new
+		 * firmware with the bus in use: the display and the card stayed
+		 * dead until a power cycle.
+		 */
+		DPORT_SET_PERI_REG_MASK(DPORT_PERIP_RST_EN_REG,
+		                        DPORT_SPI2_RST | DPORT_SPI3_RST | DPORT_SPI_DMA_RST);
+		DPORT_CLEAR_PERI_REG_MASK(DPORT_PERIP_RST_EN_REG,
+		                          DPORT_SPI2_RST | DPORT_SPI3_RST | DPORT_SPI_DMA_RST);
+#endif
 		state = spi_bus_initialize(SPI_HOST_ID, &bus, SPI_DMA_CH_AUTO) == ESP_OK ? 1 : -1;
+	}
 	return state > 0 ? SPI_HOST_ID : -1;
 }
 #endif
