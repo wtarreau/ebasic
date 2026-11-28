@@ -6,7 +6,8 @@
  * Plain names are files of the internal flash (LittleFS on ESP32, SPIFFS
  * on ESP8266, flat names as on the diskettes of the time), names starting
  * with "SD:" are on the SD card (FAT, with directories). The card is
- * mounted on first use, and again after an I/O error, so that it may be
+ * mounted on first use, and again after an I/O error or when it does not
+ * answer before an access (swapped), so that it may be
  * changed between commands.
  */
 #include <string.h>
@@ -168,8 +169,16 @@ static int sd_mount(void)
 	sdmmc_host_t host;
 	esp_err_t e;
 
-	if (sd_card)
-		return 0;
+	/* a card swapped since does not answer: it starts uninitialized (on
+	 * SPI, it is not even in SPI mode), and the old one's FAT state must
+	 * go. One status command, well under a millisecond.
+	 */
+	if (sd_card) {
+		if (sdmmc_get_status(sd_card) == ESP_OK)
+			return 0;
+		esp_vfs_fat_sdcard_unmount(SD_DIR, sd_card);
+		sd_card = NULL;
+	}
 #if CONFIG_EBASIC_SD_SDMMC
 	sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
 
