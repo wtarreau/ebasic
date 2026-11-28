@@ -61,8 +61,10 @@ long names and directories:
     FILES "SD:*.txt"
 
 The card is mounted when first used, and again after an I/O error or
-when it does not answer a status command sent before each access, so it
-may be changed between commands (not while a file on it is open).
+when its first sector, read again before an access (at most every
+250 ms), differs from the one read when it was mounted: it may thus be
+removed, inserted or swapped between commands (not while a file on it
+is open).
 Without a card, or without SD support
 in the build, these names give "Device unavailable". NAME does not move
 files between the flash and the card.

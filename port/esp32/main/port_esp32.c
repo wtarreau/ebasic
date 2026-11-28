@@ -6,9 +6,9 @@
  * Plain names are files of the internal flash (LittleFS on ESP32, SPIFFS
  * on ESP8266, flat names as on the diskettes of the time), names starting
  * with "SD:" are on the SD card (FAT, with directories). The card is
- * mounted on first use, and again after an I/O error or when it does not
- * answer before an access (swapped), so that it may be
- * changed between commands.
+ * mounted on first use, and again after an I/O error or when its first
+ * sector changed (removed, swapped), so that it may be changed between
+ * commands.
  */
 #include <string.h>
 #include <strings.h>
@@ -49,6 +49,8 @@
 
 #if CONFIG_EBASIC_SD_SDMMC || CONFIG_EBASIC_SD_SPI
 #include "esp_vfs_fat.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
 #include "sdmmc_cmd.h"
 #if CONFIG_EBASIC_SD_SDMMC
 #include "driver/sdmmc_host.h"
@@ -162,6 +164,31 @@ int esp_fs_init(void)
 
 #if HAVE_SD
 static sdmmc_card_t *sd_card;
+static uint8_t *sd_sec0, *sd_buf;   /* sector 0 at mount time, read buffer */
+static int64_t sd_checked;          /* time of the last check, in us */
+
+/* 1 if the mounted card is still there and the same: a card inserted
+ * since is not initialized and cannot return data (on SPI it is not even
+ * in SPI mode, and its silence reads as a valid status, so that a status
+ * command does not tell), and another card has another first sector (its
+ * partition table or boot sector, which writing files does not change).
+ * Checked at most every 250 ms.
+ */
+static int sd_same(void)
+{
+	int64_t now = esp_timer_get_time();
+	esp_err_t e;
+
+	if (now - sd_checked < 250000)
+		return 1;
+	esp_log_level_set("*", ESP_LOG_NONE);
+	e = sdmmc_read_sectors(sd_card, sd_buf, 0, 1);
+	esp_log_level_set("*", ESP_LOG_ERROR);
+	if (e != ESP_OK || memcmp(sd_buf, sd_sec0, 512))
+		return 0;
+	sd_checked = now;
+	return 1;
+}
 
 static int sd_mount(void)
 {
@@ -173,16 +200,26 @@ static int sd_mount(void)
 	sdmmc_host_t host;
 	esp_err_t e;
 
-	/* a card swapped since does not answer: it starts uninitialized (on
-	 * SPI, it is not even in SPI mode), and the old one's FAT state must
-	 * go. One status command, well under a millisecond.
-	 */
+	/* removed or swapped: the old card's FAT state must go */
 	if (sd_card) {
-		if (sdmmc_get_status(sd_card) == ESP_OK)
+		if (sd_same())
 			return 0;
 		esp_vfs_fat_sdcard_unmount(SD_DIR, sd_card);
 		sd_card = NULL;
 	}
+	/* DMA capable, for the SD/MMC and SPI hosts */
+	if (!sd_sec0) {
+		sd_sec0 = heap_caps_malloc(512, MALLOC_CAP_DMA);
+		sd_buf = heap_caps_malloc(512, MALLOC_CAP_DMA);
+		if (!sd_sec0 || !sd_buf) {
+			free(sd_sec0);
+			free(sd_buf);
+			sd_sec0 = sd_buf = NULL;
+			return -1;
+		}
+	}
+	/* without a card, the drivers' errors would fill the console */
+	esp_log_level_set("*", ESP_LOG_NONE);
 #if CONFIG_EBASIC_SD_SDMMC
 	sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
 
@@ -206,17 +243,25 @@ static int sd_mount(void)
 	gpio_set_direction(CONFIG_EBASIC_SD_SPI_OTHER_CS, GPIO_MODE_OUTPUT);
 	gpio_set_level(CONFIG_EBASIC_SD_SPI_OTHER_CS, 1);
 #endif
-	if (esp_spi_bus() < 0)
+	if (esp_spi_bus() < 0) {
+		esp_log_level_set("*", ESP_LOG_ERROR);
 		return -1;
+	}
 	host.slot = esp_spi_bus();
 	slot.gpio_cs = CONFIG_EBASIC_SD_CS;
 	slot.host_id = host.slot;
 	e = esp_vfs_fat_sdspi_mount(SD_DIR, &host, &slot, &mc, &sd_card);
 #endif
+	if (e == ESP_OK && sdmmc_read_sectors(sd_card, sd_sec0, 0, 1) != ESP_OK) {
+		esp_vfs_fat_sdcard_unmount(SD_DIR, sd_card);
+		e = ESP_FAIL;
+	}
+	esp_log_level_set("*", ESP_LOG_ERROR);
 	if (e != ESP_OK) {
 		sd_card = NULL;
 		return -1;
 	}
+	sd_checked = esp_timer_get_time();
 	return 0;
 }
 
