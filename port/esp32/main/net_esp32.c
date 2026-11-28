@@ -40,6 +40,8 @@
 
 /* ---- TCP ---- */
 
+static int net_up;      /* lwIP and the event loop, which stay */
+
 static int wait_fd(int fd, int ms)
 {
 	struct timeval tv = { ms / 1000, ms % 1000 * 1000 };
@@ -56,6 +58,11 @@ int port_tcp_connect(const char *host, int port)
 	char ps[8];
 	int s = -1;
 
+	/* lwIP's task only exists once WIFI started it: without it, any
+	 * call asserts (reboots)
+	 */
+	if (!net_up)
+		return -1;
 	memset(&hints, 0, sizeof(hints));
 	hints.ai_family = AF_INET;
 	hints.ai_socktype = SOCK_STREAM;
@@ -78,8 +85,11 @@ int port_tcp_connect(const char *host, int port)
 int port_tcp_listen(int port)
 {
 	struct sockaddr_in sa;
-	int one = 1, s = socket(AF_INET, SOCK_STREAM, 0);
+	int one = 1, s;
 
+	if (!net_up)
+		return -1;
+	s = socket(AF_INET, SOCK_STREAM, 0);
 	if (s < 0)
 		return -1;
 	setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
@@ -143,7 +153,6 @@ void port_tcp_close(int h)
 
 static EventGroupHandle_t wifi_ev;
 static esp_netif_t *wifi_if;
-static int net_up;      /* lwIP and the event loop, which stay */
 
 /* heap taken by Wi-Fi, measured on ESP32: 10 kB for lwIP and the event
  * loop, 25 kB (a 20 kB block among them) for esp_wifi_init(), 10 to 15
