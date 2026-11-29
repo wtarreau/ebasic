@@ -25,6 +25,7 @@
 
 #include "espux_url.h"
 #include "espux_json.h"
+#include "espux_http.h"
 
 static void out_uint(unsigned n);
 static int in_prog(void);
@@ -32,14 +33,16 @@ static int in_prog(void);
 static struct {
 	struct bas_stream s;       /* the console over the session */
 	struct bas_stream *local;  /* the console before it */
-	int lsn, h, http;          /* listener, session, request: -1 if none */
+	int lsn, h;                /* listener, session: -1 if none */
 	int port, serve, status;   /* serve: bas_listen(); status: HTTPSTS */
 	void *f;                   /* file of HTTPRECV/HTTPSEND */
 	uint8_t buf[64], pos, len, ts, dead;
 	uint8_t last, tsaved;      /* the client typed last; tstate valid */
-	uint8_t hbuf[128], hpos, hlen;
 	char pw[32];
-} N = { .lsn = -1, .h = -1, .http = -1 };
+} N = { .lsn = -1, .h = -1 };
+
+/* the HTTP request: espux's client (lib/http.c) */
+static struct ux_http H;
 
 /* the local console's screen during a session, and the session's while
  * the output is elsewhere (in .bss, unlike N)
@@ -388,16 +391,63 @@ static void x_listen(int func)
 
 /* ---- HTTP */
 
+static int hc_connect(void *a, const char *host, int port)
+{
+	(void)a;
+	return port_tcp_connect(host, port);
+}
+
+static int hc_recv(void *a, int s, void *buf, int len, int ms)
+{
+	int n = port_tcp_read(s, buf, len, ms);
+
+	(void)a;
+	return n == BAS_TIMEOUT ? UX_ETIMEOUT : n;
+}
+
+static int hc_send(void *a, int s, const void *buf, int len)
+{
+	(void)a;
+	return port_tcp_write(s, buf, len);
+}
+
+static void hc_close(void *a, int s)
+{
+	(void)a;
+	port_tcp_close(s);
+}
+
+static int hc_break(void *a)
+{
+	(void)a;
+	return bas_break();
+}
+
+/* the client set up on first use (H starts zeroed) */
+static void http_setup(void)
+{
+	if (H.connect)
+		return;
+	ux_http_init(&H);
+	H.connect = hc_connect;
+	H.recv = hc_recv;
+	H.send = hc_send;
+	H.close = hc_close;
+	H.brk = hc_break;
+	H.agent = "ebasic/" BAS_VERSION;
+}
+
 /* the request's connection and file, also on errors */
 static void http_close(void)
 {
-	if (N.http >= 0)
-		port_tcp_close(N.http);
-	N.http = -1;
+	http_setup();
+	ux_http_close(&H);
 	if (N.f)
 		port_fs_close(N.f);
 	N.f = NULL;
 }
+
+static void http_fail(int code) __attribute__((noreturn));
 
 static void http_fail(int code)
 {
@@ -405,85 +455,44 @@ static void http_fail(int code)
 	err(code);
 }
 
-/* <len> bytes of the response into <buf>, at most 10 s apart; 0 at its
- * end. ^C stops (as "Break"), like a timeout ("Device Timeout").
+/* the client's error as BASIC's: ^C stops (as "Break"), 10 s without
+ * data is "Device Timeout"
  */
-static int http_read(void *buf, int len)
+static void http_check(int e)
 {
-	int n, t;
-
-	if (N.hpos < N.hlen) {
-		n = N.hlen - N.hpos;
-		if (n > len)
-			n = len;
-		memcpy(buf, N.hbuf + N.hpos, n);
-		N.hpos += n;
-		return n;
+	switch (e) {
+	case UX_OK:
+		return;
+	case UX_EINTR:
+		http_close();
+		LONGJMP(B.jb);
+	case UX_ETIMEOUT:
+		http_fail(E_DEVTO);
+	case UX_ENOENT:
+		http_fail(E_NODEV);
+	case UX_EINVAL:
+	case UX_ENOTSUP:
+	case UX_E2BIG:
+		http_fail(E_FNAME);
+	default:
+		http_fail(E_IO);
 	}
-	for (t = 0;; t += 100) {
-		n = port_tcp_read(N.http, buf, len, 100);
-		if (n != BAS_TIMEOUT)
-			break;
-		if (bas_break()) {
-			http_close();
-			LONGJMP(B.jb);
-		}
-		if (t >= 10000)
-			http_fail(E_DEVTO);
-	}
-	return n < 0 ? 0 : n;
 }
 
-static int http_getc(void)
+/* <len> bytes of the response's body into <buf>: 0 at its end */
+static int http_read(void *buf, int len)
 {
-	int n;
+	int r = ux_http_read(&H, buf, len);
 
-	if (N.hpos >= N.hlen) {
-		n = http_read(N.hbuf, sizeof(N.hbuf));
-		if (n <= 0)
-			return -1;
-		N.hpos = 0;
-		N.hlen = n;
-	}
-	return N.hbuf[N.hpos++];
+	if (r < 0)
+		http_check(r);
+	return r;
 }
 
 static void http_write(const void *buf, int len)
 {
-	if (len > 0 && port_tcp_write(N.http, buf, len) < 0)
+	if (ux_http_send(&H, buf, len))
 		http_fail(E_IO);
-}
-
-static int lower(int c)
-{
-	return c >= 'A' && c <= 'Z' ? c + 32 : c;
-}
-
-/* 1 if <s> starts with <pfx> (in lower case), whatever the case */
-static int prefix(const char *s, const char *pfx)
-{
-	while (*pfx && lower(*s) == *pfx)
-		s++, pfx++;
-	return !*pfx;
-}
-
-static char *put_str(char *o, const char *s)
-{
-	while (*s)
-		*o++ = *s++;
-	return o;
-}
-
-static char *put_dec(char *o, unsigned long v)
-{
-	char d[12], *p = d + sizeof(d);
-
-	do
-		*--p = '0' + v % 10;
-	while (v /= 10);
-	while (p < d + sizeof(d))
-		*o++ = *p++;
-	return o;
 }
 
 /* connects to the server of "http://host[:port][/path]" and sends the
@@ -491,61 +500,10 @@ static char *put_dec(char *o, unsigned long v)
  */
 static void http_request(const char *method, const char *url, const char *type, long blen)
 {
-	char req[400], host[64], *o = req;
-	const char *h, *e, *path;
-	unsigned n;
-	long port = 80;
-
-	/* the file of HTTPSEND is already open */
-	if (N.http >= 0)
-		port_tcp_close(N.http);
-	N.http = -1;
+	/* the file of HTTPSEND stays open: only the connection is closed */
+	http_setup();
 	N.status = 0;
-	N.hpos = N.hlen = 0;
-	if (!prefix(url, "http://"))
-		err(E_FNAME);
-	h = url + 7;
-	for (e = h; *e && *e != '/' && *e != ':'; e++)
-		;
-	n = e - h;
-	if (!n || n >= sizeof(host))
-		err(E_FNAME);
-	memcpy(host, h, n);
-	host[n] = 0;
-	if (*e == ':') {
-		for (port = 0, e++; is_digit(*e) && port <= 65535; e++)
-			port = port * 10 + *e - '0';
-		if (port < 1 || port > 65535)
-			err(E_FNAME);
-	}
-	if (*e && *e != '/')
-		err(E_FNAME);
-	path = *e ? e : "/";
-	if (strlen(path) + strlen(url) + 200 > sizeof(req))
-		err(E_FNAME);
-	N.http = port_tcp_connect(host, port);
-	if (N.http < 0)
-		err(E_NODEV);
-	o = put_str(o, method);
-	*o++ = ' ';
-	o = put_str(o, path);
-	o = put_str(o, " HTTP/1.0\r\nHost: ");
-	/* host[:port] as in the URL */
-	memcpy(o, h, e - h);
-	o += e - h;
-	o = put_str(o, "\r\nUser-Agent: ebasic/" BAS_VERSION "\r\nConnection: close\r\n");
-	if (type) {
-		o = put_str(o, "Content-Type: ");
-		o = put_str(o, type);
-		o = put_str(o, "\r\n");
-	}
-	if (blen >= 0) {
-		o = put_str(o, "Content-Length: ");
-		o = put_dec(o, blen);
-		o = put_str(o, "\r\n");
-	}
-	o = put_str(o, "\r\n");
-	http_write(req, o - req);
+	http_check(ux_http_request(&H, method, url, type, blen, NULL, 0));
 }
 
 /* the status line and the headers: returns the Content-Length, or -1.
@@ -554,68 +512,27 @@ static void http_request(const char *method, const char *url, const char *type, 
  */
 static long http_reply(void)
 {
-	char line[128];
-	const char *p;
-	long clen = -1;
-	int n, c, first = 1;
-
-	for (;;) {
-		for (n = 0;;) {
-			c = http_getc();
-			if (c < 0)
-				http_fail(E_IO);
-			if (c == '\n')
-				break;
-			if (c != '\r' && n < (int)sizeof(line) - 1)
-				line[n++] = c;
-		}
-		line[n] = 0;
-		if (first) {
-			p = strchr(line, ' ');
-			if (!prefix(line, "http/") || !p)
-				http_fail(E_IO);
-			while (*p == ' ')
-				p++;
-			for (N.status = 0; is_digit(*p); p++)
-				N.status = N.status * 10 + *p - '0';
-			first = 0;
-			continue;
-		}
-		if (!n)
-			break;
-		if (prefix(line, "content-length:")) {
-			for (p = line + 15; *p == ' '; p++)
-				;
-			for (clen = 0; is_digit(*p); p++)
-				clen = clen * 10 + *p - '0';
-		}
-	}
+	http_check(ux_http_reply(&H));
+	N.status = H.status;
 	if (N.status < 200 || N.status > 299)
 		http_fail(N.status == 404 ? E_NOFILE : N.status == 401 || N.status == 403 ? E_PERM : E_IO);
-	return clen;
+	return H.clen;
 }
 
 /* the body into <buf> (at most <size> bytes, "String too long" beyond),
  * returns its length
  */
-static int http_body_str(char *buf, int size, long clen)
+static int http_body_str(char *buf, int size)
 {
 	int n = 0, r;
 
-	for (;;) {
-		r = http_read(buf + n, size - n);
-		if (r <= 0)
-			break;
+	while ((r = http_read(buf + n, size - n)) > 0) {
 		n += r;
-		if (clen >= 0 && n >= clen)
-			break;
-		if (n >= size)
+		if (n >= size && H.clen != n)
 			http_fail(E_STRLEN);
 	}
-	if (clen >= 0 && n < clen)
-		http_fail(E_IO);
 	http_close();
-	return clen >= 0 ? (int)clen : n;
+	return n;
 }
 
 /* HTTPGET$(url$), HTTPPOST$(url$, data$): the body of the response */
@@ -623,7 +540,6 @@ static void http_str(int post)
 {
 	char url[256], data[256], body[256];
 	int n = 0;
-	long clen;
 
 	bas_arg_str(url, sizeof(url));
 	if (post) {
@@ -635,8 +551,8 @@ static void http_str(int post)
 	             post ? "application/x-www-form-urlencoded" : NULL, post ? n : -1);
 	if (post)
 		http_write(data, n);
-	clen = http_reply();
-	n = http_body_str(body, sizeof(body) - 1, clen);
+	http_reply();
+	n = http_body_str(body, sizeof(body) - 1);
 	bas_ret_str(body, n);
 }
 
@@ -771,10 +687,9 @@ static void x_httprecv(int func)
 	xfer_dots(-1, clen);
 	for (end = 0; !end;) {
 		/* the buffer is filled before being written */
-		for (len = 0; len < size && (clen < 0 || n + len < clen); len += r) {
-			r = http_read(buf + len, clen >= 0 && clen - n - len < size - len ?
-			              (int)(clen - n - len) : size - len);
-			if (r <= 0) {
+		for (len = 0; len < size; len += r) {
+			r = http_read(buf + len, size - len);
+			if (!r) {
 				end = 1;
 				break;
 			}
@@ -783,12 +698,8 @@ static void x_httprecv(int func)
 			http_fail(E_DISKFULL);
 		n += len;
 		xfer_dots(n, clen);
-		if (clen >= 0 && n >= clen)
-			end = 1;
 	}
 	http_close();
-	if (clen >= 0 && n < clen)
-		err(E_IO);
 	xfer_done(n, " bytes received in ");
 }
 

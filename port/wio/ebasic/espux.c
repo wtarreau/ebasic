@@ -9,4 +9,5 @@
 #include "gfx_fb.c"
 #include "url.c"
 #include "json.c"
+#include "http.c"
 #include "vt.c"

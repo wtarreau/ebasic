@@ -18,7 +18,7 @@ CPPFLAGS += -DBAS_GRAPHICS=1 -DBAS_NET=1 -Iport/lcd
 # the fonts, URL, JSON, PNG) and its Unix platform, compiled here (nolibc)
 ESPUX    ?= ../espux
 CPPFLAGS += -I$(ESPUX)/include -I$(ESPUX)/lib
-ESPUX_SRC = $(ESPUX)/lib/cp437.c $(ESPUX)/lib/url.c $(ESPUX)/lib/json.c \
+ESPUX_SRC = $(ESPUX)/lib/cp437.c $(ESPUX)/lib/url.c $(ESPUX)/lib/json.c $(ESPUX)/lib/http.c \
             $(ESPUX)/lib/png.c $(ESPUX)/lib/gfx_fb.c $(ESPUX)/lib/font8x8.c \
             $(ESPUX)/lib/font8x16.c $(ESPUX)/lib/vt.c $(ESPUX)/platform/unix/png_fd.c
 
