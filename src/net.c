@@ -253,7 +253,8 @@ static void net_accept(void)
 }
 
 /* reads the console for stream_getc(): while it waits for a line in
- * direct mode, a client of the listener is accepted (every 100 ms). While
+ * direct mode, a client of the listener is accepted (looked for every
+ * 10 ms, which a person typing or a browser does not notice). While
  * a session exists but the output is elsewhere (CONSOLE "LCD"), the
  * client still types, read at least every 20 ms.
  */
@@ -288,7 +289,7 @@ static int net_getch(int timeout)
 		return B.con->getch(B.con, timeout);
 	for (;;) {
 		net_accept();
-		c = B.con->getch(B.con, 100);
+		c = B.con->getch(B.con, 10);
 		if (c != BAS_TIMEOUT)
 			return c;
 	}
