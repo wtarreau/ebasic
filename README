@@ -160,6 +160,9 @@ Commands
                         size included); see GUIDE.txt, "Files"
   LISTEN port[,"pw"]    the console goes to the next telnet client;
                         LISTEN alone shows it, LISTEN OFF stops (Network)
+  ON HTTPD(port[,#n]) GOSUB l  calls l for each HTTP request (Network)
+  HTTPD ON|OFF|STOP     its requests served, ignored, held; in the
+                        handler HTTPD status[,type$] before printing
   HTTPRECV url$[,"f"]   downloads a file (default name: the URL's)
   HTTPSEND url$, "f"    uploads a file (PUT)
   DELETE [a][-[b]]      deletes a range of lines
@@ -363,6 +366,7 @@ redirections, and serve the console over telnet:
     PRINT HTTPSTS                                ' 200, 404...
     PRINT JSONDEC$("@t.json", "main.temp")       ' a value in a JSON file
     LISTEN 23, "secret"                          ' then telnet to port 23
+    ON HTTPD(80) GOSUB 1000: HTTPD ON            ' a web server, see below
 
 HTTPRECV writes to the name given, or under the URL's own name (in the
 directory given, if any). Strings are limited to 255 bytes, longer
@@ -377,6 +381,20 @@ given), the local console shows "Session from ..." and gets it back when
 the client leaves or types SYSTEM. There is one listener: another LISTEN
 gives "Device in use". Anybody reaching the port can use the machine
 (and its files): keep it on a trusted network, with a password.
+
+ON HTTPD(port [, #n]) GOSUB line serves HTTP: once HTTPD ON, each GET
+or HEAD calls line, between statements while a program runs and at the
+prompt once it ended, with the connection open as file #n (default: the
+first free one). HTTPPATH$ and HTTPQUERY$ give the request, PRINT #n
+writes the page, HTTPD status [, type$] changes the answer before the
+first byte, RETURN sends it (HTTP/1.0, no Content-Length: the page ends
+with the connection). One request at a time, the others waiting; the
+network is looked at every 10 ms, at once after a RETURN.
+
+    10 ON HTTPD(80) GOSUB 1000: HTTPD ON
+    20 END
+    1000 HTTPD 200, "application/json"
+    1010 Q$ = CHR$(34): PRINT #1, "{"; Q$; "t"; Q$; ":"; T; "}": RETURN
 
 Port extensions
 ~~~~~~~~~~~~~~~
@@ -446,7 +464,7 @@ Differences from GW-BASIC
     "=var;" in DRAW). No sound, light pen, joystick, function keys,
     communication ports nor printer: PLAY, SOUND, KEY, LPRINT, ON KEY,
     ON COM... do not exist. ON TIMER exists, and also runs at the
-    prompt.
+    prompt; ON HTTPD is ebasic's.
   - No random access files (FIELD, GET, PUT, MKI$/CVI...), no CHAIN,
     COMMON, OPTION BASE, WIDTH, VARPTR, DEF SEG, USR, CALL, BLOAD, BSAVE,
     DATE$, TIME$, ENVIRON, INP, OUT, WAIT. Ports can add what makes sense

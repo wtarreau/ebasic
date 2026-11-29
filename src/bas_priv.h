@@ -172,10 +172,10 @@ struct bfile {
 	uint8_t buf[BAS_FBUF];
 };
 
-/* event trapping, ON TIMER(s) GOSUB: the events, their states (TIMER
- * ON, OFF, STOP) and what each one has
+/* event trapping, ON TIMER(s) / ON HTTPD(port) GOSUB: the events, their
+ * states (TIMER ON, OFF, STOP...) and what each one has
  */
-enum { EV_TIMER, EV_N };
+enum { EV_TIMER, EV_HTTPD, EV_N };
 enum { EVS_OFF, EVS_ON, EVS_STOP };
 struct bev {
 	unsigned line;                   /* handler, 0 if none */
@@ -308,6 +308,10 @@ static void con_locate(int r, int c);
 static void ev_reset(void);
 static int ev_ctl(int i);
 static void ev_idle(void);
+#if BAS_NET
+static void net_httpd_write(const uint8_t *buf, int n);
+static void net_httpd_end(void);
+#endif
 static void con_color(int f, int b);
 
 static inline unsigned rd16(const uint8_t *p)

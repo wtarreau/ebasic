@@ -29,6 +29,13 @@ static void file_flush(struct bfile *f)
 	int n = f->len;
 
 	f->len = 0;
+#if BAS_NET
+	/* the connection of ON HTTPD */
+	if (f->mode == 'H') {
+		net_httpd_write(f->buf, n);
+		return;
+	}
+#endif
 	if (n && port_fs_write(f->h, f->buf, n) != n)
 		err(E_DISKFULL);
 }
@@ -72,6 +79,12 @@ static void file_close(struct bfile *f)
 	if (f->mode != 'I')
 		file_flush(f);
 	f->h = NULL;
+#if BAS_NET
+	if (f->mode == 'H') {
+		net_httpd_end();
+		return;
+	}
+#endif
 	port_fs_close(h);
 }
 
@@ -128,6 +141,8 @@ static num file_func(int fn, int n)
 		}
 		return 0;
 	}
+	if (f->mode == 'H')
+		return 0;
 	sz = port_fs_size(f->h);
 	return sz < 0 ? 0 : sz + (f->mode == 'I' ? 0 : f->len);
 }

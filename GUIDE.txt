@@ -338,9 +338,10 @@ START buttons are F1 to F4, set to Ctrl-C, backspace, Esc and BTKEYB
     END, STOP                 end the program
 
 Events call a subroutine when they happen, between two statements, as
-in GW-BASIC: ON TIMER(s) GOSUB n every s seconds. TIMER ON enables the
-timer, TIMER STOP holds its events until TIMER ON, TIMER OFF ignores
-them. An event does not interrupt its own
+in GW-BASIC: ON TIMER(s) GOSUB n every s seconds, ON HTTPD(port) GOSUB
+n for each web request (see section 10). TIMER ON enables the timer,
+TIMER STOP holds its events until TIMER ON, TIMER OFF ignores them
+(HTTPD ON, STOP, OFF the same). An event does not interrupt its own
 subroutine, which ends with RETURN, and SLEEP ends early for one.
 Unlike GW-BASIC, events also happen at the prompt once the program
 ended, so that a program may set them up and END while the machine
@@ -418,6 +419,21 @@ needs a server accepting PUT. Only plain "http://" works, no HTTPS.
 LISTEN 23 lets a telnet client take the console from another computer:
 "telnet 192.168.1.20 23" there, then type as here; it gives it back on
 leaving or with SYSTEM. Add a password: LISTEN 23, "secret".
+
+ON HTTPD(port) GOSUB n makes a web server of a program. For each
+request, line n is called with the connection open as the first free
+file number (#1 when no file is open; ON HTTPD(80, #3) chooses it), and
+what it prints there is the page, RETURN ending it. HTTPPATH$ is the
+path asked for ("/temp"), HTTPQUERY$ what followed "?" ("room=1"),
+still URL-encoded (see URLDEC$). Before printing, HTTPD 404 changes the
+status, HTTPD 200, "text/html" the type (plain text by default). One
+request is served at a time, the others waiting for RETURN; a browser
+asking for several pages in a row is answered within milliseconds.
+
+    10 ON HTTPD(80) GOSUB 1000: HTTPD ON
+    20 END
+    1000 IF HTTPPATH$ <> "/" THEN HTTPD 404: PRINT #1, "none": RETURN
+    1010 PRINT #1, "up for"; INT(TIMER); "seconds": RETURN
 
 Many web services answer in JSON. JSONDEC$ picks a value out of it,
 from a string or, for answers longer than 255 characters, from a file
@@ -857,6 +873,24 @@ HTTPSEND url$, "file"                                          statement
     Uploads a file to url$ (PUT); the server must accept PUT.
         HTTPSEND "http://host/up/scores.txt", "scores.txt"
 
+HTTPD ON | OFF | STOP                                          statement
+HTTPD status [, type$]
+    Enables the requests of ON HTTPD, ignores them, or holds them until
+    HTTPD ON (they wait meanwhile). In the subroutine, before it prints,
+    HTTPD status [, type$] sets the answer's status (200) and type
+    ("text/plain; charset=utf-8").
+        HTTPD 200, "application/json"
+
+HTTPPATH$                                                       function
+    In the subroutine of ON HTTPD, the path of the request, decoded:
+    "/a b" for "http://board/a%20b?x=1".
+        IF HTTPPATH$ = "/temp" THEN GOSUB 2000
+
+HTTPQUERY$                                                      function
+    In the subroutine of ON HTTPD, what followed "?" in the request, as
+    sent: "x=1" for "http://board/a%20b?x=1". See URLDEC$.
+        Q$ = HTTPQUERY$
+
 HTTPSTS                                                         function
     The HTTP status of the last request made by HTTPRECV, HTTPSEND,
     HTTPPUT, HTTPGET$ or HTTPPOST$: 200 when it worked, 404 when the
@@ -1059,6 +1093,13 @@ ON ERROR GOTO n                                                statement
     From now on, an error jumps to line n instead of stopping the
     program; ON ERROR GOTO 0 restores the normal behavior. See RESUME.
         10 ON ERROR GOTO 900
+
+ON HTTPD(port [, #n]) GOSUB line                               statement
+    Listens for HTTP requests on port: once HTTPD ON, each one calls
+    line, the connection open as file #n (default: the first free one).
+    PRINT #n writes the page, RETURN sends it; GOSUB 0 stops listening.
+    See section 10.
+        ON HTTPD(80) GOSUB 1000: HTTPD ON
 
 ON TIMER(seconds) GOSUB line                                   statement
     Once TIMER ON, calls line every seconds (0.01 to 86400). See

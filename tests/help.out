@@ -3,21 +3,22 @@ Statements:
 AUTO      BAUDRATE  BEEP      CHARSET   CHDIR     CIRCLE    CLEAR     CLOSE
 CLS       COLOR     CONT      COPY      DATA      DEF       DEFDBL    DEFINT
 DEFSNG    DEFSTR    DELETE    DIM       DRAW      EDIT      END       ERASE
-ERROR     FILES     FOR       GOSUB     GOTO      HELP      HTTPPUT   HTTPRECV
-HTTPSEND  IF        INPUT     KEY       KILL      LET       LINE      LIST
-LISTEN    LOAD      LOCATE    MERGE     MID$      MKDIR     NAME      NEW
-NEXT      ON        OPEN      PAINT     PALETTE   POKE      PRESET    PRINT
-PSET      RANDOMIZE READ      REM       RENUM     RESTORE   RESUME    RETURN
-RMDIR     RUN       SAVE      SCREEN    SLEEP     STOP      SWAP      SYSTEM
-TROFF     TRON      TYPE      VERSION   WEND      WHILE     WRITE     XRECV
-XSEND     YSEND
+ERROR     FILES     FOR       GOSUB     GOTO      HELP      HTTPD     HTTPPUT
+HTTPRECV  HTTPSEND  IF        INPUT     KEY       KILL      LET       LINE
+LIST      LISTEN    LOAD      LOCATE    MERGE     MID$      MKDIR     NAME
+NEW       NEXT      ON        OPEN      PAINT     PALETTE   POKE      PRESET
+PRINT     PSET      RANDOMIZE READ      REM       RENUM     RESTORE   RESUME
+RETURN    RMDIR     RUN       SAVE      SCREEN    SLEEP     STOP      SWAP
+SYSTEM    TROFF     TRON      TYPE      VERSION   WEND      WHILE     WRITE
+XRECV     XSEND     YSEND
 Functions:
 ABS       ASC       ATN       CDBL      CHR$      CINT      COS       CSNG
 CSRLIN    EOF       ERL       ERR       EXP       FIX       FRE       HEX$
-HTTPGET$  HTTPPOST$ HTTPSTS   INKEY$    INPUT$    INSTR     INT       JSONDEC$
-JSONENC$  LEFT$     LEN       LOF       LOG       MID$      OCT$      PEEK
-POINT     POS       RIGHT$    RND       SGN       SIN       SPACE$    SQR
-STR$      STRING$   TAN       TIMER     URLDEC$   URLENC$   VAL       VERSION$
+HTTPGET$  HTTPPATH$ HTTPPOST$ HTTPQUERY$          HTTPSTS   INKEY$    INPUT$
+INSTR     INT       JSONDEC$  JSONENC$  LEFT$     LEN       LOF       LOG
+MID$      OCT$      PEEK      POINT     POS       RIGHT$    RND       SGN
+SIN       SPACE$    SQR       STR$      STRING$   TAN       TIMER     URLDEC$
+URLENC$   VAL       VERSION$
 Others:
 AND       APPEND    AS        ELSE      EQV       FN        IMP       MOD
 NOT       OR        OUTPUT    SPC       STEP      TAB       THEN      TO

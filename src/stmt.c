@@ -1286,9 +1286,10 @@ static void st_if(void)
 		jump(linenum());
 }
 
-/* ---- event trapping: ON TIMER(s) GOSUB line ----
+/* ---- event trapping: ON TIMER(s) / ON HTTPD(port [, #n]) GOSUB line ----
  *
- * As in GW-BASIC, ON ... GOSUB names the handler, TIMER ON enables it, STOP holds the events until ON, OFF ignores them. An event
+ * As in GW-BASIC, ON ... GOSUB names the handler, TIMER ON (HTTPD ON)
+ * enables it, STOP holds the events until ON, OFF ignores them. An event
  * is held while its handler runs, and RETURN re-arms it. Events are
  * looked for every 10 ms between statements (SLEEP ends for one) and,
  * unlike GW-BASIC, at the prompt too: a program may set them up and end,
@@ -1310,10 +1311,13 @@ static void ev_reset(void)
 {
 	memset(B.ev, 0, sizeof(B.ev));
 	B.ev_any = 0;
+#if BAS_NET
+	net_httpd_reset();
+#endif
 }
 
-/* the event whose handler is to run now, -1 if none; the timer is
- * looked at every 10 ms, or at once after a RETURN
+/* the event whose handler is to run now, -1 if none; the timer and the
+ * network are looked at every 10 ms, or at once after a RETURN
  */
 static int ev_check(void)
 {
@@ -1332,6 +1336,11 @@ static int ev_check(void)
 				B.tm_next = now + B.tm_period;
 			e->pending = 1;
 		}
+#if BAS_NET
+		e = &B.ev[EV_HTTPD];
+		if (e->line && e->state == EVS_ON && !e->busy && !e->pending && net_httpd_poll())
+			e->pending = 1;
+#endif
 	}
 	for (i = 0; i < EV_N; i++) {
 		e = &B.ev[i];
@@ -1351,6 +1360,10 @@ static void ev_fire(int i)
 	if (!*p || rd16(p + 1) != e->line) {
 		e->line = 0;
 		ev_any_set();
+#if BAS_NET
+		if (i == EV_HTTPD)
+			net_httpd_end();
+#endif
 		err(E_LINE);
 	}
 	cs_push(CS_GOSUB)->vt = 0x80 | i;
@@ -1364,7 +1377,11 @@ static void ev_fire(int i)
 static void ev_done(int i)
 {
 	B.ev[i].busy = 0;
-	/* another may be due already */
+#if BAS_NET
+	if (i == EV_HTTPD)
+		net_httpd_end();
+#endif
+	/* more may wait already: a page's other parts */
 	B.ev_now = 1;
 }
 
@@ -1414,7 +1431,7 @@ static int accept_off(void)
 	return 1;
 }
 
-/* TIMER ON, OFF or STOP: 0 if none of them follows */
+/* TIMER/HTTPD ON, OFF or STOP: 0 if none of them follows */
 static int ev_ctl(int i)
 {
 	struct bev *e = &B.ev[i];
@@ -1462,6 +1479,16 @@ static void st_on(void)
 		st_on_timer();
 		return;
 	}
+#if BAS_NET
+	/* ON HTTPD(...): the extension's token */
+	if (peek() == T_EXT && B.tp[1] >= 0x40 && B.tp[1] - 0x40 < ext_count() &&
+	    ext_at(B.tp[1] - 0x40)->fn == x_httpd) {
+		B.tp += 2;
+		net_on_httpd();
+		ev_any_set();
+		return;
+	}
+#endif
 	if (accept(T_ERROR)) {
 		expect(T_GOTO);
 		B.onerr = linenum();

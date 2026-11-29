@@ -11,6 +11,10 @@
  *   HTTPPUT url$, data$         PUT a string
  *   HTTPSTS                     status of the last request (200, 404...)
  *   URLENC$(s$), URLDEC$(s$)    %XX encoding for URLs and forms
+ *   ON HTTPD(port [, #n]) GOSUB l  serves HTTP requests with a handler
+ *   HTTPD ON | OFF | STOP       trapping them enabled, ignored, held
+ *   HTTPD status [, type$]      in the handler, before its output
+ *   HTTPPATH$, HTTPQUERY$       the request's path (decoded) and query
  *
  * A client is accepted while the console waits for a line in direct mode:
  * the console moves to it (after the password, if any), and comes back
@@ -28,6 +32,7 @@
 #include "espux_http.h"
 
 static void out_uint(unsigned n);
+static unsigned linenum(void);
 static int in_prog(void);
 
 static struct {
@@ -862,10 +867,193 @@ static void x_jsonenc(int func)
 	bas_ret_str(o, n);
 }
 
+/* ---- ON HTTPD(port [, #n]) GOSUB line ----
+ *
+ * The handler gets each request (GET or HEAD; espux answers the others
+ * and the bad ones) with the connection open as file #n, or the first
+ * free one: PRINT #n writes the page, the headers going before its first
+ * bytes (HTTPD status, type$ may change them until then), with no
+ * Content-Length, the page ending with the connection (HTTP/1.0), which
+ * RETURN closes. Text is sent in UTF-8 when the build converts files.
+ * One request at a time: the others wait for RETURN in the listener's
+ * backlog.
+ */
+static struct {
+	int lsn, port, ch;                /* listener, its port, #n (0: free) */
+	int h, fn, status, head, sent;    /* connection, its #, HEAD, headers */
+	char type[64];
+	char path[160], query[256];
+} HD = { .lsn = -1, .h = -1 };
+
+static int hd_recv(void *a, int s, void *buf, int len, int ms)
+{
+	int r = port_tcp_read(s, buf, len, ms);
+
+	(void)a;
+	return r == BAS_TIMEOUT ? -1 : r;
+}
+
+static int hd_send(void *a, int s, const void *buf, int len)
+{
+	(void)a;
+	return port_tcp_write(s, buf, len);
+}
+
+static const struct ux_httpd hd_ops = { hd_recv, hd_send, NULL, NULL, NULL, NULL, "", NULL };
+
+static void net_httpd_reset(void)
+{
+	net_httpd_end();
+	if (HD.lsn >= 0)
+		port_tcp_close(HD.lsn);
+	HD.lsn = -1;
+}
+
+/* the next request read, its connection on a file: 1, or 0 if none */
+static int net_httpd_poll(void)
+{
+	char peer[48];
+	struct bfile *f = NULL;
+	int h, i, hd;
+
+	if (HD.lsn < 0 || HD.h >= 0 || (h = port_tcp_accept(HD.lsn, peer, sizeof(peer))) < 0)
+		return 0;
+	if (ux_httpd_request(&hd_ops, h, HD.path, sizeof(HD.path), HD.query, sizeof(HD.query), &hd)) {
+		/* answered by espux (bad request...), or gone */
+		port_tcp_close(h);
+		return 0;
+	}
+	for (i = HD.ch ? HD.ch : 1; i <= (HD.ch ? HD.ch : BAS_FILES); i++)
+		if (!B.files[i - 1].h) {
+			f = &B.files[i - 1];
+			break;
+		}
+	if (!f) {
+		ux_httpd_head(&hd_ops, h, 503, "text/plain; charset=utf-8", -1);
+		port_tcp_close(h);
+		return 0;
+	}
+	f->h = &HD;
+	f->mode = 'H';
+	f->pos = f->len = f->col = 0;
+	f->utf = BAS_FILE_UTF8;
+	HD.h = h;
+	HD.fn = i;
+	HD.status = 200;
+	HD.head = hd;
+	HD.sent = 0;
+	strcpy(HD.type, BAS_FILE_UTF8 ? "text/plain; charset=utf-8" : "text/plain");
+	return 1;
+}
+
+static void net_httpd_head(void)
+{
+	if (HD.sent)
+		return;
+	HD.sent = 1;
+	if (ux_httpd_head(&hd_ops, HD.h, HD.status, HD.type, -1) < 0)
+		HD.head = 1;     /* gone: the rest is dropped */
+}
+
+/* file_flush() of the connection's file */
+static void net_httpd_write(const uint8_t *buf, int n)
+{
+	net_httpd_head();
+	if (n && !HD.head && port_tcp_write(HD.h, buf, n) != n)
+		HD.head = 1;
+}
+
+/* RETURN from the handler, CLOSE #n, END...: the answer complete */
+static void net_httpd_end(void)
+{
+	struct bfile *f;
+
+	if (HD.h < 0)
+		return;
+	f = &B.files[HD.fn - 1];
+	if (f->h == &HD) {
+		/* still open: its last bytes */
+		file_flush(f);
+		f->h = NULL;
+	}
+	net_httpd_head();
+	port_tcp_close(HD.h);
+	HD.h = -1;
+}
+
+/* after ON HTTPD: (port [, #n]) GOSUB line, 0 to stop */
+static void net_on_httpd(void)
+{
+	unsigned line;
+	int port, ch = 0;
+
+	expect('(');
+	port = eval_range(1, 65535);
+	if (accept(',')) {
+		accept('#');
+		ch = eval_range(1, BAS_FILES);
+	}
+	expect(')');
+	expect(T_GOSUB);
+	line = linenum();
+	if (!line || port != HD.port) {
+		net_httpd_reset();
+		HD.port = 0;
+	}
+	if (line && HD.lsn < 0) {
+		HD.lsn = port_tcp_listen(port);
+		if (HD.lsn < 0)
+			err(E_NODEV);
+		HD.port = port;
+	}
+	HD.ch = ch;
+	B.ev[EV_HTTPD].line = line;
+	B.ev[EV_HTTPD].pending = 0;
+}
+
+/* HTTPD ON | OFF | STOP, or HTTPD status [, type$] in the handler */
+static void x_httpd(int func)
+{
+	char t[sizeof(HD.type)];
+	long st;
+
+	if (func)
+		err(E_SYNTAX);
+	if (ev_ctl(EV_HTTPD))
+		return;
+	st = bas_arg_int();
+	if (st < 100 || st > 599)
+		err(E_FUNC);
+	if (bas_arg_next())
+		bas_arg_str(t, sizeof(t));
+	else
+		t[0] = 0;
+	if (HD.h < 0 || HD.sent)
+		err(E_FUNC);
+	HD.status = st;
+	if (*t)
+		strcpy(HD.type, t);
+}
+
+static void x_httppath(int func)
+{
+	if (!func)
+		err(E_SYNTAX);
+	bas_ret_str(HD.path, strlen(HD.path) > 255 ? 255 : strlen(HD.path));
+}
+
+static void x_httpquery(int func)
+{
+	if (!func)
+		err(E_SYNTAX);
+	bas_ret_str(HD.query, strlen(HD.query) > 255 ? 255 : strlen(HD.query));
+}
+
 #define NET_EXT \
 	{ "LISTEN", x_listen }, { "HTTPRECV", x_httprecv }, { "HTTPSEND", x_httpsend }, \
 	{ "HTTPGET$", x_httpget }, { "HTTPPOST$", x_httppost }, { "HTTPPUT", x_httpput }, \
 	{ "HTTPSTS", x_httpsts }, { "URLENC$", x_urlenc }, { "URLDEC$", x_urldec }, \
-	{ "JSONDEC$", x_jsondec }, { "JSONENC$", x_jsonenc },
+	{ "JSONDEC$", x_jsondec }, { "JSONENC$", x_jsonenc }, \
+	{ "HTTPD", x_httpd }, { "HTTPPATH$", x_httppath }, { "HTTPQUERY$", x_httpquery },
 
 #endif
