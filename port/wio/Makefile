@@ -32,7 +32,7 @@ ifeq ($(strip $(NET)),1)
 ifeq ($(strip $(BPP)),8)
 $(error NET=1 leaves no RAM for 256 colors: BPP=4, or NET=0)
 endif
-DEFS    += -DBAS_NET=1 -I$(TOP)/port/net -I$(strip $(ESPUX))/platform/wio \
+DEFS    += -DBAS_NET=1 -I$(TOP)/port/net -I$(strip $(ESPUX))/platform/wio -I$(strip $(ESPUX))/net/lwip \
            -DNET_NTP_SERVER=\"$(strip $(NTP))\"
 endif
 PROPS   := --build-property "compiler.c.extra_flags=$(DEFS)" \

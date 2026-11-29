@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * ebasic - networking over lwIP's sockets and espux's network setup
- * (espux_net.h), shared by the ESP32 port (CONFIG_EBASIC_WIFI) and the
+ * ebasic - networking over espux's sockets (espux_sock.h) and network
+ * setup (espux_net.h), shared by the ESP32 port (CONFIG_EBASIC_WIFI) and the
  * Wio Terminal's (make NET=1, the sockets of its RTL8720DN): TCP for the
  * core's LISTEN and HTTP statements, and the Wi-Fi station:
  *
@@ -23,184 +23,62 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include "lwip/sockets.h"
-#include "lwip/netdb.h"
 #include "basic.h"
 #include "bas_port.h"
 #include "espux_net.h"
+#include "espux_sock.h"
 #include "net_lwip.h"
 
-#ifndef MSG_NOSIGNAL
-#define MSG_NOSIGNAL 0
-#endif
-
-/* the Wio's RTL8720DN (Seeed's rpcUnified) has lwIP's select() under its
- * own name, and no getaddrinfo()
- */
-#ifdef UX_WIO
-#define net_select lwip_select
-#else
-#define net_select select
-#endif
-
-/* ---- TCP ---- */
+/* ---- TCP: espux's sockets ---- */
 
 static int net_up;      /* lwIP and the event loop, which stay */
 
-static int wait_fd(int fd, int ms)
-{
-	struct timeval tv = { ms / 1000, ms % 1000 * 1000 };
-	fd_set rd;
-
-	FD_ZERO(&rd);
-	FD_SET(fd, &rd);
-	return net_select(fd + 1, &rd, NULL, NULL, ms < 0 ? NULL : &tv);
-}
-
-#ifdef UX_WIO
-/* a dotted address (rpcUnified has no inet_aton()); 0 if not one */
-static int dotted(const char *s, struct in_addr *a)
-{
-	unsigned char b[4];
-	int i, v;
-
-	for (i = 0; i < 4; i++) {
-		if (*s < '0' || *s > '9')
-			return 0;
-		for (v = 0; *s >= '0' && *s <= '9'; s++)
-			if ((v = v * 10 + *s - '0') > 255)
-				return 0;
-		b[i] = v;
-		if (i < 3 && *s++ != '.')
-			return 0;
-	}
-	if (*s)
-		return 0;
-	memcpy(a, b, 4);
-	return 1;
-}
-
+/* lwIP's task only exists once WIFI started it: without it, any call
+ * asserts (reboots)
+ */
 int port_tcp_connect(const char *host, int port)
 {
-	struct sockaddr_in sa;
-	struct hostent *he;
 	int s;
 
 	if (!net_up)
 		return -1;
-	memset(&sa, 0, sizeof(sa));
-	sa.sin_family = AF_INET;
-	sa.sin_port = htons(port);
-	if (!dotted(host, &sa.sin_addr)) {
-		he = gethostbyname(host);
-		if (!he || !he->h_addr_list[0])
-			return -1;
-		memcpy(&sa.sin_addr, he->h_addr_list[0], sizeof(sa.sin_addr));
-	}
-	s = socket(AF_INET, SOCK_STREAM, 0);
-	if (s < 0)
-		return -1;
-	if (connect(s, (struct sockaddr *)&sa, sizeof(sa))) {
-		close(s);
-		return -1;
-	}
-	return s;
+	s = ux_tcp_connect(host, port);
+	return s < 0 ? -1 : s;
 }
-#else
-int port_tcp_connect(const char *host, int port)
-{
-	struct addrinfo hints, *ai, *a;
-	char ps[8];
-	int s = -1;
-
-	/* lwIP's task only exists once WIFI started it: without it, any
-	 * call asserts (reboots)
-	 */
-	if (!net_up)
-		return -1;
-	memset(&hints, 0, sizeof(hints));
-	hints.ai_family = AF_INET;
-	hints.ai_socktype = SOCK_STREAM;
-	snprintf(ps, sizeof(ps), "%d", port);
-	if (getaddrinfo(host, ps, &hints, &ai) || !ai)
-		return -1;
-	for (a = ai; a; a = a->ai_next) {
-		s = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
-		if (s < 0)
-			continue;
-		if (!connect(s, a->ai_addr, a->ai_addrlen))
-			break;
-		close(s);
-		s = -1;
-	}
-	freeaddrinfo(ai);
-	return s;
-}
-#endif
 
 int port_tcp_listen(int port)
 {
-	struct sockaddr_in sa;
-	int one = 1, s;
+	int s;
 
 	if (!net_up)
 		return -1;
-	s = socket(AF_INET, SOCK_STREAM, 0);
-	if (s < 0)
-		return -1;
-	setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
-	memset(&sa, 0, sizeof(sa));
-	sa.sin_family = AF_INET;
-	sa.sin_port = htons(port);
-	if (bind(s, (struct sockaddr *)&sa, sizeof(sa)) || listen(s, 2)) {
-		close(s);
-		return -1;
-	}
-	return s;
+	s = ux_tcp_listen(port);
+	return s < 0 ? -1 : s;
 }
 
+/* polls: a pending connection or -1 */
 int port_tcp_accept(int lsn, char *peer, int peerlen)
 {
-	struct sockaddr_in sa;
-	socklen_t sl = sizeof(sa);
-	int s;
+	int s = ux_tcp_accept(lsn, 0, peer, peerlen);
 
-	if (wait_fd(lsn, 0) <= 0)
-		return -1;
-	s = accept(lsn, (struct sockaddr *)&sa, &sl);
-	if (s >= 0 && peer)
-		snprintf(peer, peerlen, "%s:%u", inet_ntoa(sa.sin_addr), (unsigned)ntohs(sa.sin_port));
-	return s;
+	return s < 0 ? -1 : s;
 }
 
 int port_tcp_read(int h, void *buf, int len, int ms)
 {
-	int n = wait_fd(h, ms);
+	int n = ux_sock_recv(h, buf, len, ms);
 
-	if (n == 0)
-		return BAS_TIMEOUT;
-	if (n < 0)
-		return -1;
-	return recv(h, buf, len, 0);
+	return n == UX_ETIMEOUT ? BAS_TIMEOUT : n < 0 ? -1 : n;
 }
 
 int port_tcp_write(int h, const void *buf, int len)
 {
-	const char *p = buf;
-	int done = 0, n;
-
-	while (done < len) {
-		n = send(h, p + done, len - done, MSG_NOSIGNAL);
-		if (n <= 0)
-			return -1;
-		done += n;
-	}
-	return done;
+	return ux_sock_send(h, buf, len) == len ? len : -1;
 }
 
 void port_tcp_close(int h)
 {
-	close(h);
+	ux_sock_close(h);
 }
 
 /* ---- Wi-Fi ---- */
