@@ -24,6 +24,29 @@ this directory and in a shell where ESP-IDF's export.sh was not sourced:
 LOAD "poker" works at once. The image is made by "spiffsgen.py", taken
 from ESP-IDF, with the settings of the SDK's SPIFFS.
 
+Without idf.py, for example with an esptool of its own or from another
+machine, a build is made of four parts, each at its offset in the
+flash:
+
+    0x000000  build/bootloader/bootloader.bin     the SDK's bootloader,
+                                                  built from its source
+    0x008000  build/partition_table/partition-table.bin
+                                                  from partitions.csv
+    0x010000  build/ebasic.bin                    the application
+    0x100000  build/storage.bin                   the file system, with
+                                                  the examples
+
+The build also joins them into build/ebasic-full.bin (2 MB), the whole
+image to write at 0x0 (tools/merge_image.py, reading the offsets from
+build/flasher_args.json, the gaps filled with 0xff). Writing only the
+application at 0x0 overwrites the bootloader, and nothing at all is
+printed then. With the 4 MB of the D1 mini:
+
+    esptool.py --port /dev/ttyUSB0 --baud 115200 write_flash \
+        -fm dio -ff 40m -fs 4MB 0x0 build/ebasic-full.bin
+
+Older esptools count the size in megabits: "-fs 32m". 
+
 On the D1 mini the USB port is UART0 (CH340): flashing resets the board
 by itself, and any VT100 terminal works as well as "idf.py monitor",
 e.g. "picocom -b 115200 /dev/ttyUSB0". The boot ROM prints a line of
