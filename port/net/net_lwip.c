@@ -164,6 +164,9 @@ static void w_connect(void)
 		bas_arg_str(ssid, sizeof(ssid));
 		if (bas_arg_next())
 			bas_arg_str(key, sizeof(key));
+		/* WIFI CONNECT "ssid" "key", as in a shell: the comma missing */
+		if (!bas_arg_end())
+			bas_error(2);
 		e = ux_wifi_join(ssid, key);
 	} else
 		e = ux_wifi_join(NULL, NULL);

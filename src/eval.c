@@ -331,6 +331,11 @@ static void ext_call(int func)
 	ext_at(i)->fn(func);
 	if (paren)
 		expect(')');
+	/* a statement's arguments all taken: one after a missing comma
+	 * would else be ignored silently
+	 */
+	if (!func && !eos(peek()))
+		err(E_SYNTAX);
 	if (B.sp != sp + func)
 		err(E_FUNC);
 }
