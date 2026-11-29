@@ -113,6 +113,8 @@ Extensions
     PIN n, v    drives Arduino pin n (D0-D8 and A0-A8 on the Grove
                 and header pins) to level v (0 or not 0)
     PIN(n)      reads pin n
+    ON PIN(n [, e]) GOSUB l  calls l when pin n falls (e = 0), rises
+                (1) or changes (2, default), by interrupt; up to 8
     PINMODE n, m  pin n as IN, OUT, OD (open drain, emulated: the
                 output turned off for 1), or an input with its pull
                 resistor UP, DOWN or FLOAT (a word or a string)

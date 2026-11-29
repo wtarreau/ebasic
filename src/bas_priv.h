@@ -172,18 +172,20 @@ struct bfile {
 	uint8_t buf[BAS_FBUF];
 };
 
-/* event trapping, ON TIMER(s) / HTTPD(port) / KEY(n) GOSUB: the events
- * (KEY 1 to 20), their states (TIMER ON, OFF, STOP...) and what each one
- * has
+/* event trapping, ON TIMER(s) / HTTPD(port) / KEY(n) / PIN(n) GOSUB: the
+ * events (KEY 1 to 20, 8 pins), their states (TIMER ON, OFF, STOP...)
+ * and what each one has
  */
 #define EV_KEYS 20
-enum { EV_TIMER, EV_HTTPD, EV_KEY, EV_N = EV_KEY + EV_KEYS };
+#define EV_PINS 8
+enum { EV_TIMER, EV_HTTPD, EV_KEY, EV_PIN = EV_KEY + EV_KEYS, EV_N = EV_PIN + EV_PINS };
 enum { EVS_OFF, EVS_ON, EVS_STOP };
 struct bev {
 	unsigned line;                   /* handler, 0 if none */
 	uint8_t state;                   /* EVS_* */
 	uint8_t pending;                 /* happened, its handler to run */
 	uint8_t busy;                    /* its handler runs */
+	int8_t pin;                      /* ON PIN: the pin */
 };
 
 /* terminal character sets, the interpreter's one being CP437 */

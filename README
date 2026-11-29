@@ -242,6 +242,8 @@ Statements
                         prompt; SLEEP ends for it
   ON KEY(k) GOSUB n, KEY(k) ON|OFF|STOP  F1-F10 (1-10), arrows up, left,
                         right, down (11-14), KEY 15-20, c$ (a character)
+  ON PIN(p[,edge]) GOSUB n, PIN(p) ON|OFF|STOP  edge 0 fall, 1 rise, 2
+                        both (default), by interrupt; on the boards
   END, STOP, REM, '
   CLS, LOCATE [row][, col], COLOR [fg][, bg] (alone: default), BEEP
   KEY n, s$, KEY LIST   function keys (GW-BASIC defaults, F6 is FILES)
@@ -404,7 +406,8 @@ Port extensions
 Ports may add statements and functions, for example to drive GPIOs (see
 PORTING.txt). The Unix port provides, as an example:
 
-    PIN n, v        sets the simulated pin n (0-31) to v
+    PIN n, v        sets the simulated pin n (0-31) to v, an edge for
+                    ON PIN
     PIN(n)          reads it back
     MILLIS          milliseconds since start
     SHELL "cmd"     runs a shell command; its output (and errors) is
@@ -467,7 +470,7 @@ Differences from GW-BASIC
     communication ports nor printer: PLAY, SOUND, LPRINT, ON COM, ON
     PEN, ON STRIG... do not exist. ON TIMER and ON KEY exist (ON KEY
     with arrows 11-14 and KEY 15-20 as characters, no shift states);
-    ON TIMER also runs at the prompt; ON HTTPD is ebasic's.
+    ON TIMER also runs at the prompt; ON PIN and ON HTTPD are ebasic's.
   - No random access files (FIELD, GET, PUT, MKI$/CVI...), no CHAIN,
     COMMON, OPTION BASE, WIDTH, VARPTR, DEF SEG, USR, CALL, BLOAD, BSAVE,
     DATE$, TIME$, ENVIRON, INP, OUT, WAIT. Ports can add what makes sense

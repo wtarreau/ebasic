@@ -1,0 +1,16 @@
+rise 1 
+fall ignored 1 
+both 3 
+held 3 
+on 4 
+off 4 
+gone 4 
+ 1 
+error 5 in 110 
+error 5 in 120 
+error 5 in 130 
+error 5 in 140 
+error 2 in 150 
+error 5 in 160 
+Ok
+[exit 0]

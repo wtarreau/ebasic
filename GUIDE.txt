@@ -339,14 +339,15 @@ START buttons are F1 to F4, set to Ctrl-C, backspace, Esc and BTKEYB
 
 Events call a subroutine when they happen, between two statements, as
 in GW-BASIC: ON TIMER(s) GOSUB n every s seconds, ON KEY(k) GOSUB n
-for a key, ON HTTPD(port) GOSUB n for each web request (see section
-10). TIMER ON enables the timer, TIMER STOP holds its events until
-TIMER ON, TIMER OFF ignores them (KEY(k) and HTTPD ON, STOP, OFF the
-same). An event does not interrupt its own subroutine, which ends with
-RETURN, and SLEEP ends early for one. Unlike GW-BASIC, timer and web
-events also happen at the prompt once the program ended, so that a
-program may set them up and END while the machine goes on serving;
-RUN, CLEAR, NEW and editing the program stop them.
+for a key, ON PIN(p) GOSUB n when a pin changes, ON HTTPD(port) GOSUB
+n for each web request (see section 10). TIMER ON enables the timer,
+TIMER STOP holds its events until TIMER ON, TIMER OFF ignores them
+(KEY(k), PIN(p) and HTTPD ON, STOP, OFF the same). An event does not
+interrupt its own subroutine, which ends with RETURN, and SLEEP ends
+early for one. Unlike GW-BASIC, timer, pin and web events also happen
+at the prompt once the program ended, so that a program may set them
+up and END while the machine goes on serving; RUN, CLEAR, NEW and
+editing the program stop them.
 
     10 ON TIMER(60) GOSUB 1000: TIMER ON
     20 END
@@ -363,6 +364,16 @@ the cross is the arrows and MENU, VOLUME, SELECT, START are F1 to F4:
     30 GOTO 30
     1000 PRINT "up": RETURN
     2000 PRINT "fire": RETURN
+
+ON PIN(p [, edge]) GOSUB n watches a pin of a microcontroller for a
+falling (edge 0), rising (1) or any (2, the default) change, caught by
+an interrupt so that a short press is not missed; the changes during
+the subroutine are dropped, a button's bounces with them. GOSUB 0
+stops watching. Up to 8 pins, where the machine has interrupts:
+
+    10 PINMODE 0, UP: ON PIN(0, 0) GOSUB 1000: PIN(0) ON
+    20 END
+    1000 PRINT "pressed": RETURN
 
 FOR, WHILE and GOSUB may be nested about 20 deep together. DEF FN defines
 your own functions in one line:
@@ -1122,6 +1133,12 @@ ON KEY(n) GOSUB line                                           statement
     20 the characters set with KEY n, c$. See section 8.
         ON KEY(1) GOSUB 900: KEY(1) ON
 
+ON PIN(pin [, edge]) GOSUB line                                statement
+    Once PIN(pin) ON, calls line when the pin falls (edge 0), rises (1)
+    or changes (2, the default), up to 8 pins on the machines with
+    interrupts; GOSUB 0 forgets the pin. See section 8.
+        ON PIN(0, 0) GOSUB 700: PIN(0) ON
+
 ON TIMER(seconds) GOSUB line                                   statement
     Once TIMER ON, calls line every seconds (0.01 to 86400). See
     section 8.
@@ -1346,7 +1363,8 @@ TIMER                                                           function
         T = TIMER: GOSUB 1000: PRINT TIMER - T; "seconds"
 
 KEY(n) ON | OFF | STOP                                         statement
-    As TIMER ON, OFF and STOP for the events of ON KEY.
+PIN(pin) ON | OFF | STOP
+    As TIMER ON, OFF and STOP for the events of ON KEY and ON PIN.
         KEY(11) STOP
 
 TIMER ON | OFF | STOP                                          statement

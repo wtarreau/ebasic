@@ -1286,8 +1286,8 @@ static void st_if(void)
 		jump(linenum());
 }
 
-/* ---- event trapping: ON TIMER(s) / ON HTTPD(port [, #n]) / ON KEY(n)
- * GOSUB line ----
+/* ---- event trapping: ON TIMER(s) / ON HTTPD(port [, #n]) / ON KEY(n) /
+ * ON PIN(n [, edge]) GOSUB line ----
  *
  * As in GW-BASIC, ON ... GOSUB names the handler, TIMER ON (HTTPD ON)
  * enables it, STOP holds the events until ON, OFF ignores them. An event
@@ -1300,7 +1300,9 @@ static void st_if(void)
  * KEY 1 to 10 are F1 to F10, 11 to 14 the arrows up, left, right, down,
  * 15 to 20 characters given by KEY n, c$; they are trapped only while a
  * program runs (the prompt keeps them for editing), taken from what the
- * break poll collected, so that INKEY$ does not see them.
+ * break poll collected, so that INKEY$ does not see them. PIN events
+ * come from the port's edge latches; the edges seen while their handler
+ * runs are dropped, a button's bounces with them.
  */
 
 static void ev_any_set(void)
@@ -1318,6 +1320,11 @@ static void ev_any_set(void)
 
 static void ev_reset(void)
 {
+	int i;
+
+	for (i = EV_PIN; i < EV_N; i++)
+		if (B.ev[i].line)
+			port_pin_unwatch(B.ev[i].pin);
 	memset(B.ev, 0, sizeof(B.ev));
 	B.ev_any = B.ev_keys = 0;
 #if BAS_NET
@@ -1397,7 +1404,7 @@ static void ev_keys(void)
 }
 
 /* the event whose handler is to run now, -1 if none; the timer, the
- * network and the keys are looked at every 10 ms, or at once
+ * network, the keys and the pins are looked at every 10 ms, or at once
  * after a RETURN
  */
 static int ev_check(void)
@@ -1416,6 +1423,12 @@ static int ev_check(void)
 			if ((long)(now - B.tm_next) >= 0)
 				B.tm_next = now + B.tm_period;
 			e->pending = 1;
+		}
+		for (i = EV_PIN; i < EV_N; i++) {
+			e = &B.ev[i];
+			/* asked even while busy: those edges are dropped */
+			if (e->line && port_pin_edge(e->pin) && e->state != EVS_OFF && !e->busy)
+				e->pending = 1;
 		}
 		if (B.ev_keys && B.running)
 			ev_keys();
@@ -1460,6 +1473,9 @@ static void ev_fire(int i)
 static void ev_done(int i)
 {
 	B.ev[i].busy = 0;
+	/* a button's bounces during the handler */
+	if (i >= EV_PIN)
+		port_pin_edge(B.ev[i].pin);
 #if BAS_NET
 	if (i == EV_HTTPD)
 		net_httpd_end();
@@ -1504,17 +1520,22 @@ static void ev_idle(void)
 	B.cont_line = cl, B.cont_tp = ct;
 }
 
-/* "OFF" (not a keyword) as the next word */
+/* "OFF" (not a keyword) is the next word */
+static int at_off(void)
+{
+	return peek() == 'O' && B.tp[1] == 'F' && B.tp[2] == 'F' && !is_alnum(B.tp[3]) &&
+	       B.tp[3] != '$' && B.tp[3] != '%' && B.tp[3] != '!' && B.tp[3] != '#';
+}
+
 static int accept_off(void)
 {
-	if (peek() != 'O' || B.tp[1] != 'F' || B.tp[2] != 'F' || is_alnum(B.tp[3]) ||
-	    B.tp[3] == '$' || B.tp[3] == '%' || B.tp[3] == '!' || B.tp[3] == '#')
+	if (!at_off())
 		return 0;
 	B.tp += 3;
 	return 1;
 }
 
-/* TIMER/HTTPD/KEY(n) ON, OFF or STOP: 0 if none of them follows */
+/* TIMER/HTTPD/KEY(n)/PIN(n) ON, OFF or STOP: 0 if none of them follows */
 static int ev_ctl(int i)
 {
 	struct bev *e = &B.ev[i];
@@ -1522,6 +1543,9 @@ static int ev_ctl(int i)
 	if (accept(T_ON)) {
 		if (i == EV_TIMER && e->state == EVS_OFF)
 			B.tm_next = port_ms() + B.tm_period;
+		/* edges from before are forgotten */
+		if (i >= EV_PIN && e->state == EVS_OFF)
+			port_pin_edge(e->pin);
 		e->state = EVS_ON;
 	} else if (accept(T_STOP))
 		e->state = EVS_STOP;
@@ -1554,13 +1578,85 @@ static void st_on_timer(void)
 }
 
 /* "(n)" then GOSUB line, n from lo to hi: line, and n in *n */
-static unsigned ev_on_args(int lo, int hi, int *n)
+static unsigned ev_on_args(int lo, int hi, int *n, int *edge)
 {
 	expect('(');
 	*n = eval_range(lo, hi);
+	if (edge) {
+		*edge = 2;
+		if (accept(','))
+			*edge = eval_range(0, 2);
+	}
 	expect(')');
 	expect(T_GOSUB);
 	return linenum();
+}
+
+/* the slot of ON PIN(n), -1 if none */
+static int ev_pin_slot(int n)
+{
+	int i;
+
+	for (i = EV_PIN; i < EV_N; i++)
+		if (B.ev[i].line && B.ev[i].pin == n)
+			return i;
+	return -1;
+}
+
+/* ON PIN(n [, edge]) GOSUB line: edge 0 falling, 1 rising, 2 (default)
+ * both; line 0 forgets it
+ */
+static void st_on_pin(void)
+{
+	unsigned line;
+	int n, edge, i;
+
+	line = ev_on_args(0, 127, &n, &edge);
+	i = ev_pin_slot(n);
+	if (i >= 0) {
+		port_pin_unwatch(n);
+		B.ev[i].line = 0;
+	}
+	if (line) {
+		for (i = EV_PIN; i < EV_N && B.ev[i].line; i++)
+			;
+		if (i == EV_N || port_pin_watch(n, edge) < 0)
+			err(E_FUNC);
+		memset(&B.ev[i], 0, sizeof(B.ev[i]));
+		B.ev[i].pin = n;
+		B.ev[i].line = line;
+	}
+	ev_any_set();
+}
+
+/* PIN(n) ON, OFF or STOP after PIN's token (B.tp past it): 0 if not that */
+static int ev_pin_ctl(void)
+{
+	uint8_t *save = B.tp;
+	int n, i;
+
+	if (peek() == '(') {
+		B.tp++;
+		expr();
+		n = (int)pop_num();
+		if (accept(')') && (peek() == T_ON || peek() == T_STOP || at_off())) {
+			i = ev_pin_slot(n);
+			if (i < 0)
+				err(E_FUNC);
+			ev_ctl(i);
+			return 1;
+		}
+	}
+	B.tp = save;
+	return 0;
+}
+
+/* the extension whose index byte is at p is called name */
+static int ext_is(const uint8_t *p, const char *name)
+{
+	int i = p[0] - 0x40;
+
+	return i >= 0 && i < ext_count() && !strcmp(ext_at(i)->name, name);
 }
 
 static void st_on(void)
@@ -1574,11 +1670,16 @@ static void st_on(void)
 	}
 	if (accept(T_KEY)) {
 		int n;
-		unsigned line = ev_on_args(1, EV_KEYS, &n);
+		unsigned line = ev_on_args(1, EV_KEYS, &n, NULL);
 
 		B.ev[EV_KEY + n - 1].line = line;
 		B.ev[EV_KEY + n - 1].pending = 0;
 		ev_any_set();
+		return;
+	}
+	if (peek() == T_EXT && ext_is(B.tp + 1, "PIN")) {
+		B.tp += 2;
+		st_on_pin();
 		return;
 	}
 #if BAS_NET
@@ -2105,6 +2206,12 @@ static void statement(int c)
 		st_baudrate();
 		break;
 	case T_EXT:
+		if (ext_is(B.tp, "PIN")) {
+			B.tp++;
+			if (ev_pin_ctl())
+				break;
+			B.tp--;
+		}
 		ext_call(0);
 		break;
 	case T_RENUM:

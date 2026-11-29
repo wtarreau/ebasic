@@ -52,6 +52,15 @@ unsigned long port_ms(void);              /* monotonic milliseconds */
 void port_sleep_ms(unsigned long ms);
 void port_yield(void);                    /* feed watchdogs, let other tasks run */
 
+/* ON PIN: the edges of pin n watched (edge 0 falling, 1 rising, 2 both),
+ * 0, or < 0 if the pin cannot be; port_pin_edge() is 1 if one came since
+ * it was last asked (latched: a short pulse is not missed), and forgets
+ * it; port_pin_unwatch() stops. Ports without pins return -1 and 0.
+ */
+int  port_pin_watch(int pin, int edge);
+int  port_pin_edge(int pin);
+void port_pin_unwatch(int pin);
+
 /* file system: names may contain directories separated by '/' if the
  * port supports them
  */

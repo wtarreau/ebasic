@@ -19,11 +19,38 @@
 #include "port_unix.h"
 
 static unsigned char pins[32];
+static unsigned char watched[32], edged[32];  /* ON PIN: edge + 1, latched */
 static unsigned long start;
+
+/* ON PIN on the simulated pins: PIN n, v makes the edges */
+int port_pin_watch(int pin, int edge)
+{
+	if (pin < 0 || pin > 31)
+		return -1;
+	watched[pin] = edge + 1;
+	edged[pin] = 0;
+	return 0;
+}
+
+int port_pin_edge(int pin)
+{
+	int e = pin >= 0 && pin <= 31 && edged[pin];
+
+	if (e)
+		edged[pin] = 0;
+	return e;
+}
+
+void port_pin_unwatch(int pin)
+{
+	if (pin >= 0 && pin <= 31)
+		watched[pin] = edged[pin] = 0;
+}
 
 static void x_pin(int func)
 {
 	long n = bas_arg_int();
+	int v;
 
 	if (n < 0 || n > 31)
 		bas_error(5);
@@ -33,7 +60,10 @@ static void x_pin(int func)
 	}
 	if (!bas_arg_next())
 		bas_error(2);
-	pins[n] = bas_arg_int() != 0;
+	v = bas_arg_int() != 0;
+	if (watched[n] && v != pins[n] && (watched[n] == 3 || (watched[n] == 2) == v))
+		edged[n] = 1;
+	pins[n] = v;
 }
 
 static void x_millis(int func)

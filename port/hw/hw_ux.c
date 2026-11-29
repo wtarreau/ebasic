@@ -86,6 +86,24 @@ void hw_pin_x(int func)
 	hw_check(ux_pin_write(n, bas_arg_int() != 0));
 }
 
+/* ON PIN in the core: espux's edge latches (interrupts) */
+int port_pin_watch(int pin, int edge)
+{
+	if (!ux_pin_ok(pin))
+		return -1;
+	return ux_pin_latch(pin, edge == 0 ? UX_FALL : edge == 1 ? UX_RISE : UX_ANY) == UX_OK ? 0 : -1;
+}
+
+int port_pin_edge(int pin)
+{
+	return ux_pin_latched(pin) > 0;
+}
+
+void port_pin_unwatch(int pin)
+{
+	ux_pin_unlatch(pin);
+}
+
 /* PINMODE n, mode: the direction (IN, OUT, OD for open drain) or the
  * pull resistor (UP, DOWN, FLOAT) of GPIO n
  */

@@ -74,6 +74,8 @@ Commands of this port
 
     PIN n, v        drives GPIO n to level v (0 or not 0)
     PIN(n)          reads GPIO n (also the level of a driven pin)
+    ON PIN(n [, e]) GOSUB l  calls l when GPIO n falls (e = 0), rises
+                    (1) or changes (2, default), by interrupt; up to 8
     PINMODE n, m    GPIO n as IN, OUT, OD (open drain), or its pull
                     resistor UP, DOWN or FLOAT (a word or a string)
     PULSE(n, l [, ms])  length in us of the next pulse at level l (0
