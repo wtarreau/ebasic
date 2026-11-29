@@ -2131,7 +2131,6 @@ int bas_init(void *arena, unsigned int size, struct bas_stream *con)
 	strcpy(B.cwd, BAS_HOME);
 #if BAS_GRAPHICS
 	B.gfg = 15;
-	gfx_clean();
 	gfx_palette_reset();
 #endif
 	bas_console(con);

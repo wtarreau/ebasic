@@ -8,7 +8,7 @@ LDFLAGS  ?=
 CORE_SRC = src/basic.c
 CORE_DEP = $(wildcard src/*.c src/*.h include/*.h)
 UNIX_SRC = $(ESPUX_SRC) port/unix/port_unix.c port/unix/ext_unix.c port/unix/png.c port/unix/main.c \
-           port/lcd/lcdcon.c port/lcd/font.c
+           port/lcd/lcdcon.c
 
 # the Unix port has the graphics statements, its screen saved as PNG, and
 # networking (LISTEN, HTTP)
@@ -19,7 +19,8 @@ CPPFLAGS += -DBAS_GRAPHICS=1 -DBAS_NET=1 -Iport/lcd
 ESPUX    ?= ../espux
 CPPFLAGS += -I$(ESPUX)/include -I$(ESPUX)/lib
 ESPUX_SRC = $(ESPUX)/lib/cp437.c $(ESPUX)/lib/url.c $(ESPUX)/lib/json.c \
-            $(ESPUX)/lib/png.c $(ESPUX)/platform/unix/png_fd.c
+            $(ESPUX)/lib/png.c $(ESPUX)/lib/gfx_fb.c $(ESPUX)/lib/font8x8.c \
+            $(ESPUX)/lib/font8x16.c $(ESPUX)/platform/unix/png_fd.c
 
 # the version from git, in a header rewritten only when it changes
 VERSION_H = .version/bas_version.h

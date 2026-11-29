@@ -13,22 +13,15 @@
 #define GFX_COLORS (1 << BAS_GFX_BPP)
 
 /* 0-15: the CGA colors, then (256 colors) the 64 colors of 4 levels of
- * red, green and blue, the others black
+ * red, green and blue, the others black (espux's default palette)
  */
 static void gfx_palette_reset(void)
 {
-	static const uint8_t cga[16] = {
-		0x00, 0x02, 0x08, 0x0a, 0x20, 0x22, 0x24, 0x2a,
-		0x15, 0x17, 0x1d, 0x1f, 0x35, 0x37, 0x3d, 0x3f,
-	};
-	int i, c;
+	struct ux_fb t;
 
-	memset(B.pal, 0, sizeof(B.pal));
-	for (i = 0; i < GFX_COLORS && i < 80; i++) {
-		/* 6 bits rrggbb, 2 bits per component, scaled to 8 bits */
-		c = i < 16 ? cga[i] : i - 16;
-		B.pal[i] = (uint32_t)(c >> 4) * 0x550000 + (uint32_t)(c >> 2 & 3) * 0x5500 + (c & 3) * 0x55;
-	}
+	t.bpp = BAS_GFX_BPP;
+	t.pal = B.pal;
+	ux_fb_palette_default(&t);
 }
 
 /* Called before drawing. The text waiting in the output buffer is sent
@@ -43,136 +36,22 @@ static void gfx_need(void)
 		con_flush();
 }
 
-static void gfx_pset(int x, int y, int c)
-{
-	unsigned i;
-
-	if ((unsigned)x >= B.gw || (unsigned)y >= B.gh)
-		return;
-	i = (unsigned)y * B.gw + x;
-#if BAS_GFX_BPP == 4
-	B.fb[i >> 1] = i & 1 ? (B.fb[i >> 1] & 0xf0) | c : (B.fb[i >> 1] & 0x0f) | c << 4;
-#else
-	B.fb[i] = c;
-#endif
-	i = y >> B.bsh;
-	if (x < B.dx0[i])
-		B.dx0[i] = x;
-	if (x > B.dx1[i])
-		B.dx1[i] = x;
-	if (y < B.dy0[i])
-		B.dy0[i] = y;
-	if (y > B.dy1[i])
-		B.dy1[i] = y;
-}
-
-static void gfx_clean(void)
-{
-	int i;
-
-	for (i = 0; i < GFX_BANDS; i++) {
-		B.dx0[i] = B.dy0[i] = 0xffff;
-		B.dx1[i] = B.dy1[i] = 0;
-	}
-}
-
-/* color of a pixel, -1 outside */
-static int gfx_get(int x, int y)
-{
-	unsigned i;
-
-	if ((unsigned)x >= B.gw || (unsigned)y >= B.gh)
-		return -1;
-	i = (unsigned)y * B.gw + x;
-#if BAS_GFX_BPP == 4
-	return i & 1 ? B.fb[i >> 1] & 15 : B.fb[i >> 1] >> 4;
-#else
-	return B.fb[i];
-#endif
-}
+/* the drawing is espux's (lib/gfx.c), in B.gf */
+#define gfx_pset(x, y, c) ux_gfx_pset(&B.gf, x, y, c)
+#define gfx_box(x0, y0, x1, y1, c) ux_gfx_boxf(&B.gf, x0, y0, x1, y1, c)
+#define gfx_line(x0, y0, x1, y1, c) ux_gfx_line(&B.gf, x0, y0, x1, y1, c)
 
 /* passes the changed area to the port */
-/* Sends the changed bands, those next to each other together when this
- * does not send many more unchanged pixels (each transfer has a cost).
- */
 static void gfx_flush(void)
 {
-	long a, b, u;
-	int i, x0 = 0, y0 = 0, x1 = -1, y1 = 0;
-
-	for (i = 0; i <= GFX_BANDS; i++) {
-		if (i < GFX_BANDS && B.dx0[i] > B.dx1[i])
-			continue;
-		if (x1 >= 0 && i < GFX_BANDS && B.dy0[i] <= y1 + (1 << B.bsh)) {
-			a = (long)(x1 - x0 + 1) * (y1 - y0 + 1);
-			b = (long)(B.dx1[i] - B.dx0[i] + 1) * (B.dy1[i] - B.dy0[i] + 1);
-			u = (long)((x1 > B.dx1[i] ? x1 : B.dx1[i]) - (x0 < B.dx0[i] ? x0 : B.dx0[i]) + 1) *
-			    (B.dy1[i] - y0 + 1);
-			if (u <= a + b + 2048) {
-				x0 = x0 < B.dx0[i] ? x0 : B.dx0[i];
-				x1 = x1 > B.dx1[i] ? x1 : B.dx1[i];
-				y1 = B.dy1[i];
-				continue;
-			}
-		}
-		if (x1 >= 0)
-			port_gfx_flush(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-		x1 = -1;
-		if (i < GFX_BANDS) {
-			x0 = B.dx0[i];
-			x1 = B.dx1[i];
-			y0 = B.dy0[i];
-			y1 = B.dy1[i];
-		}
-	}
-	gfx_clean();
-}
-
-static void gfx_box(int x0, int y0, int x1, int y1, int c)
-{
-	int x;
-
-	if (x0 > x1)
-		x = x0, x0 = x1, x1 = x;
-	if (y0 > y1)
-		x = y0, y0 = y1, y1 = x;
-	/* clipped first, for huge boxes */
-	if (x0 < 0)
-		x0 = 0;
-	if (y0 < 0)
-		y0 = 0;
-	if (x1 >= B.gw)
-		x1 = B.gw - 1;
-	if (y1 >= B.gh)
-		y1 = B.gh - 1;
-	for (; y0 <= y1; y0++)
-		for (x = x0; x <= x1; x++)
-			gfx_pset(x, y0, c);
+	if (B.fb)
+		ux_fb_flush(&B.gf);
 }
 
 static void gfx_cls(void)
 {
 	if (B.fb)
 		gfx_box(0, 0, B.gw - 1, B.gh - 1, B.gbg);
-}
-
-/* Bresenham */
-static void gfx_line(int x0, int y0, int x1, int y1, int c)
-{
-	int dx = x1 > x0 ? x1 - x0 : x0 - x1, sx = x0 < x1 ? 1 : -1;
-	int dy = y1 > y0 ? y0 - y1 : y1 - y0, sy = y0 < y1 ? 1 : -1;
-	int e = dx + dy, e2;
-
-	for (;;) {
-		gfx_pset(x0, y0, c);
-		if (x0 == x1 && y0 == y1)
-			break;
-		e2 = 2 * e;
-		if (e2 >= dy)
-			e += dy, x0 += sx;
-		if (e2 <= dx)
-			e += dx, y0 += sy;
-	}
 }
 
 static int gfx_color(void)
@@ -213,38 +92,11 @@ static int iround(num x)
  */
 static void gfx_paint(int x, int y, int c, int bd)
 {
-	int16_t *base = (int16_t *)(B.mem + ((B.arr_end + 1) & ~1)), *sp = base;
-	int16_t *lim = (int16_t *)(B.mem + B.str_bot) - 2;
-	int xl, xr, ny, in, p;
+	int16_t *base = (int16_t *)(B.mem + ((B.arr_end + 1) & ~1));
+	int16_t *lim = (int16_t *)(B.mem + B.str_bot);
 
-#define INSIDE(x, y) ((p = gfx_get(x, y)) >= 0 && p != bd && p != c)
-	if (!INSIDE(x, y))
-		return;
-	*sp++ = x, *sp++ = y;
-	while (sp > base) {
-		y = *--sp, x = *--sp;
-		if (!INSIDE(x, y))
-			continue;
-		for (xl = x; INSIDE(xl - 1, y); xl--)
-			;
-		for (xr = x; INSIDE(xr + 1, y); xr++)
-			;
-		for (x = xl; x <= xr; x++)
-			gfx_pset(x, y, c);
-		for (ny = y - 1; ny <= y + 1; ny += 2) {
-			for (in = 0, x = xl; x <= xr; x++) {
-				if (!INSIDE(x, ny))
-					in = 0;
-				else if (!in) {
-					if (sp >= lim)
-						err(E_MEM);
-					*sp++ = x, *sp++ = ny;
-					in = 1;
-				}
-			}
-		}
-	}
-#undef INSIDE
+	if (ux_gfx_paint(&B.gf, x, y, c, bd, base, lim - base) != UX_OK)
+		err(E_MEM);
 }
 
 /* CIRCLE [STEP](x,y), r [, [c] [, [start] [, [end] [, aspect]]]]: drawn
@@ -534,18 +386,23 @@ static void st_graphics(int c)
 
 /* ---- port interface ---- */
 
+static void gfx_port_flush(void *arg, int x, int y, int w, int h)
+{
+	(void)arg;
+	port_gfx_flush(x, y, w, h);
+}
+
 int bas_gfx(void *fb, int w, int h)
 {
-	if (fb && (w < 1 || h < 1 || w > 32767 || h > 32767))
+	if (fb && ux_fb_init(&B.gf, fb, w, h, BAS_GFX_BPP, B.pal, gfx_port_flush, NULL) != UX_OK)
 		return -1;
+	if (!fb)
+		memset(&B.gf, 0, sizeof(B.gf));
 	B.fb = fb;
 	B.gw = fb ? w : 0;
 	B.gh = fb ? h : 0;
 	B.lx = w / 2;
 	B.ly = h / 2;
-	for (B.bsh = 0; (B.gh - 1) >> B.bsh >= GFX_BANDS; B.bsh++)
-		;
-	gfx_clean();
 	gfx_cls();
 	return 0;
 }

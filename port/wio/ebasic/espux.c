@@ -1,7 +1,11 @@
 /* SPDX-License-Identifier: MIT */
-/* espux's portable lib used by the core (character set, URL, JSON),
- * found through the include path set by the Makefile (<espux>/lib)
+/* espux's portable lib used by the core and the LCD console (character
+ * set, fonts, graphics, URL, JSON), found through the include path set by
+ * the Makefile (<espux>/lib)
  */
 #include "cp437.c"
+#include "font8x8.c"
+#include "font8x16.c"
+#include "gfx_fb.c"
 #include "url.c"
 #include "json.c"

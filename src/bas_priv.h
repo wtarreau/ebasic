@@ -9,6 +9,9 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "basic.h"
+#if BAS_GRAPHICS
+#include "espux_gfx.h"
+#endif
 
 /* the version shown at startup, from git by tools/version.sh */
 #ifdef BAS_VERSION_H
@@ -88,7 +91,6 @@ struct val { union slot v; uint8_t t; };
 /* Keywords. The table is a single string where the last character of each
  * keyword is in lower case, or is '$'. Tokens are 0x80 + index.
  */
-#define GFX_BANDS 32
 
 #if BAS_GRAPHICS
 #define KW_GFX(X) \
@@ -235,11 +237,7 @@ struct bas {
 #if BAS_GRAPHICS
 	uint8_t *fb;                     /* framebuffer, NULL without */
 	uint16_t gw, gh;                 /* its size */
-	/* changed area of each band of 1 << bsh rows, empty if dx0 > dx1:
-	 * objects far apart are sent separately, not as one big rectangle
-	 */
-	uint8_t bsh;
-	uint16_t dx0[GFX_BANDS], dy0[GFX_BANDS], dx1[GFX_BANDS], dy1[GFX_BANDS];
+	struct ux_fb gf;                 /* drawn by espux's lib/gfx.c */
 	int lx, ly;                      /* last point */
 	uint8_t gfg, gbg;                /* COLOR's, the default colors */
 	uint32_t pal[1 << BAS_GFX_BPP];  /* 0xRRGGBB */
@@ -284,7 +282,7 @@ static void con_cls(void);
 static void gfx_flush(void);
 static void gfx_cls(void);
 static void gfx_palette_reset(void);
-static int  gfx_get(int x, int y);
+#define gfx_get(x, y) ux_gfx_get(&B.gf, x, y)   /* espux lib/gfx.c */
 static void st_graphics(int c);
 #else
 #define gfx_flush()
