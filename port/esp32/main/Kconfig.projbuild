@@ -94,6 +94,14 @@ config EBASIC_QEMU_ETH
 	  emulated Ethernet card (openeth) instead and waits for an address
 	  ("-nic user,model=open_eth" on QEMU's command line).
 
+config EBASIC_NTP_SERVER
+	string "Time server"
+	default "pool.ntp.org"
+	depends on EBASIC_WIFI
+	help
+	  Sets the clock (the dates of the files written, in UTC) once
+	  WIFI CONNECT got an address, then every hour. Empty: never.
+
 choice EBASIC_BT_LAYOUT
 	prompt "Keyboard layout"
 	depends on EBASIC_BT_KEYBOARD
