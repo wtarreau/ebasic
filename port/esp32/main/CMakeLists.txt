@@ -20,9 +20,14 @@ if(CONFIG_EBASIC_BT_KEYBOARD)
 endif()
 
 # Wi-Fi, and the core's networking statements over it
+# (port/net/net_lwip.c, shared with the Wio Terminal's port)
 if(CONFIG_EBASIC_WIFI)
-	list(APPEND srcs "net_esp32.c")
-	list(APPEND defs "BAS_NET=1")
+	list(APPEND srcs "net_esp32.c" "../../net/net_lwip.c")
+	list(APPEND incs "../../net")
+	list(APPEND defs "BAS_NET=1" "NET_NTP_SERVER=\"${CONFIG_EBASIC_NTP_SERVER}\"")
+	if(CONFIG_EBASIC_QEMU_ETH)
+		list(APPEND defs "NET_QEMU_ETH=1")
+	endif()
 endif()
 
 idf_component_register(

@@ -24,6 +24,9 @@
 #include "espux_lcd.h"
 #include "lcdcon.h"
 #endif
+#if CONFIG_EBASIC_WIFI
+#include "net_lwip.h"
+#endif
 
 static void x_reset(int func)
 {
@@ -122,8 +125,8 @@ static const struct bas_ext esp_ext[] = {
 	{ "BTKEYB", esp_btkb_x },
 #endif
 #if CONFIG_EBASIC_WIFI
-	{ "WIFI", esp_wifi_x },
-	{ "WIFI$", esp_wifi_ip_x },
+	{ "WIFI", net_wifi_x },
+	{ "WIFI$", net_wifi_ip_x },
 #endif
 };
 

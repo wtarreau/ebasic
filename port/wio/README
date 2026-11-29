@@ -46,17 +46,20 @@ and ~/arduino/env.sh, to source in each new shell:
     export PATH="$HOME/arduino/bin:$PATH"
     export ARDUINO_CONFIG_FILE="$HOME/arduino/arduino-cli.yaml"
 
-Then install the core (with its compiler and the LCD library) and the
-file system libraries:
+Then install the core (with its compiler and the LCD library), the file
+system libraries and the Wi-Fi one (which brings Seeed Arduino
+rpcUnified and Seeed_Arduino_mbedtls):
 
     . ~/arduino/env.sh
     arduino-cli core update-index
     arduino-cli core install Seeeduino:samd
     arduino-cli lib install "Seeed Arduino FS" "Seeed Arduino SFUD"
+    arduino-cli lib install "Seeed Arduino rpcWiFi"
 
 These were tested with arduino-cli 1.6.0, Seeeduino:samd 1.8.6, Seeed
-Arduino FS 2.1.5 and Seeed Arduino SFUD 2.0.2. The libraries are under
-the MIT license or similar terms.
+Arduino FS 2.1.5, Seeed Arduino SFUD 2.0.2, Seeed Arduino rpcWiFi
+1.1.0, Seeed Arduino rpcUnified 2.1.4 and Seeed_Arduino_mbedtls 3.0.2.
+The libraries are under the MIT license or similar terms.
 
 
 Building and flashing
@@ -71,8 +74,13 @@ The Makefile gives arduino-cli the include paths to the interpreter's
 sources (the files of the sketch only include them) and the options:
 
     make FONT=16        8x16 font, 40x15 characters (default 8: 40x30)
-    make BPP=4          16 colors, 38.4 kB framebuffer (default 8: 256
-                        colors, 76.8 kB)
+    make NET=0          no Wi-Fi (default 1: WIFI, LISTEN, HTTP...); it
+                        takes 54 kB of RAM, so that the graphics then
+                        have 16 colors
+    make BPP=8          256 colors, 76.8 kB framebuffer, with NET=0 only
+                        (default: 4, 16 colors, 38.4 kB, with NET=1; 8
+                        with NET=0)
+    make NTP=host       the time server (default pool.ntp.org, "" none)
     make MEMORY=49152   memory for program, variables and strings
                         (default 32767, at most 65535)
 
@@ -148,6 +156,41 @@ second frequency on a shared PWM timer.
                 backlight pin having no PWM
 
 PEEK reads the RAM and the internal flash, POKE writes the RAM.
+
+
+Network
+-------
+
+The radio is the board's RTL8720DN (Wi-Fi 2.4 and 5 GHz), driven over
+a serial link by Seeed's rpcWiFi, through espux's network setup
+(platform/wio) and the same code as the ESP32 port (port/net): with
+NET=1, the statements of GUIDE.txt (LISTEN, HTTPGET$, HTTPPOST$...) and
+
+    WIFI                         shows the network and the address
+    WIFI CONNECT [ssid$ [, key$]]  joins a network (alone: the last one)
+    WIFI OFF                     leaves it
+    WIFI SCAN                    lists the networks around
+    WIFI$                        the address, "" when not connected
+
+The network joined is remembered until reset (no NVS here: an autorun
+program may join it), and joined again after a loss until WIFI OFF.
+Once joined, the clock is set by SNTP (make NTP=...), for the programs
+only: the files keep a fixed date (Seeed's FatFs has no clock).
+
+rpcWiFi runs the sketch as a FreeRTOS task, beside its own, and takes
+54 kB of RAM at startup, used or not: hence 16 colors with NET=1.
+
+The RTL8720DN's own firmware must match the library: update it once,
+as Seeed's wiki explains (Wio Terminal, "Wi-Fi", "Update the Wireless
+Core Firmware"), with their ambd_flash_tool:
+
+    git clone https://github.com/Seeed-Studio/ambd_flash_tool
+    cd ambd_flash_tool
+    python3 ambd_flash_tool.py erase
+    python3 ambd_flash_tool.py flash
+
+The tool uploads its own sketch to the SAMD51 to reach the RTL8720DN:
+upload ebasic again afterwards. With an older firmware, WIFI hangs.
 BAUDRATE has no effect on the USB port ("Illegal function call").
 
 
@@ -160,6 +203,12 @@ Files of the port
     ebasic/port_wio.cpp  time, USB console, display, buttons, files,
                          PEEK/POKE, extensions, startup
     ebasic/core.c        includes the interpreter (src/basic.c)
-    ebasic/lcd.c         includes the LCD console of ../lcd and its font
+    ebasic/lcd.c         includes the LCD console of ../lcd
+    ebasic/espux.c       includes espux's portable lib (fonts, graphics,
+                         terminal, URL, JSON)
+    ebasic/net.c         with NET=1: includes ../net/net_lwip.c (TCP,
+                         WIFI, shared with the ESP32 port)
+    ebasic/espux_wio.cpp with NET=1: includes espux's platform/wio
+                         (Wi-Fi station and SNTP over rpcWiFi)
 
-Nothing was run on a board yet: see HWTESTS.txt at the top.
+See HWTESTS.txt at the top for what was run on a board.

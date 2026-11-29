@@ -324,8 +324,10 @@ Files of the port
                          and POKE
     main/ext_esp32.c     RESET, MEM, BRIGHTNESS...
     main/hw_esp32.c      PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM and I2C
-    main/net_esp32.c     WIFI over espux's station, and TCP for LISTEN
-                         and HTTP (lwIP)
+    main/net_esp32.c     the memory Wi-Fi needs, for the shared
+                         ../net/net_lwip.c: WIFI over espux's station,
+                         and TCP for LISTEN and HTTP (lwIP), also used
+                         by the Wio Terminal's port
     main/Kconfig.projbuild  the "ebasic" configuration menu
 
 The drivers are espux's (../../../espux, see its README and

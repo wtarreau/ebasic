@@ -20,6 +20,9 @@ extern "C" {
 #include "basic.h"
 #include "lcdcon.h"
 #include "lcdkeys.h"
+#if BAS_NET
+#include "net_lwip.h"
+#endif
 }
 
 #ifndef WIO_MEMORY
@@ -443,6 +446,22 @@ static void x_reset(int func)
 	NVIC_SystemReset();
 }
 
+#if BAS_NET
+extern "C" char *sbrk(int incr);
+
+/* Wi-Fi's memory is taken at startup (rpcWiFi's FreeRTOS heap): what
+ * is left for the program, when the RTL8720DN asks for more
+ */
+void net_nomem(void)
+{
+	char l[64];
+	char top;
+
+	snprintf(l, sizeof(l), "%u bytes free\n", (unsigned)(&top - sbrk(0)));
+	bas_print(l, strlen(l));
+}
+#endif
+
 static const struct bas_ext wio_ext[] = {
 	{ "PIN", wio_pin_x },
 	{ "PINMODE", wio_pinmode_x },
@@ -458,6 +477,10 @@ static const struct bas_ext wio_ext[] = {
 	{ "RESET", x_reset },
 	{ "CONSOLE", lcdcon_x_console },
 	{ "BRIGHTNESS", x_brightness },
+#if BAS_NET
+	{ "WIFI", net_wifi_x },
+	{ "WIFI$", net_wifi_ip_x },
+#endif
 };
 
 /* ---- startup ---- */

@@ -28,8 +28,6 @@ void esp_i2cscan_x(int func);
 void esp_i2cwrite_x(int func);
 void esp_i2cread_x(int func);
 
-/* Wi-Fi (net_esp32.c) */
-void esp_wifi_x(int func);
-void esp_wifi_ip_x(int func);
+/* Wi-Fi: WIFI and WIFI$ in ../../net/net_lwip.c (net_lwip.h) */
 
 #endif
