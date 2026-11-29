@@ -186,6 +186,22 @@ Configuration ("idf.py menuconfig", menu "ebasic")
   console                 UART0     or the USB Serial/JTAG port of the
                                     C3/S3/C6 (BAUDRATE has no effect there)
   UART0 speed             115200
+  font                    8x8       40x30 characters, or 8x16 (40x15)
+  bits per pixel          8         256 colors (76.8 kB of RAM), or 4:
+                                    16 colors (38.4 kB)
+  framebuffer in PSRAM    on        when PSRAM is enabled (see below)
+  Bluetooth keyboard      on        once Bluetooth is set up, see below
+  keyboard layout         US        or French (AZERTY)
+  Wi-Fi and networking    on        WIFI, LISTEN, HTTP*, see above
+  QEMU's Ethernet         off       tests: WIFI CONNECT starts QEMU's
+                                    openeth card instead of Wi-Fi
+
+The board's devices are in espux's menu, "espux board", shared with
+esp32shell (the display options only appear once a display is chosen
+there):
+
+  option                  default   meaning
+  ----------------------  --------  ----------------------------------------
   board                   generic   presets for the SD card, display
                                     and buttons, see below
   SD card                 none      SD/MMC host (ESP32, S3...) or SPI
@@ -193,27 +209,25 @@ Configuration ("idf.py menuconfig", menu "ebasic")
   SD/MMC pins                       CLK, CMD, D0-D3 where the chip routes
                                     them (fixed on the ESP32: CLK 14,
                                     CMD 15, D0 2, D1 4, D2 12, D3 13)
+  display                 none      ILI9341 320x240 on SPI
   SPI bus pins                      MOSI, MISO, SCK, shared by the SD
                                     card and the display (ESP32: 23, 19,
                                     18, VSPI's own pins)
   SD card CS              5         (22 on the ODROID-GO)
   other SPI CS            -1        a device sharing the bus with the
                                     card, deselected (kept high)
-  display                 none      ILI9341 320x240 on SPI
   LCD CS, DC, backlight   5, 21     backlight -1 (none), 14 on ODROID-GO
   LCD SPI clock           40 MHz
   LCD MADCTL              0x28      orientation and RGB/BGR order (0xe8
                                     on ODROID-GO), see below
-  font                    8x8       40x30 characters, or 8x16 (40x15)
-  bits per pixel          8         256 colors (76.8 kB of RAM), or 4:
-                                    16 colors (38.4 kB)
-  framebuffer in PSRAM    on        when PSRAM is enabled (see below)
-  ODROID-GO buttons       on        the buttons as keys (ODROID-GO)
-  Bluetooth keyboard      on        once Bluetooth is set up, see below
-  keyboard layout         US        or French (AZERTY)
-  Wi-Fi and networking    on        WIFI, LISTEN, HTTP*, see above
-  QEMU's Ethernet         off       tests: WIFI CONNECT starts QEMU's
-                                    openeth card instead of Wi-Fi
+  ODROID-GO buttons       on        on the ODROID-GO: the buttons as keys
+
+An sdkconfig from before espux keeps its board in options named
+CONFIG_EBASIC_BOARD_..., CONFIG_EBASIC_SD_..., CONFIG_EBASIC_LCD_CS...,
+which menuconfig drops: choose the board again (or rename them to
+CONFIG_UX_BOARD_..., CONFIG_UX_SD_..., CONFIG_UX_LCD_CS..., the SPI pins
+to CONFIG_UX_SPI_... and CONFIG_EBASIC_SD_SPI_OTHER_CS to
+CONFIG_UX_SD_OTHER_CS).
 
 Board presets:
 
@@ -298,21 +312,23 @@ about 750 kB, Wi-Fi adds about 450 kB.
 Files of the port
 -----------------
 
-    main/main.c          console streams (UART0, USB Serial/JTAG, LCD)
-                         and the interpreter task
-    main/lcd_esp32.c     ILI9341 display: port_gfx_flush() in RGB565
-    main/keys_odroid.c   the ODROID-GO buttons as keys
-    main/keys_bt.c       a Bluetooth keyboard as keys
-    main/port_esp32.c    time, file systems (LittleFS, FAT on SD), PEEK
+    main/main.c          console streams (UART0, USB Serial/JTAG, LCD),
+                         port_gfx_flush() and the interpreter task
+    main/keys_odroid.c   the board's buttons as keys
+    main/keys_bt.c       BTKEYB
+    main/port_esp32.c    time, BASIC's names of the file systems, PEEK
                          and POKE
-    main/ext_esp32.c     PIN, PINMODE, RESET, MEM...
-    main/hw_esp32.c      PULSE, COUNT, DHT, ADC, PWM and I2C, as in
-                         esp32shell
+    main/ext_esp32.c     RESET, MEM, BRIGHTNESS...
+    main/hw_esp32.c      PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM and I2C
     main/net_esp32.c     WIFI, and TCP for LISTEN and HTTP (lwIP)
     main/Kconfig.projbuild  the "ebasic" configuration menu
 
-The LCD console itself (text drawn on the framebuffer, CP437 fonts) is
-in ../lcd, shared with the other ports.
+The drivers are espux's (../../../espux, see its README and
+doc/API.txt): the console UART or USB port, the ILI9341 display and the
+fonts, the buttons, the Bluetooth keyboard, the SPI bus, the flash's
+file system, the SD card and the RAM disk, the GPIO, ADC, PWM, I2C and
+sensors. The LCD console itself (text drawn on the framebuffer) is in
+../lcd, shared with the other ports.
 
 The ESP8266 project in ../esp8266 builds these same sources (the
 differences are under CONFIG_IDF_TARGET_ESP8266).

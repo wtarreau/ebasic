@@ -37,8 +37,9 @@ def sdkconfig(name, default=None):
 
 
 def font16():
-    """the 8x16 font of the LCD console, 16 bytes per character"""
-    src = open(os.path.join("..", "lcd", "font8x16.c")).read().split("{", 1)[1]
+    """espux's 8x16 font, 16 bytes per character (ESPUX, or next to ebasic)"""
+    espux = os.environ.get("ESPUX", os.path.join("..", "..", "..", "espux"))
+    src = open(os.path.join(espux, "src", "font8x16.c")).read().split("{", 1)[1]
     return [int(x, 16) for x in re.findall(r"0x([0-9a-f]{2})", src)]
 
 
@@ -118,7 +119,7 @@ def main():
         fail("partition sizes must be multiples of 64 kB")
     if 1024 + args.app_kb + args.files_kb > 16384:
         fail("the partitions do not fit in the 15 MB left by the launcher")
-    if sdkconfig("EBASIC_BOARD_ODROID_GO") != "y":
+    if sdkconfig("UX_BOARD_ODROID_GO") != "y":
         print("odroid-go-fw: warning: sdkconfig is not for the ODROID-GO preset", file=sys.stderr)
     if sdkconfig("PARTITION_TABLE_MD5", "n") == "y":
         fail("the launcher's partition table has no MD5 checksum, so ebasic would not\n"

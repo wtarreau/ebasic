@@ -33,6 +33,7 @@
 #include "basic.h"
 #include "bas_port.h"
 #include "port_esp32.h"
+#include "espux_btkb.h"
 
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0
@@ -266,7 +267,7 @@ static void wifi_fail(int e)
 		         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) >> 10);
 		bas_print(l, strlen(l));
 #if CONFIG_EBASIC_BT_KEYBOARD
-		if (esp_btkb_loaded())
+		if (ux_btkb_loaded())
 			out("BTKEYB UNLOAD frees Bluetooth's memory until RESET\n");
 #endif
 	}

@@ -13,8 +13,10 @@ MEMORY  ?= 32767    # program, variables and strings
 BUILD   ?= build
 
 TOP     := $(abspath ../..)
+ESPUX   ?= $(abspath $(TOP)/../espux)   # for the font of the LCD console
 VERDIR  := $(abspath .version)
-DEFS    := -I$(TOP)/include -I$(TOP)/src -I$(TOP)/port/lcd -I$(VERDIR) -DBAS_VERSION_H \
+DEFS    := -I$(TOP)/include -I$(TOP)/src -I$(TOP)/port/lcd -I$(strip $(ESPUX))/include \
+           -I$(strip $(ESPUX))/src -I$(VERDIR) -DBAS_VERSION_H \
            -DBAS_GRAPHICS=1 -DBAS_GFX_BPP=$(strip $(BPP)) -DBAS_ROWS=30 \
            -DLCD_FONT_H=$(strip $(FONT)) -DWIO_MEMORY=$(strip $(MEMORY)) \
            -DBAS_HOME=\"FLASH:\"

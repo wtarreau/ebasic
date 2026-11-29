@@ -20,7 +20,8 @@
 #if !CONFIG_IDF_TARGET_ESP8266
 #include "espux_ramfs.h"
 #endif
-#if CONFIG_EBASIC_LCD_ILI9341
+#if CONFIG_UX_LCD_ILI9341
+#include "espux_lcd.h"
 #include "lcdcon.h"
 #endif
 
@@ -31,7 +32,7 @@ static void x_reset(int func)
 	esp_restart();
 }
 
-#if CONFIG_EBASIC_LCD_ILI9341
+#if CONFIG_UX_LCD_ILI9341
 static int brightness = 100;
 
 /* BRIGHTNESS n sets the backlight from 0 (off) to 100 (the default),
@@ -46,7 +47,7 @@ static void x_brightness(int func)
 		return;
 	}
 	v = bas_arg_int();
-	if (v < 0 || v > 100 || esp_lcd_brightness(v) < 0)
+	if (v < 0 || v > 100 || ux_lcd_backlight(v) != UX_OK)
 		bas_error(5);
 	brightness = v;
 }
@@ -113,7 +114,7 @@ static const struct bas_ext esp_ext[] = {
 #endif
 	{ "RESET", x_reset },
 	{ "MEM", x_mem },
-#if CONFIG_EBASIC_LCD_ILI9341
+#if CONFIG_UX_LCD_ILI9341
 	{ "CONSOLE", lcdcon_x_console },
 	{ "BRIGHTNESS", x_brightness },
 #endif

@@ -12,135 +12,89 @@
 #include "sdkconfig.h"
 #include "basic.h"
 #include "port_esp32.h"
-#if CONFIG_EBASIC_LCD_ILI9341
+#include "espux_console.h"
+#if CONFIG_UX_LCD_ILI9341
 #include "esp_heap_caps.h"
+#include "espux_lcd.h"
+#include "espux_buttons.h"
 #include "lcdcon.h"
 #endif
+#if CONFIG_EBASIC_BT_KEYBOARD
+#include "espux_btkb.h"
+#endif
 
-#if CONFIG_EBASIC_CONSOLE_USB
-#include "driver/usb_serial_jtag.h"
-
+/* the console, UART0 or the USB Serial/JTAG port (espux) */
 static int con_getch(struct bas_stream *s, int to)
 {
-	uint8_t ch;
+	int c = ux_console_getc(to);
 
-	return usb_serial_jtag_read_bytes(&ch, 1, to < 0 ? portMAX_DELAY : pdMS_TO_TICKS(to)) == 1 ? ch : BAS_TIMEOUT;
-}
-
-/* without a host reading, the output is dropped after a short wait */
-static int con_write(struct bas_stream *s, const void *buf, int len)
-{
-	return usb_serial_jtag_write_bytes(buf, len, pdMS_TO_TICKS(100));
-}
-
-static void con_init(void)
-{
-	usb_serial_jtag_driver_config_t cfg = {
-		.rx_buffer_size = 1024,
-		.tx_buffer_size = 1024,
-	};
-
-	usb_serial_jtag_driver_install(&cfg);
-}
-
-#define con_ctl NULL
-
-#else
-#include "driver/uart.h"
-
-#define CON_UART UART_NUM_0
-
-static int con_getch(struct bas_stream *s, int to)
-{
-	uint8_t ch;
-
-	return uart_read_bytes(CON_UART, &ch, 1, to < 0 ? portMAX_DELAY : pdMS_TO_TICKS(to)) == 1 ? ch : BAS_TIMEOUT;
+	return c < 0 ? BAS_TIMEOUT : c;
 }
 
 static int con_write(struct bas_stream *s, const void *buf, int len)
 {
-	return uart_write_bytes(CON_UART, buf, len);
+	return ux_console_write(buf, len);
 }
 
-/* BAUDRATE */
+/* BAUDRATE; the console adds no CR: BAS_CTL_BINARY has nothing to do */
 static int con_ctl(struct bas_stream *s, int op, long *val)
 {
-	uint32_t baud;
+	long v;
 
-	if (op == BAS_CTL_GET_SPEED) {
-		if (uart_get_baudrate(CON_UART, &baud) != ESP_OK)
+	switch (op) {
+	case BAS_CTL_GET_SPEED:
+		v = ux_console_speed();
+		if (v < 0)
 			return -1;
-		/* the driver reports the speed it computed, e.g. 115201 */
-		*val = (baud + 5) / 10 * 10;
+		*val = v;
+		return 0;
+	case BAS_CTL_SET_SPEED:
+		return ux_console_set_speed(*val) == UX_OK ? 0 : -1;
+	case BAS_CTL_BINARY:
 		return 0;
 	}
-	/* the UART driver adds no CR: BAS_CTL_BINARY has nothing to do */
-	if (op != BAS_CTL_SET_SPEED)
-		return op == BAS_CTL_BINARY ? 0 : -1;
-	if (*val < 300 || *val > 5000000)
-		return -1;
-	uart_wait_tx_done(CON_UART, portMAX_DELAY);
-	return uart_set_baudrate(CON_UART, *val) == ESP_OK ? 0 : -1;
+	return -1;
 }
 
 static void con_init(void)
 {
-	uart_config_t cfg = {
-		.baud_rate = CONFIG_EBASIC_UART_BAUD,
-		.data_bits = UART_DATA_8_BITS,
-		.parity = UART_PARITY_DISABLE,
-		.stop_bits = UART_STOP_BITS_1,
-		.flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-#if !CONFIG_IDF_TARGET_ESP8266
-		.source_clk = UART_SCLK_DEFAULT,
-#endif
-	};
-
 	/* a large input buffer for pasted programs */
-	uart_driver_install(CON_UART, 4096, 2048, 0, NULL, 0);
-	uart_param_config(CON_UART, &cfg);
-}
+#if CONFIG_EBASIC_CONSOLE_USB
+	ux_console_open(UX_CON_USB, 0, 4096);
+#else
+	ux_console_open(UX_CON_UART, CONFIG_EBASIC_UART_BAUD, 4096);
 #endif
+}
 
 static struct bas_stream con = {
 	con_getch, con_write, BAS_STREAM_TTY | BAS_STREAM_CRLF, NULL, con_ctl
 };
 
-#if CONFIG_EBASIC_LCD_ILI9341
+#if CONFIG_UX_LCD_ILI9341
 static struct lcdcon lcd;
 
-#if CONFIG_EBASIC_BUTTONS_ODROID_GO
-static int buttons;   /* the buttons could be set up */
-#endif
+static int buttons;   /* the board has buttons, set up */
 
-#if CONFIG_EBASIC_BUTTONS_ODROID_GO || CONFIG_EBASIC_BT_KEYBOARD
 /* the keys typed with the buttons and on a Bluetooth keyboard */
 static int keys_next(void)
 {
-	int c = -1;
+	int c = buttons ? esp_buttons_key() : -1;
 
-#if CONFIG_EBASIC_BUTTONS_ODROID_GO
-	if (buttons)
-		c = esp_buttons_key();
-#endif
 #if CONFIG_EBASIC_BT_KEYBOARD
 	if (c < 0)
-		c = esp_btkb_key();
+		c = ux_btkb_key();
 #endif
 	return c;
 }
-#endif
 
-static int (*keys_init(void))(void)
+/* the graphics statements and the LCD console draw in the framebuffer,
+ * sent from there to the display
+ */
+static const uint8_t *fbuf;
+
+void port_gfx_flush(int x, int y, int w, int h)
 {
-#if CONFIG_EBASIC_BUTTONS_ODROID_GO
-	buttons = esp_buttons_init() == 0;
-#endif
-#if CONFIG_EBASIC_BUTTONS_ODROID_GO || CONFIG_EBASIC_BT_KEYBOARD
-	return keys_next;
-#else
-	return NULL;
-#endif
+	ux_lcd_draw_indexed(x, y, w, h, fbuf, 320, BAS_GFX_BPP, bas_gfx_palette());
 }
 
 /* the display or the UART terminal becomes the console, the keys come
@@ -156,13 +110,17 @@ static struct bas_stream *lcd_console(void **fb)
 #endif
 	if (!*fb)
 		*fb = heap_caps_malloc(size, MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL);
-	if (!*fb || esp_lcd_init(*fb) < 0) {
+	/* before the SD card on the same bus, which it would disturb */
+	if (!*fb || ux_lcd_open(NULL) != UX_OK) {
 		con_write(&con, "No display\r\n", 12);
 		free(*fb);
 		*fb = NULL;
 		return &con;
 	}
-	lcdcon_init(&lcd, *fb, 320, 240, &con, keys_init());
+	fbuf = *fb;
+	ux_lcd_backlight(100);
+	buttons = ux_buttons_open() == UX_OK;
+	lcdcon_init(&lcd, *fb, 320, 240, &con, keys_next);
 	/* on the terminal if one is connected, else on the display */
 	return lcdcon_auto(&lcd, 300);
 }
@@ -174,7 +132,7 @@ static void basic_task(void *arg)
 	void *arena, *fb = NULL;
 
 	con_init();
-#if CONFIG_EBASIC_LCD_ILI9341
+#if CONFIG_UX_LCD_ILI9341
 	/* the framebuffer first, while the heap is not fragmented */
 	cons = lcd_console(&fb);
 #endif
@@ -185,17 +143,17 @@ static void basic_task(void *arg)
 		cons->write(cons, "Not enough memory\r\n", 19);
 		vTaskDelete(NULL);
 	}
-#if CONFIG_EBASIC_LCD_ILI9341
+#if CONFIG_UX_LCD_ILI9341
 	if (fb)
 		bas_gfx(fb, 320, 240);
 #endif
 	(void)fb;
-#if CONFIG_EBASIC_LCD_ILI9341
+#if CONFIG_UX_LCD_ILI9341
 	/* XRECV/XSEND on the UART, not the console mixing the buttons */
 	bas_serial(&con);
 #endif
 	esp_ext_register();
-#if CONFIG_EBASIC_BUTTONS_ODROID_GO
+#if CONFIG_UX_BUTTONS_ODROID_GO
 	/* MENU, VOLUME, SELECT and START send F1 to F4: break, backspace and
 	 * Esc as before, START pairs a Bluetooth keyboard if there is one
 	 */
@@ -212,7 +170,11 @@ static void basic_task(void *arg)
 #if CONFIG_EBASIC_BT_KEYBOARD
 	/* in the background: it takes a while and the console is ready */
 	if (fb)
-		esp_btkb_init();
+#if CONFIG_EBASIC_BT_LAYOUT_FR
+		ux_btkb_start("ebasic", UX_KB_FR);
+#else
+		ux_btkb_start("ebasic", UX_KB_US);
+#endif
 #endif
 	if (esp_fs_exists("autorun.bas"))
 		bas_exec("RUN \"autorun\"");

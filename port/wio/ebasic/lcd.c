@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* the LCD console of port/lcd, found through the include path set by the
- * Makefile, with the font chosen there
+/* the LCD console of port/lcd and espux's font, found through the
+ * include path set by the Makefile, with the font chosen there
  */
 #include "lcdcon.c"
 #include "lcdkeys.c"

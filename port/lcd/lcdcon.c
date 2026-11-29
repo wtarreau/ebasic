@@ -5,12 +5,13 @@
 #include <string.h>
 #include "lcdcon.h"
 
+#include "espux_font.h"
+
+/* espux's fonts */
 #if LCD_FONT_H == 16
-extern const uint8_t lcd_font8x16[256 * 16];
-#define FONT lcd_font8x16
+#define FONT ux_font8x16
 #else
-extern const uint8_t lcd_font8x8[256 * 8];
-#define FONT lcd_font8x8
+#define FONT ux_font8x8
 #endif
 
 #define FH LCD_FONT_H

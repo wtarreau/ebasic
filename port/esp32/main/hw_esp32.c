@@ -70,7 +70,10 @@ static int name_arg(const char *names)
 
 #define BIT_IF(n) ((n) >= 0 && (n) < 64 ? 1ULL << (n) : 0)
 
-/* the pins of the board's devices, out of PIN's and the others' reach */
+/* the pins out of PIN's and the others' reach besides those espux's
+ * drivers reserve (SPI bus, SD card, display, buttons): the console's,
+ * and the backlight, which BRIGHTNESS drives
+ */
 void esp_hw_init(void)
 {
 	uint64_t r = 0;
@@ -80,36 +83,11 @@ void esp_hw_init(void)
 #elif CONFIG_EBASIC_CONSOLE_UART && defined(U0TXD_GPIO_NUM)
 	r |= BIT_IF(U0TXD_GPIO_NUM) | BIT_IF(U0RXD_GPIO_NUM);
 #endif
-#if CONFIG_EBASIC_SD_SPI || CONFIG_EBASIC_LCD_ILI9341
-	r |= BIT_IF(CONFIG_EBASIC_SPI_MOSI) | BIT_IF(CONFIG_EBASIC_SPI_MISO) |
-	     BIT_IF(CONFIG_EBASIC_SPI_SCK);
-#endif
-#if CONFIG_EBASIC_SD_SPI
-	r |= BIT_IF(CONFIG_EBASIC_SD_CS) | BIT_IF(CONFIG_EBASIC_SD_SPI_OTHER_CS);
-#endif
-#if CONFIG_EBASIC_SD_SDMMC
-	r |= BIT_IF(CONFIG_EBASIC_SDMMC_CLK) | BIT_IF(CONFIG_EBASIC_SDMMC_CMD) |
-	     BIT_IF(CONFIG_EBASIC_SDMMC_D0);
-#if CONFIG_EBASIC_SDMMC_WIDTH == 4
-	r |= BIT_IF(CONFIG_EBASIC_SDMMC_D1) | BIT_IF(CONFIG_EBASIC_SDMMC_D2) |
-	     BIT_IF(CONFIG_EBASIC_SDMMC_D3);
-#endif
-#endif
-#if CONFIG_EBASIC_LCD_ILI9341
-	r |= BIT_IF(CONFIG_EBASIC_LCD_CS) | BIT_IF(CONFIG_EBASIC_LCD_DC) |
-	     BIT_IF(CONFIG_EBASIC_LCD_BL);
-#endif
-#if CONFIG_EBASIC_BUTTONS_ODROID_GO
-	/* the buttons, and the joystick on GPIO34 and 35 */
-	r |= BIT_IF(0) | BIT_IF(13) | BIT_IF(27) | BIT_IF(32) | BIT_IF(33) |
-	     BIT_IF(34) | BIT_IF(35) | BIT_IF(39);
+#if CONFIG_UX_LCD_ILI9341
+	r |= BIT_IF(CONFIG_UX_LCD_BL);
 #endif
 	ux_hw_init();
 	ux_pin_reserve(r);
-#if UX_HAVE_PWM && CONFIG_EBASIC_LCD_ILI9341
-	/* LEDC timer and channel 0 drive the backlight */
-	ux_pwm_reserve_first();
-#endif
 }
 
 static int hw_break(void *arg)

@@ -5,20 +5,12 @@
 int  esp_fs_init(void);
 int  esp_fs_exists(const char *name);
 void esp_ext_register(void);
-int  esp_spi_bus(void);
 
-/* the display and the buttons (lcd_esp32.c, keys_odroid.c) */
-int  esp_lcd_init(void *fb);
-int  esp_lcd_brightness(int pct);   /* 0 to 100 */
-int  esp_buttons_init(void);
+/* the board's buttons as keys (keys_odroid.c) */
 int  esp_buttons_key(void);
 
-/* a Bluetooth keyboard (keys_bt.c) */
-void esp_btkb_init(void);
-int  esp_btkb_key(void);
+/* BTKEYB, over espux's Bluetooth keyboard (keys_bt.c) */
 void esp_btkb_x(int func);
-int  esp_btkb_loaded(void);         /* 0 after BTKEYB UNLOAD */
-
 
 /* GPIO, ADC, PWM, I2C... over espux (hw_esp32.c; PWM and I2C not on
  * ESP8266)

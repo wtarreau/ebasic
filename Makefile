@@ -8,11 +8,15 @@ LDFLAGS  ?=
 CORE_SRC = src/basic.c
 CORE_DEP = $(wildcard src/*.c src/*.h include/*.h)
 UNIX_SRC = port/unix/port_unix.c port/unix/ext_unix.c port/unix/png.c port/unix/main.c \
-           port/lcd/lcdcon.c port/lcd/font8x8.c
+           port/lcd/lcdcon.c port/lcd/font.c
 
 # the Unix port has the graphics statements, its screen saved as PNG, and
 # networking (LISTEN, HTTP)
 CPPFLAGS += -DBAS_GRAPHICS=1 -DBAS_NET=1 -Iport/lcd
+
+# espux, next to this repository, for the font of the LCD console
+ESPUX    ?= ../espux
+CPPFLAGS += -I$(ESPUX)/include -I$(ESPUX)/src
 
 # the version from git, in a header rewritten only when it changes
 VERSION_H = .version/bas_version.h
