@@ -5,243 +5,11 @@
 #include <string.h>
 #include "lcdcon.h"
 
-#include "espux_font.h"
-
-/* espux's fonts */
-#if LCD_FONT_H == 16
-#define FONT ux_font8x16
-#else
-#define FONT ux_font8x8
-#endif
-
-#define FH LCD_FONT_H
-
-/* ANSI color numbers to CGA ones */
-static const uint8_t ansi2cga[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
-
-static void dirty(struct lcdcon *l, int x0, int y0, int x1, int y1)
+/* the area the terminal changed, sent to the display */
+static void flush(void *arg, int x, int y, int w, int h)
 {
-	if (x0 < l->dx0)
-		l->dx0 = x0;
-	if (y0 < l->dy0)
-		l->dy0 = y0;
-	if (x1 > l->dx1)
-		l->dx1 = x1;
-	if (y1 > l->dy1)
-		l->dy1 = y1;
-}
-
-static void flush(struct lcdcon *l)
-{
-	if (l->dx0 <= l->dx1) {
-		port_gfx_flush(l->dx0, l->dy0, l->dx1 - l->dx0 + 1, l->dy1 - l->dy0 + 1);
-		l->dx0 = l->dy0 = 0x7fff;
-		l->dx1 = l->dy1 = -1;
-	}
-}
-
-/* address of pixel row y, column x (x even with 4 bits per pixel) */
-static uint8_t *pix(struct lcdcon *l, int x, int y)
-{
-	return l->fb + ((unsigned)y * l->w + x) * BAS_GFX_BPP / 8;
-}
-
-/* fills character rows r0 to r1 (included) with the background */
-static void clear_rows(struct lcdcon *l, int r0, int r1)
-{
-	int y;
-
-	for (y = r0 * FH; y < (r1 + 1) * FH; y++)
-		memset(pix(l, 0, y), BAS_GFX_BPP == 4 ? l->bg * 0x11 : l->bg, (unsigned)l->w * BAS_GFX_BPP / 8);
-	dirty(l, 0, r0 * FH, l->w - 1, (r1 + 1) * FH - 1);
-}
-
-/* draws character c at cell (col, row), with colors fg and bg */
-static void put_cell(struct lcdcon *l, int col, int row, int c, int fg, int bg)
-{
-	const uint8_t *g = FONT + c * FH;
-	uint8_t *p;
-	int y, x, b;
-
-	for (y = 0; y < FH; y++) {
-		p = pix(l, col * 8, row * FH + y);
-		b = g[y];
-		for (x = 0; x < 8; x++, b <<= 1) {
-#if BAS_GFX_BPP == 4
-			if (x & 1)
-				*p = (*p & 0xf0) | (b & 0x80 ? fg : bg), p++;
-			else
-				*p = (*p & 0x0f) | (b & 0x80 ? fg : bg) << 4;
-#else
-			*p++ = b & 0x80 ? fg : bg;
-#endif
-		}
-	}
-	dirty(l, col * 8, row * FH, col * 8 + 7, row * FH + FH - 1);
-}
-
-/* moves the rows of the scrolling region up (n > 0) or down (n < 0) */
-static void scroll(struct lcdcon *l, int r0, int r1, int n)
-{
-	unsigned rowb = (unsigned)l->w * BAS_GFX_BPP / 8 * FH;
-
-	if (r1 < r0)
-		return;
-	if (n > 0) {
-		memmove(pix(l, 0, r0 * FH), pix(l, 0, (r0 + 1) * FH), rowb * (r1 - r0));
-		clear_rows(l, r1, r1);
-	} else {
-		memmove(pix(l, 0, (r0 + 1) * FH), pix(l, 0, r0 * FH), rowb * (r1 - r0));
-		clear_rows(l, r0, r0);
-	}
-	dirty(l, 0, r0 * FH, l->w - 1, (r1 + 1) * FH - 1);
-}
-
-static void line_feed(struct lcdcon *l)
-{
-	if (l->cy == l->bot)
-		scroll(l, l->top, l->bot, 1);
-	else if (l->cy < l->rows - 1)
-		l->cy++;
-}
-
-static void put_char(struct lcdcon *l, int c)
-{
-	if (l->wrap) {
-		l->cx = 0;
-		line_feed(l);
-		l->wrap = 0;
-	}
-	put_cell(l, l->cx, l->cy, c, l->fg, l->bg);
-	if (l->cx == l->cols - 1)
-		l->wrap = 1;
-	else
-		l->cx++;
-}
-
-static char *put_num(char *p, int v)
-{
-	if (v >= 10)
-		p = put_num(p, v / 10);
-	*p++ = '0' + v % 10;
-	return p;
-}
-
-static int clamp(int v, int lo, int hi)
-{
-	return v < lo ? lo : v > hi ? hi : v;
-}
-
-static void sgr(struct lcdcon *l)
-{
-	int i, p;
-
-	for (i = 0; i < l->np || i == 0; i++) {
-		p = l->np ? l->par[i] : 0;
-		if (p == 0)
-			l->fg = 7, l->bg = 0;
-		else if (p >= 30 && p <= 37)
-			l->fg = ansi2cga[p - 30];
-		else if (p >= 90 && p <= 97)
-			l->fg = ansi2cga[p - 90] + 8;
-		else if (p >= 40 && p <= 47)
-			l->bg = ansi2cga[p - 40];
-		else if (p >= 100 && p <= 107)
-			l->bg = ansi2cga[p - 100] + 8;
-		else if (p == 1)
-			l->fg |= 8;
-		else if (p == 39)
-			l->fg = 7;
-		else if (p == 49)
-			l->bg = 0;
-	}
-}
-
-/* the final character of a CSI sequence */
-static void csi(struct lcdcon *l, int c)
-{
-	int a = l->np > 0 && l->par[0] ? l->par[0] : 1;
-	int b = l->np > 1 && l->par[1] ? l->par[1] : 1;
-	int x;
-
-	if (l->priv) {
-		/* ESC[?25l / ESC[?25h: cursor shown or not */
-		if (l->np && l->par[0] == 25 && (c == 'l' || c == 'h'))
-			l->hidden = c == 'l';
-		return;
-	}
-	l->wrap = 0;
-	switch (c) {
-	case 'H':
-	case 'f':
-		l->cy = clamp(a - 1, 0, l->rows - 1);
-		l->cx = clamp(b - 1, 0, l->cols - 1);
-		break;
-	case 'A':
-		l->cy = clamp(l->cy - a, 0, l->rows - 1);
-		break;
-	case 'B':
-		l->cy = clamp(l->cy + a, 0, l->rows - 1);
-		break;
-	case 'C':
-		l->cx = clamp(l->cx + a, 0, l->cols - 1);
-		break;
-	case 'D':
-		l->cx = clamp(l->cx - a, 0, l->cols - 1);
-		break;
-	case 'J':
-		/* 0: to the end of the screen, 1: from its start, 2: all */
-		a = l->np ? l->par[0] : 0;
-		if (a == 2) {
-			clear_rows(l, 0, l->rows - 1);
-			break;
-		}
-		for (x = a ? 0 : l->cx; a ? x <= l->cx : x < l->cols; x++)
-			put_cell(l, x, l->cy, ' ', l->fg, l->bg);
-		if (a && l->cy > 0)
-			clear_rows(l, 0, l->cy - 1);
-		else if (!a && l->cy < l->rows - 1)
-			clear_rows(l, l->cy + 1, l->rows - 1);
-		break;
-	case 'K':
-		a = l->np ? l->par[0] : 0;
-		for (x = a ? 0 : l->cx; x < l->cols && (a != 1 || x <= l->cx); x++)
-			put_cell(l, x, l->cy, ' ', l->fg, l->bg);
-		break;
-	case 'L':
-		/* inserts lines at the cursor, inside the scrolling region */
-		while (a-- && l->cy >= l->top && l->cy <= l->bot)
-			scroll(l, l->cy, l->bot, -1);
-		break;
-	case 'M':
-		while (a-- && l->cy >= l->top && l->cy <= l->bot)
-			scroll(l, l->cy, l->bot, 1);
-		break;
-	case 'r':
-		l->top = l->np > 0 && l->par[0] ? clamp(l->par[0] - 1, 0, l->rows - 1) : 0;
-		l->bot = l->np > 1 && l->par[1] ? clamp(l->par[1] - 1, 0, l->rows - 1) : l->rows - 1;
-		if (l->bot <= l->top)
-			l->top = 0, l->bot = l->rows - 1;
-		l->cx = l->cy = 0;
-		break;
-	case 'm':
-		sgr(l);
-		break;
-	case 'n':
-		/* ESC[6n: the cursor position, answered as typed keys */
-		if (l->np && l->par[0] == 6) {
-			char *p = l->rep;
-
-			*p++ = 27, *p++ = '[';
-			p = put_num(p, l->cy + 1);
-			*p++ = ';';
-			p = put_num(p, l->cx + 1);
-			*p++ = 'R';
-			l->rlen = p - l->rep;
-			l->rpos = 0;
-		}
-		break;
-	}
+	(void)arg;
+	port_gfx_flush(x, y, w, h);
 }
 
 static void sample_keys(struct lcdcon *l);
@@ -249,101 +17,10 @@ static void sample_keys(struct lcdcon *l);
 static int lcd_write(struct bas_stream *s, const void *buf, int len)
 {
 	struct lcdcon *l = s->priv;
-	const uint8_t *p = buf;
-	int i, c;
 
-	for (i = 0; i < len; i++) {
-		c = p[i];
-		switch (l->st) {
-		case 1:		/* after ESC */
-			if (c == '[') {
-				l->st = 2;
-				l->np = l->priv = 0;
-				l->par[0] = 0;
-			} else
-				l->st = 0;	/* other sequences are ignored */
-			continue;
-		case 2:		/* in ESC[ ... */
-			if (c == '?') {
-				l->priv = 1;
-			} else if (c >= '0' && c <= '9') {
-				if (!l->np)
-					l->np = 1;
-				if (l->par[l->np - 1] < 1000)
-					l->par[l->np - 1] = l->par[l->np - 1] * 10 + c - '0';
-			} else if (c == ';') {
-				if (!l->np)
-					l->np = 1;
-				if (l->np < 6)
-					l->par[l->np++] = 0;
-			} else {
-				l->st = 0;
-				if (c >= 0x40 && c <= 0x7e)
-					csi(l, c);
-			}
-			continue;
-		}
-		switch (c) {
-		case 27:
-			l->st = 1;
-			break;
-		case 13:
-			l->cx = 0;
-			l->wrap = 0;
-			break;
-		case 10:
-			line_feed(l);
-			l->wrap = 0;
-			break;
-		case 8:
-			if (l->cx > 0)
-				l->cx--;
-			l->wrap = 0;
-			break;
-		case 9:
-			l->cx = clamp((l->cx + 8) & ~7, 0, l->cols - 1);
-			break;
-		case 7:
-		case 0:
-			break;
-		default:
-			put_char(l, c);
-		}
-	}
-	flush(l);
+	ux_vt_write(&l->v, buf, len);
 	sample_keys(l);
 	return len;
-}
-
-/* the cursor: the two bottom pixel rows of the cell, drawn with the
- * foreground color while waiting for a key
- */
-
-static void cursor(struct lcdcon *l, int on)
-{
-	int x, y, i = 0, cx = l->cx * 8;
-	int col = l->fg == l->bg ? 15 - l->bg : l->fg;
-
-	for (y = (l->cy + 1) * FH - 2; y < (l->cy + 1) * FH; y++) {
-		for (x = cx; x < cx + 8; x++, i++) {
-#if BAS_GFX_BPP == 4
-			uint8_t *p = pix(l, x & ~1, y);
-			int sh = x & 1 ? 0 : 4;
-
-			if (on)
-				l->under[i] = *p >> sh & 15;
-			*p = (*p & ~(15 << sh)) | (on ? col : l->under[i]) << sh;
-#else
-			uint8_t *p = pix(l, x, y);
-
-			if (on)
-				l->under[i] = *p;
-			*p = on ? col : l->under[i];
-#endif
-		}
-	}
-	dirty(l, cx, (l->cy + 1) * FH - 2, cx + 7, (l->cy + 1) * FH - 1);
-	flush(l);
 }
 
 /* The function is only read when keys are asked for: while a program
@@ -415,14 +92,14 @@ static int lcd_getch(struct bas_stream *s, int to)
 	unsigned long t0;
 	int c, on = 0, left, slice;
 
-	if (l->rpos < l->rlen)
-		return (uint8_t)l->rep[l->rpos++];
-	if (!to || l->hidden)
+	if ((c = ux_vt_reply(&l->v)) >= 0)
+		return c;
+	if (!to || l->v.hidden)
 		return get_key(l, to);
 	/* blinks the cursor while waiting */
 	t0 = port_ms();
 	for (;;) {
-		cursor(l, on = !on);
+		ux_vt_cursor(&l->v, on = !on);
 		slice = 400;
 		if (to >= 0) {
 			left = to - (int)(port_ms() - t0);
@@ -438,7 +115,7 @@ static int lcd_getch(struct bas_stream *s, int to)
 			break;
 	}
 	if (on)
-		cursor(l, 0);
+		ux_vt_cursor(&l->v, 0);
 	return c;
 }
 
@@ -480,17 +157,10 @@ struct bas_stream *lcdcon_init(struct lcdcon *l, void *fb, int w, int h,
                                struct bas_stream *in, int (*key)(void))
 {
 	memset(l, 0, sizeof(*l));
-	l->fb = fb;
-	l->w = w;
-	l->h = h;
-	l->cols = w / 8;
-	l->rows = h / FH;
-	l->bot = l->rows - 1;
-	l->fg = 7;
+	ux_fb_init(&l->f, fb, w, h, BAS_GFX_BPP, NULL, flush, NULL);
+	ux_vt_init(&l->v, &l->f, LCD_FONT_H);
 	l->in = in;
 	l->key = key;
-	l->dx0 = l->dy0 = 0x7fff;
-	l->dx1 = l->dy1 = -1;
 	l->s.getch = lcd_getch;
 	l->s.write = lcd_write;
 	l->s.flags = BAS_STREAM_TTY | BAS_STREAM_CRLF | BAS_STREAM_CP437;

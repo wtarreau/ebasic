@@ -5,7 +5,8 @@
  * the keys come from another stream (UART, USB) and/or from a function
  * (buttons, keyboard). It understands the VT100 subset the interpreter
  * sends, so the screen editor works unchanged, and shows the CP437
- * characters with its own font.
+ * characters: the terminal is espux's (espux_vt.h), drawn in the same
+ * pixels as the graphics, this file being the console stream around it.
  *
  *   static struct lcdcon lcd;
  *   bas_init(arena, size, lcdcon_init(&lcd, fb, 320, 240, &uart, NULL));
@@ -25,6 +26,7 @@
 #define LCDCON_H
 
 #include "basic.h"
+#include "espux_vt.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -39,16 +41,8 @@ struct lcdcon {
 	struct bas_stream t;             /* or on <in>, with the same keys */
 	struct bas_stream *in;           /* keys from there, may be NULL */
 	int (*key)(void);                /* or from there: byte, <0 if none */
-	uint8_t *fb;
-	int w, h, cols, rows;
-	int cx, cy, top, bot;            /* cursor, scrolling region (rows) */
-	uint8_t fg, bg, wrap, hidden;    /* wrap: at the right edge, pending */
-	uint8_t st, np, priv;            /* escape sequence parser */
-	int par[6];
-	char rep[16];                    /* answer to ESC[6n, read as keys */
-	uint8_t rlen, rpos;
-	uint8_t under[16];               /* pixels under the cursor */
-	int dx0, dy0, dx1, dy1;          /* changed area, empty if dx0 > dx1 */
+	struct ux_fb f;                  /* the pixels, flushed to the port */
+	struct ux_vt v;                  /* the terminal drawn there */
 	uint8_t kq[16], kqh, kqt;        /* keys read while writing */
 	unsigned long kms;               /* when <key> was last read */
 	uint8_t on_lcd, saved[2];        /* console used, state saved: */
