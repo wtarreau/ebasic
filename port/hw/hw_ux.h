@@ -19,6 +19,7 @@ void hw_pulse_x(int func);
 void hw_count_x(int func);
 void hw_dht_x(int func);
 void hw_adc_x(int func);
+void hw_ws2812_x(int func);
 void hw_pwm_x(int func);
 void hw_i2c_x(int func);
 void hw_i2cscan_x(int func);
@@ -42,7 +43,7 @@ void hw_i2cread_x(int func);
 #define HW_EXT \
 	{ "PIN", hw_pin_x }, { "PINMODE", hw_pinmode_x }, { "PULSE", hw_pulse_x }, \
 	{ "COUNT", hw_count_x }, { "DHT", hw_dht_x }, { "ADC", hw_adc_x }, \
-	HW_PWM_EXT HW_I2C_EXT
+	{ "WS2812", hw_ws2812_x }, HW_PWM_EXT HW_I2C_EXT
 
 #ifdef __cplusplus
 }

@@ -10,6 +10,8 @@
  *   COUNT(pin, ms [, edge$])     edges seen during ms (RISE, FALL, ANY)
  *   DHT(pin [, what$ [, type]])  DHT22 / DHT11: temperature, H humidity
  *   ADC(pin)                     millivolts on an analog pin
+ *   WS2812 pin, c [, c]...       colours of a chain of LEDs, &HRRGGBB
+ *                                each or strings of R, G, B bytes
  * where espux has PWM and I2C (UX_HAVE_PWM, UX_HAVE_I2C):
  *   PWM pin, freq [, duty]       square wave, duty in % (0 stops it)
  *   I2C sda, scl [, khz] | OFF   the I2C bus; I2C alone shows it
@@ -190,6 +192,45 @@ void hw_adc_x(int func)
 		bas_error(2);
 	hw_check(ux_adc(bas_arg_int(), &mv));
 	bas_ret_int(mv);
+}
+
+/* WS2812 pin, c [, c]...: the colours of a chain of WS2812 LEDs, the
+ * first LED first; each c is a number &HRRGGBB for one LED, or a string
+ * of 3 bytes (R, G, B) per LED, e.g. STRING$(30, 0) for 10 off. They
+ * are sent in the chain's order, G, R, B.
+ */
+#define WS_LEDS 300
+void hw_ws2812_x(int func)
+{
+	static uint8_t buf[WS_LEDS * 3];
+	char s[256];
+	long pin, v;
+	int len = 0, n, i;
+
+	if (func)
+		bas_error(2);
+	pin = bas_arg_int();
+	if (!bas_arg_next())
+		bas_error(2);
+	do {
+		n = bas_arg_str_or_int(s, sizeof(s), &v);
+		if (n < 0) {
+			if (len + 3 > (int)sizeof(buf))
+				bas_error(5);
+			buf[len++] = v >> 8;
+			buf[len++] = v >> 16;
+			buf[len++] = v;
+			continue;
+		}
+		if (n % 3 || len + n > (int)sizeof(buf))
+			bas_error(5);
+		for (i = 0; i < n; i += 3) {
+			buf[len++] = s[i + 1];
+			buf[len++] = s[i];
+			buf[len++] = s[i + 2];
+		}
+	} while (bas_arg_next());
+	hw_check(ux_ws2812(pin, buf, len));
 }
 
 #if UX_HAVE_PWM

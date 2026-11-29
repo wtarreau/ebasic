@@ -365,6 +365,25 @@ int bas_arg_str(char *buf, int size)
 	return n;
 }
 
+int bas_arg_str_or_int(char *buf, int size, long *v)
+{
+	unsigned n;
+	uint8_t *p;
+
+	expr();
+	if (TYPE(top()->t) != T_STR) {
+		*v = pop_int();
+		return -1;
+	}
+	p = top_str(&n);
+	B.sp--;
+	if ((int)n >= size)
+		n = size - 1;
+	memcpy(buf, p, n);
+	buf[n] = 0;
+	return n;
+}
+
 int bas_arg_str_utf8(char *buf, int size)
 {
 #if BAS_CHARSET || BAS_FILE_UTF8

@@ -96,6 +96,10 @@ long    bas_arg_int(void);                /* integer expression */
 bas_num bas_arg_num(void);                /* numeric expression */
 int     bas_arg_str(char *buf, int size); /* string expression, returns its length */
 int     bas_arg_str_utf8(char *buf, int size); /* the same, converted to UTF-8 */
+/* a string or a number: the string's length (into buf as above), or -1
+ * and the integer in *v
+ */
+int     bas_arg_str_or_int(char *buf, int size, long *v);
 int     bas_arg_next(void);               /* skips a ',' if present, returns 1 if so */
 int     bas_arg_end(void);                /* 1 at the end of the arguments */
 /* a bare word (e.g. OFF in "WIFI OFF") into <buf>, in upper case as the
