@@ -337,6 +337,19 @@ START buttons are F1 to F4, set to Ctrl-C, backspace, Esc and BTKEYB
     ON N GOTO 100, 200, 300   jumps to the Nth line
     END, STOP                 end the program
 
+Events call a subroutine when they happen, between two statements, as
+in GW-BASIC: ON TIMER(s) GOSUB n every s seconds. TIMER ON enables the
+timer, TIMER STOP holds its events until TIMER ON, TIMER OFF ignores
+them. An event does not interrupt its own
+subroutine, which ends with RETURN, and SLEEP ends early for one.
+Unlike GW-BASIC, events also happen at the prompt once the program
+ended, so that a program may set them up and END while the machine
+goes on serving; RUN, CLEAR, NEW and editing the program stop them.
+
+    10 ON TIMER(60) GOSUB 1000: TIMER ON
+    20 END
+    1000 PRINT "one more minute": RETURN
+
 FOR, WHILE and GOSUB may be nested about 20 deep together. DEF FN defines
 your own functions in one line:
 
@@ -544,7 +557,8 @@ strings and large arrays modest leaves room for the program.
 
 Most GW-BASIC programs run unchanged. The main differences: integers are
 32-bit; there is no sound, no random access files (FIELD, GET, PUT), no
-CHAIN, COMMON, OPTION BASE, WIDTH, DATE$, TIME$, KEY nor event traps; the
+CHAIN, COMMON, OPTION BASE, WIDTH, DATE$, TIME$, KEY nor ON KEY or ON
+COM traps (ON TIMER exists, and also runs at the prompt); the
 graphics have a single screen mode, without VIEW, WINDOW, nor GET and PUT
 of images; programs are always saved as text; keywords must be separated
 from names. TIMER does not wrap at midnight, SLEEP accepts fractions of
@@ -1046,6 +1060,11 @@ ON ERROR GOTO n                                                statement
     program; ON ERROR GOTO 0 restores the normal behavior. See RESUME.
         10 ON ERROR GOTO 900
 
+ON TIMER(seconds) GOSUB line                                   statement
+    Once TIMER ON, calls line every seconds (0.01 to 86400). See
+    section 8.
+        ON TIMER(10) GOSUB 500: TIMER ON
+
 ON x GOTO | GOSUB n1 [, n2]...                                 statement
     Jumps to (or calls) the first line when x is 1, the second when x is
     2...; goes on with the next statement when there is no such line.
@@ -1207,7 +1226,8 @@ SIN(x)                                                          function
 
 SLEEP [seconds]                                                statement
     Waits, fractions of seconds allowed; without argument, waits for a
-    key. Ctrl-C interrupts.
+    key. Ctrl-C interrupts, and so does an event (ON TIMER...), its
+    subroutine running right after.
         SLEEP 0.5
         PRINT "Press a key": SLEEP
 
@@ -1262,6 +1282,11 @@ TIMER                                                           function
     Seconds elapsed, with fractions: since midnight on computers, since
     startup on boards. Useful to measure durations.
         T = TIMER: GOSUB 1000: PRINT TIMER - T; "seconds"
+
+TIMER ON | OFF | STOP                                          statement
+    Enables the events of ON TIMER, ignores them, or holds them until
+    TIMER ON (one then runs if any happened).
+        TIMER OFF
 
 TO
     See FOR.

@@ -333,6 +333,7 @@ static void fkey_init(void)
 static int stream_getc(int timeout);
 #if BAS_NET
 static int net_getch(int timeout);
+static void net_poll_accept(void);
 static void net_switch(void **save, const void **restore, struct bas_stream *to);
 #else
 int bas_console_net(int last)
@@ -342,9 +343,27 @@ int bas_console_net(int last)
 }
 #endif
 
-/* a byte from all the consoles which type (a telnet client too) */
+/* a byte from all the consoles which type (a telnet client too). At the
+ * prompt with events trapped, it is waited for in slices of 10 ms, their
+ * handlers running between them.
+ */
 static int con_byte(int timeout)
 {
+	int c;
+
+	if (timeout < 0 && !B.running && B.ev_any) {
+		for (;;) {
+			ev_idle();
+#if BAS_NET
+			net_poll_accept();
+			c = net_getch(10);
+#else
+			c = B.con->getch(B.con, 10);
+#endif
+			if (c != BAS_TIMEOUT)
+				return c;
+		}
+	}
 #if BAS_NET
 	return net_getch(timeout);
 #else

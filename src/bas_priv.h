@@ -172,6 +172,18 @@ struct bfile {
 	uint8_t buf[BAS_FBUF];
 };
 
+/* event trapping, ON TIMER(s) GOSUB: the events, their states (TIMER
+ * ON, OFF, STOP) and what each one has
+ */
+enum { EV_TIMER, EV_N };
+enum { EVS_OFF, EVS_ON, EVS_STOP };
+struct bev {
+	unsigned line;                   /* handler, 0 if none */
+	uint8_t state;                   /* EVS_* */
+	uint8_t pending;                 /* happened, its handler to run */
+	uint8_t busy;                    /* its handler runs */
+};
+
 /* terminal character sets, the interpreter's one being CP437 */
 enum { CS_CP437, CS_LATIN1, CS_UTF8 };
 
@@ -234,6 +246,10 @@ struct bas {
 	struct bfile files[BAS_FILES ? BAS_FILES : 1];
 	struct bfile tf;                 /* LOAD, SAVE */
 	char cwd[FNAME_MAX];             /* CHDIR: "DEV:dir/sub", "" top */
+	struct bev ev[EV_N];             /* ON ... GOSUB */
+	uint8_t ev_any, ev_now;          /* one has a handler; poll at once */
+	unsigned long ev_ms;             /* last polled */
+	unsigned long tm_next, tm_period;  /* ON TIMER, in ms */
 #if BAS_GRAPHICS
 	uint8_t *fb;                     /* framebuffer, NULL without */
 	uint16_t gw, gh;                 /* its size */
@@ -289,6 +305,9 @@ static void st_graphics(int c);
 #define gfx_cls()
 #endif
 static void con_locate(int r, int c);
+static void ev_reset(void);
+static int ev_ctl(int i);
+static void ev_idle(void);
 static void con_color(int f, int b);
 
 static inline unsigned rd16(const uint8_t *p)

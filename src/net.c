@@ -252,6 +252,13 @@ static void net_accept(void)
 	LONGJMP(B.jb);
 }
 
+/* a telnet client accepted if one waits, at the prompt (con_byte()) */
+static void net_poll_accept(void)
+{
+	if (N.lsn >= 0 && N.h < 0 && !B.running)
+		net_accept();
+}
+
 /* reads the console for stream_getc(): while it waits for a line in
  * direct mode, a client of the listener is accepted (looked for every
  * 10 ms, which a person typing or a browser does not notice). While

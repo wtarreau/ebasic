@@ -204,6 +204,7 @@ static struct cse *cs_push(int type)
 		err(E_MEM);
 	e = &B.cs[B.csp++];
 	e->type = type;
+	e->vt = 0;
 	e->tp = B.tp;
 	e->line = B.line;
 	return e;
@@ -1285,11 +1286,182 @@ static void st_if(void)
 		jump(linenum());
 }
 
+/* ---- event trapping: ON TIMER(s) GOSUB line ----
+ *
+ * As in GW-BASIC, ON ... GOSUB names the handler, TIMER ON enables it, STOP holds the events until ON, OFF ignores them. An event
+ * is held while its handler runs, and RETURN re-arms it. Events are
+ * looked for every 10 ms between statements (SLEEP ends for one) and,
+ * unlike GW-BASIC, at the prompt too: a program may set them up and end,
+ * leaving the machine serving. RUN, CLEAR, NEW and editing the program
+ * turn them off, like the variables.
+ */
+
+static void ev_any_set(void)
+{
+	int i;
+
+	B.ev_any = 0;
+	for (i = 0; i < EV_N; i++)
+		if (B.ev[i].line)
+			B.ev_any = 1;
+}
+
+static void ev_reset(void)
+{
+	memset(B.ev, 0, sizeof(B.ev));
+	B.ev_any = 0;
+}
+
+/* the event whose handler is to run now, -1 if none; the timer is
+ * looked at every 10 ms, or at once after a RETURN
+ */
+static int ev_check(void)
+{
+	unsigned long now = port_ms();
+	struct bev *e;
+	int i;
+
+	if (B.ev_now || now - B.ev_ms >= 10) {
+		B.ev_ms = now;
+		B.ev_now = 0;
+		e = &B.ev[EV_TIMER];
+		if (e->line && e->state != EVS_OFF && (long)(now - B.tm_next) >= 0) {
+			/* late ones are not caught up */
+			B.tm_next += B.tm_period;
+			if ((long)(now - B.tm_next) >= 0)
+				B.tm_next = now + B.tm_period;
+			e->pending = 1;
+		}
+	}
+	for (i = 0; i < EV_N; i++) {
+		e = &B.ev[i];
+		if (e->line && e->pending && e->state == EVS_ON && !e->busy)
+			return i;
+	}
+	return -1;
+}
+
+/* its handler called like a GOSUB from the statement about to run (B.tp) */
+static void ev_fire(int i)
+{
+	struct bev *e = &B.ev[i];
+	uint8_t *p = find_line(e->line);
+
+	e->pending = 0;
+	if (!*p || rd16(p + 1) != e->line) {
+		e->line = 0;
+		ev_any_set();
+		err(E_LINE);
+	}
+	cs_push(CS_GOSUB)->vt = 0x80 | i;
+	e->busy = 1;
+	B.line = p;
+	B.tp = p + 3;
+	B.sep = 0;
+}
+
+/* its handler returned, or its program stopped */
+static void ev_done(int i)
+{
+	B.ev[i].busy = 0;
+	/* another may be due already */
+	B.ev_now = 1;
+}
+
+static void ev_cleanup(void)
+{
+	int i;
+
+	for (i = 0; i < EV_N; i++)
+		if (B.ev[i].busy)
+			ev_done(i);
+}
+
+/* at the prompt, while waiting for a key: the handler of an event run
+ * there, in direct mode, leaving what was typed and CONT as they were
+ */
+static void ev_idle(void)
+{
+	uint8_t *line = B.line, *tp = B.tp, *stmt = B.stmt, *cl = B.cont_line, *ct = B.cont_tp;
+	int i, och = B.och, sep = B.sep;
+
+	if (B.running || (i = ev_check()) < 0)
+		return;
+	/* an empty direct line (length, number, its end, then the end of
+	 * the lines), the handler returning to its end
+	 */
+	B.dline[0] = 4;
+	B.dline[1] = B.dline[2] = 0xff;
+	B.dline[3] = B.dline[4] = 0;
+	B.line = B.dline;
+	B.tp = B.dline + 3;
+	B.sep = 0;
+	B.och = 0;
+	ev_fire(i);
+	stmt_loop();
+	ev_cleanup();
+	B.line = line, B.tp = tp, B.stmt = stmt, B.sep = sep, B.och = och;
+	B.cont_line = cl, B.cont_tp = ct;
+}
+
+/* "OFF" (not a keyword) as the next word */
+static int accept_off(void)
+{
+	if (peek() != 'O' || B.tp[1] != 'F' || B.tp[2] != 'F' || is_alnum(B.tp[3]) ||
+	    B.tp[3] == '$' || B.tp[3] == '%' || B.tp[3] == '!' || B.tp[3] == '#')
+		return 0;
+	B.tp += 3;
+	return 1;
+}
+
+/* TIMER ON, OFF or STOP: 0 if none of them follows */
+static int ev_ctl(int i)
+{
+	struct bev *e = &B.ev[i];
+
+	if (accept(T_ON)) {
+		if (i == EV_TIMER && e->state == EVS_OFF)
+			B.tm_next = port_ms() + B.tm_period;
+		e->state = EVS_ON;
+	} else if (accept(T_STOP))
+		e->state = EVS_STOP;
+	else if (accept_off()) {
+		e->state = EVS_OFF;
+		e->pending = 0;
+	} else
+		return 0;
+	B.ev_now = 1;
+	return 1;
+}
+
+/* ON TIMER(s) GOSUB line: every s seconds (0.01 to 86400) */
+static void st_on_timer(void)
+{
+	num s;
+
+	expect('(');
+	expr();
+	s = pop_num();
+	expect(')');
+	expect(T_GOSUB);
+	if (s < (num)0.01 || s > 86400)
+		err(E_FUNC);
+	B.tm_period = (unsigned long)(s * 1000 + (num)0.5);
+	B.tm_next = port_ms() + B.tm_period;
+	B.ev[EV_TIMER].line = linenum();
+	B.ev[EV_TIMER].pending = 0;
+	ev_any_set();
+}
+
 static void st_on(void)
 {
 	unsigned n, i, l, target = 0;
 	int c;
 
+	if (accept(T_TIMER)) {
+		st_on_timer();
+		return;
+	}
 	if (accept(T_ERROR)) {
 		expect(T_GOTO);
 		B.onerr = linenum();
@@ -1495,6 +1667,9 @@ static void st_sleep(void)
 			do_break();
 			return;
 		}
+		/* its handler runs at the next statement */
+		if (B.ev_any && ev_check() >= 0)
+			return;
 		port_sleep_ms(10);
 	}
 }
@@ -1697,6 +1872,10 @@ static void statement(int c)
 	case T_RESTORE:
 		st_restore();
 		break;
+	case T_TIMER:
+		if (!ev_ctl(EV_TIMER))
+			err(E_SYNTAX);
+		break;
 	case T_GOSUB:
 		t = linenum();
 		cs_push(CS_GOSUB);
@@ -1708,11 +1887,16 @@ static void statement(int c)
 		if (!B.csp)
 			err(E_RETURN);
 		e = &B.cs[--B.csp];
+		if (e->vt & 0x80)
+			ev_done(e->vt & 0x7f);
 		if (is_digit(peek()))
 			jump(linenum());
 		else {
 			B.tp = e->tp;
 			B.line = e->line;
+			/* an event's: back before the statement it came before */
+			if (e->vt & 0x80)
+				B.sep = 0;
 		}
 		break;
 	case T_REM:
@@ -1894,7 +2078,7 @@ static void statement(int c)
 
 static void stmt_loop(void)
 {
-	int c;
+	int c, t;
 
 	B.running = 1;
 	SETJMP(B.rj);
@@ -1935,6 +2119,10 @@ static void stmt_loop(void)
 		if (poll_break()) {
 			do_break();
 			break;
+		}
+		if (B.ev_any && (t = ev_check()) >= 0) {
+			ev_fire(t);
+			continue;
 		}
 		B.sep = 1;
 		if (c >= 0x80) {
@@ -2052,6 +2240,7 @@ int bas_repl(void)
 	for (;;) {
 		if (!SETJMP(B.jb)) {
 			B.noprompt = 0;
+			ev_cleanup();
 			if (B.autoon) {
 				out_uint(B.autonum);
 				p = find_line(B.autonum);

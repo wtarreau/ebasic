@@ -27,6 +27,7 @@ static void clear_vars(void)
 	B.onerr = B.in_err = 0;
 	B.cont_line = NULL;
 	memset(B.deftype, T_SNG, sizeof(B.deftype));
+	ev_reset();
 }
 
 static unsigned mem_free(void)

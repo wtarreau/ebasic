@@ -1,0 +1,9 @@
+ticks 3 after off 3 
+held 0 
+on 1 
+sleep ended early-1 
+in for 1 in for 2 in for 3 done
+error 5 in 154 
+error 8 in 158 
+Ok
+[exit 0]
