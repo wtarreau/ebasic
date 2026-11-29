@@ -240,6 +240,8 @@ Statements
   ON ERROR GOTO n, RESUME [0 | NEXT | n], ERROR n
   ON TIMER(s) GOSUB n, TIMER ON|OFF|STOP  every s seconds, also at the
                         prompt; SLEEP ends for it
+  ON KEY(k) GOSUB n, KEY(k) ON|OFF|STOP  F1-F10 (1-10), arrows up, left,
+                        right, down (11-14), KEY 15-20, c$ (a character)
   END, STOP, REM, '
   CLS, LOCATE [row][, col], COLOR [fg][, bg] (alone: default), BEEP
   KEY n, s$, KEY LIST   function keys (GW-BASIC defaults, F6 is FILES)
@@ -462,9 +464,10 @@ Differences from GW-BASIC
   - Graphics only in builds with BAS_GRAPHICS, in a single screen mode
     (no VIEW, WINDOW, PMAP, GET/PUT of images, PAINT tiling, nor X and
     "=var;" in DRAW). No sound, light pen, joystick, function keys,
-    communication ports nor printer: PLAY, SOUND, KEY, LPRINT, ON KEY,
-    ON COM... do not exist. ON TIMER exists, and also runs at the
-    prompt; ON HTTPD is ebasic's.
+    communication ports nor printer: PLAY, SOUND, LPRINT, ON COM, ON
+    PEN, ON STRIG... do not exist. ON TIMER and ON KEY exist (ON KEY
+    with arrows 11-14 and KEY 15-20 as characters, no shift states);
+    ON TIMER also runs at the prompt; ON HTTPD is ebasic's.
   - No random access files (FIELD, GET, PUT, MKI$/CVI...), no CHAIN,
     COMMON, OPTION BASE, WIDTH, VARPTR, DEF SEG, USR, CALL, BLOAD, BSAVE,
     DATE$, TIME$, ENVIRON, INP, OUT, WAIT. Ports can add what makes sense

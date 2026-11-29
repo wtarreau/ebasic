@@ -411,7 +411,7 @@ static int fkey_seq(void)
 			}
 		}
 	}
-	if (f && B.fkey[f - 1][0]) {
+	if (f && B.fkey[f - 1][0] && !ev_key_trapped(f - 1)) {
 		B.fx = B.fkey[f - 1];
 		return stream_getc(0);
 	}
@@ -546,22 +546,11 @@ static int wait_key(void)
 	return c & ~K_GLYPH;
 }
 
-/* Called between statements: looks for ^C every 50 ms on interactive
- * consoles, keeping other keys for INKEY$ and INPUT.
- */
-static int poll_break(void)
+/* the keys waiting in the stream kept for INKEY$ and INPUT; 1 on ^C */
+static int ka_fill(void)
 {
-	unsigned long now;
 	int c;
 
-	if (!B.tty)
-		return 0;
-	now = port_ms();
-	if (now - B.brk_ms < 50)
-		return 0;
-	B.brk_ms = now;
-	port_yield();
-	con_flush();
 	/* when full, the rest waits in the stream */
 	while (B.ka_len < sizeof(B.ka) && (c = stream_getc(0)) >= 0) {
 		if (c == 3) {
@@ -571,6 +560,24 @@ static int poll_break(void)
 		B.ka[B.ka_len++] = c;
 	}
 	return 0;
+}
+
+/* Called between statements: looks for ^C every 50 ms on interactive
+ * consoles, keeping other keys for INKEY$ and INPUT.
+ */
+static int poll_break(void)
+{
+	unsigned long now;
+
+	if (!B.tty)
+		return 0;
+	now = port_ms();
+	if (now - B.brk_ms < 50)
+		return 0;
+	B.brk_ms = now;
+	port_yield();
+	con_flush();
+	return ka_fill();
 }
 
 /* ---- the screen editor ---- */

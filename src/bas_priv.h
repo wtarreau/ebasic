@@ -172,10 +172,12 @@ struct bfile {
 	uint8_t buf[BAS_FBUF];
 };
 
-/* event trapping, ON TIMER(s) / ON HTTPD(port) GOSUB: the events, their
- * states (TIMER ON, OFF, STOP...) and what each one has
+/* event trapping, ON TIMER(s) / HTTPD(port) / KEY(n) GOSUB: the events
+ * (KEY 1 to 20), their states (TIMER ON, OFF, STOP...) and what each one
+ * has
  */
-enum { EV_TIMER, EV_HTTPD, EV_N };
+#define EV_KEYS 20
+enum { EV_TIMER, EV_HTTPD, EV_KEY, EV_N = EV_KEY + EV_KEYS };
 enum { EVS_OFF, EVS_ON, EVS_STOP };
 struct bev {
 	unsigned line;                   /* handler, 0 if none */
@@ -248,6 +250,8 @@ struct bas {
 	char cwd[FNAME_MAX];             /* CHDIR: "DEV:dir/sub", "" top */
 	struct bev ev[EV_N];             /* ON ... GOSUB */
 	uint8_t ev_any, ev_now;          /* one has a handler; poll at once */
+	uint8_t ev_keys;                 /* a key has one */
+	uint8_t ukey[EV_KEYS - 14];      /* KEY 15 to 20: the characters */
 	unsigned long ev_ms;             /* last polled */
 	unsigned long tm_next, tm_period;  /* ON TIMER, in ms */
 #if BAS_GRAPHICS
@@ -307,6 +311,8 @@ static void st_graphics(int c);
 static void con_locate(int r, int c);
 static void ev_reset(void);
 static int ev_ctl(int i);
+static int ev_key_trapped(int n);
+static void ev_keys(void);
 static void ev_idle(void);
 #if BAS_NET
 static void net_httpd_write(const uint8_t *buf, int n);

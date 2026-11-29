@@ -491,7 +491,17 @@ static void func(int f)
 		ext_call(1);
 		return;
 	case T_INKEYS:
-		a = con_key(0);
+		/* the trapped keys go to their handlers, not here: only what
+		 * was collected and sorted is read, a key typed meanwhile
+		 * waiting for the next time
+		 */
+		if (B.ev_keys && B.running) {
+			if (B.tty && ka_fill())
+				key_break(3);
+			ev_keys();
+			a = B.ka_len ? con_key(0) : BAS_TIMEOUT;
+		} else
+			a = con_key(0);
 		key_break(a);
 		n = 0;
 		if (a >= K_GLYPH)

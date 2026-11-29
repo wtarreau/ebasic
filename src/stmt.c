@@ -1286,7 +1286,8 @@ static void st_if(void)
 		jump(linenum());
 }
 
-/* ---- event trapping: ON TIMER(s) / ON HTTPD(port [, #n]) GOSUB line ----
+/* ---- event trapping: ON TIMER(s) / ON HTTPD(port [, #n]) / ON KEY(n)
+ * GOSUB line ----
  *
  * As in GW-BASIC, ON ... GOSUB names the handler, TIMER ON (HTTPD ON)
  * enables it, STOP holds the events until ON, OFF ignores them. An event
@@ -1295,29 +1296,109 @@ static void st_if(void)
  * unlike GW-BASIC, at the prompt too: a program may set them up and end,
  * leaving the machine serving. RUN, CLEAR, NEW and editing the program
  * turn them off, like the variables.
+ *
+ * KEY 1 to 10 are F1 to F10, 11 to 14 the arrows up, left, right, down,
+ * 15 to 20 characters given by KEY n, c$; they are trapped only while a
+ * program runs (the prompt keeps them for editing), taken from what the
+ * break poll collected, so that INKEY$ does not see them.
  */
 
 static void ev_any_set(void)
 {
 	int i;
 
-	B.ev_any = 0;
+	B.ev_any = B.ev_keys = 0;
 	for (i = 0; i < EV_N; i++)
-		if (B.ev[i].line)
+		if (B.ev[i].line) {
 			B.ev_any = 1;
+			if (i >= EV_KEY && i < EV_KEY + EV_KEYS)
+				B.ev_keys = 1;
+		}
 }
 
 static void ev_reset(void)
 {
 	memset(B.ev, 0, sizeof(B.ev));
-	B.ev_any = 0;
+	B.ev_any = B.ev_keys = 0;
 #if BAS_NET
 	net_httpd_reset();
 #endif
 }
 
-/* the event whose handler is to run now, -1 if none; the timer and the
- * network are looked at every 10 ms, or at once after a RETURN
+/* KEY n (0-based) has a handler, not OFF, and a program runs */
+static int ev_key_trapped(int n)
+{
+	struct bev *e = &B.ev[EV_KEY + n];
+
+	return B.running && e->line && e->state != EVS_OFF;
+}
+
+/* the KEY (0-based) of the VT100 sequence at p (n bytes), its length in
+ * *len; -1 if none, -2 if cut
+ */
+static int ev_seq(const uint8_t *p, int n, int *len)
+{
+	int i = 2, v = 0;
+
+	if (n < 3)
+		return -2;
+	if (p[1] != '[' && p[1] != 'O')
+		return -1;
+	/* the Linux console's F1 to F5: ESC [ [ A to E */
+	if (p[1] == '[' && p[2] == '[') {
+		if (n < 4)
+			return -2;
+		*len = 4;
+		return p[3] >= 'A' && p[3] <= 'E' ? p[3] - 'A' : -1;
+	}
+	for (; i < n && (is_digit(p[i]) || p[i] == ';'); i++)
+		v = p[i] == ';' ? 0 : v * 10 + p[i] - '0';
+	if (i == n)
+		return -2;
+	*len = i + 1;
+	switch (p[i]) {
+	case 'A': return 10;
+	case 'D': return 11;
+	case 'C': return 12;
+	case 'B': return 13;
+	case 'P': case 'Q': case 'R': case 'S':
+		return p[i] - 'P';
+	case '~':
+		if (v >= 11 && v <= 21 && v != 16)
+			return v - (v < 16 ? 11 : 12);
+	}
+	return -1;
+}
+
+/* the trapped keys taken out of those typed while running, the others
+ * left for INKEY$ and INPUT in their order
+ */
+static void ev_keys(void)
+{
+	int i = 0, k, len, j;
+
+	while (i < B.ka_len) {
+		len = 1;
+		k = -1;
+		if (B.ka[i] == 27)
+			k = ev_seq(B.ka + i, B.ka_len - i, &len);
+		else
+			for (j = 0; j < EV_KEYS - 14; j++)
+				if (B.ukey[j] && B.ukey[j] == B.ka[i])
+					k = 14 + j;
+		if (k < 0 || !ev_key_trapped(k)) {
+			i += k == -2 ? B.ka_len : len;
+			continue;
+		}
+		memmove(B.ka + i, B.ka + i + len, B.ka_len - i - len);
+		B.ka_len -= len;
+		B.ev[EV_KEY + k].pending = 1;
+	}
+}
+
+/* the event whose handler is to run now, -1 if none; the timer, the
+ * network and the keys are looked at every 10 ms, or at once
+ * after a RETURN
  */
 static int ev_check(void)
 {
@@ -1336,6 +1417,8 @@ static int ev_check(void)
 				B.tm_next = now + B.tm_period;
 			e->pending = 1;
 		}
+		if (B.ev_keys && B.running)
+			ev_keys();
 #if BAS_NET
 		e = &B.ev[EV_HTTPD];
 		if (e->line && e->state == EVS_ON && !e->busy && !e->pending && net_httpd_poll())
@@ -1431,7 +1514,7 @@ static int accept_off(void)
 	return 1;
 }
 
-/* TIMER/HTTPD ON, OFF or STOP: 0 if none of them follows */
+/* TIMER/HTTPD/KEY(n) ON, OFF or STOP: 0 if none of them follows */
 static int ev_ctl(int i)
 {
 	struct bev *e = &B.ev[i];
@@ -1470,6 +1553,16 @@ static void st_on_timer(void)
 	ev_any_set();
 }
 
+/* "(n)" then GOSUB line, n from lo to hi: line, and n in *n */
+static unsigned ev_on_args(int lo, int hi, int *n)
+{
+	expect('(');
+	*n = eval_range(lo, hi);
+	expect(')');
+	expect(T_GOSUB);
+	return linenum();
+}
+
 static void st_on(void)
 {
 	unsigned n, i, l, target = 0;
@@ -1477,6 +1570,15 @@ static void st_on(void)
 
 	if (accept(T_TIMER)) {
 		st_on_timer();
+		return;
+	}
+	if (accept(T_KEY)) {
+		int n;
+		unsigned line = ev_on_args(1, EV_KEYS, &n);
+
+		B.ev[EV_KEY + n - 1].line = line;
+		B.ev[EV_KEY + n - 1].pending = 0;
+		ev_any_set();
 		return;
 	}
 #if BAS_NET
@@ -1801,10 +1903,23 @@ static void st_key(void)
 		}
 		return;
 	}
-	n = eval_range(1, 10);
-	expect(',');
+	n = eval_range(1, EV_KEYS);
+	/* KEY(n) ON | OFF | STOP: its events */
+	if (!accept(',')) {
+		if (!ev_ctl(EV_KEY + n - 1))
+			err(E_SYNTAX);
+		return;
+	}
 	expr();
 	p = top_str(&len);
+	if (n > 14) {
+		/* the character trapped as KEY n */
+		B.ukey[n - 15] = len ? p[0] : 0;
+		B.sp--;
+		return;
+	}
+	if (n > 10)
+		err(E_FUNC);
 	if (len > sizeof(B.fkey[0]) - 1)
 		len = sizeof(B.fkey[0]) - 1;
 	memcpy(B.fkey[n - 1], p, len);

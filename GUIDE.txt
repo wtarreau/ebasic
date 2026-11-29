@@ -338,18 +338,31 @@ START buttons are F1 to F4, set to Ctrl-C, backspace, Esc and BTKEYB
     END, STOP                 end the program
 
 Events call a subroutine when they happen, between two statements, as
-in GW-BASIC: ON TIMER(s) GOSUB n every s seconds, ON HTTPD(port) GOSUB
-n for each web request (see section 10). TIMER ON enables the timer,
-TIMER STOP holds its events until TIMER ON, TIMER OFF ignores them
-(HTTPD ON, STOP, OFF the same). An event does not interrupt its own
-subroutine, which ends with RETURN, and SLEEP ends early for one.
-Unlike GW-BASIC, events also happen at the prompt once the program
-ended, so that a program may set them up and END while the machine
-goes on serving; RUN, CLEAR, NEW and editing the program stop them.
+in GW-BASIC: ON TIMER(s) GOSUB n every s seconds, ON KEY(k) GOSUB n
+for a key, ON HTTPD(port) GOSUB n for each web request (see section
+10). TIMER ON enables the timer, TIMER STOP holds its events until
+TIMER ON, TIMER OFF ignores them (KEY(k) and HTTPD ON, STOP, OFF the
+same). An event does not interrupt its own subroutine, which ends with
+RETURN, and SLEEP ends early for one. Unlike GW-BASIC, timer and web
+events also happen at the prompt once the program ended, so that a
+program may set them up and END while the machine goes on serving;
+RUN, CLEAR, NEW and editing the program stop them.
 
     10 ON TIMER(60) GOSUB 1000: TIMER ON
     20 END
     1000 PRINT "one more minute": RETURN
+
+KEY 1 to 10 are the function keys F1 to F10, 11 to 14 the arrows up,
+left, right and down, and 15 to 20 the characters chosen with KEY n,
+c$. A trapped key is not seen by INKEY$ nor INPUT, and only while a
+program runs: at the prompt the keys keep editing. On the ODROID-GO,
+the cross is the arrows and MENU, VOLUME, SELECT, START are F1 to F4:
+
+    10 ON KEY(11) GOSUB 1000: KEY(11) ON
+    20 KEY 15, " ": ON KEY(15) GOSUB 2000: KEY(15) ON
+    30 GOTO 30
+    1000 PRINT "up": RETURN
+    2000 PRINT "fire": RETURN
 
 FOR, WHILE and GOSUB may be nested about 20 deep together. DEF FN defines
 your own functions in one line:
@@ -573,8 +586,9 @@ strings and large arrays modest leaves room for the program.
 
 Most GW-BASIC programs run unchanged. The main differences: integers are
 32-bit; there is no sound, no random access files (FIELD, GET, PUT), no
-CHAIN, COMMON, OPTION BASE, WIDTH, DATE$, TIME$, KEY nor ON KEY or ON
-COM traps (ON TIMER exists, and also runs at the prompt); the
+CHAIN, COMMON, OPTION BASE, WIDTH, DATE$, TIME$, nor ON COM, ON PEN,
+ON STRIG traps (ON TIMER and ON KEY exist, ON TIMER also runs at the
+prompt); the
 graphics have a single screen mode, without VIEW, WINDOW, nor GET and PUT
 of images; programs are always saved as text; keywords must be separated
 from names. TIMER does not wrap at midnight, SLEEP accepts fractions of
@@ -968,7 +982,8 @@ JSONENC$(s$)                                                    function
 KEY n, s$                                                      statement
 KEY LIST
     Sets the text typed by function key n (1 to 10, up to 15
-    characters), CHR$(13) standing for Enter. KEY LIST shows them as
+    characters), CHR$(13) standing for Enter; for n from 15 to 20, the
+    character trapped as KEY(n) by ON KEY. KEY LIST shows F1 to F10 as
     KEY statements. The defaults are those of GW-BASIC (F1 "LIST ", F2
     "RUN" and Enter...), but F6 types FILES; the ODROID-GO's buttons set
     their own (port/esp32/README). KEY ON and KEY OFF are accepted and do
@@ -1100,6 +1115,12 @@ ON HTTPD(port [, #n]) GOSUB line                               statement
     PRINT #n writes the page, RETURN sends it; GOSUB 0 stops listening.
     See section 10.
         ON HTTPD(80) GOSUB 1000: HTTPD ON
+
+ON KEY(n) GOSUB line                                           statement
+    Once KEY(n) ON, calls line when key n is typed while a program runs:
+    1 to 10 F1 to F10, 11 to 14 the arrows up, left, right, down, 15 to
+    20 the characters set with KEY n, c$. See section 8.
+        ON KEY(1) GOSUB 900: KEY(1) ON
 
 ON TIMER(seconds) GOSUB line                                   statement
     Once TIMER ON, calls line every seconds (0.01 to 86400). See
@@ -1323,6 +1344,10 @@ TIMER                                                           function
     Seconds elapsed, with fractions: since midnight on computers, since
     startup on boards. Useful to measure durations.
         T = TIMER: GOSUB 1000: PRINT TIMER - T; "seconds"
+
+KEY(n) ON | OFF | STOP                                         statement
+    As TIMER ON, OFF and STOP for the events of ON KEY.
+        KEY(11) STOP
 
 TIMER ON | OFF | STOP                                          statement
     Enables the events of ON TIMER, ignores them, or holds them until
