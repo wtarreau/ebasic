@@ -20,6 +20,6 @@ void unix_ext_register(void);
 extern struct ustream *unix_console;
 extern struct bas_stream *unix_console_s;   /* the console at startup */
 
-int  unix_png_write(int fd, int w, int h);
+int  unix_png_write(int fd, const void *fb, int w, int h);
 
 #endif

@@ -169,7 +169,7 @@ int main(int argc, char **argv)
 		ret = 0;
 	}
 #if BAS_GRAPHICS
-	if (pfd >= 0 && unix_png_write(pfd, gw, gh) < 0) {
+	if (pfd >= 0 && unix_png_write(pfd, fb, gw, gh) < 0) {
 		perror(png);
 		ret = 1;
 	}

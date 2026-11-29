@@ -15,7 +15,7 @@ def fail(msg):
 # espux's font, next to this repository unless ESPUX tells
 espux = os.environ.get('ESPUX', os.path.join(top, '..', 'espux'))
 font = [int(x, 16) for x in re.findall(r'0x([0-9a-f]{2})',
-        open(os.path.join(espux, 'src/font8x8.c')).read().split('{', 1)[1])]
+        open(os.path.join(espux, 'lib/font8x8.c')).read().split('{', 1)[1])]
 glyphs = {}
 for c in list(range(255, -1, -1)) + [32]:   # lowest code wins, but space
     glyphs[tuple(font[c * 8:c * 8 + 8])] = c

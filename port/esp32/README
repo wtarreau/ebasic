@@ -66,7 +66,7 @@ long names and directories, those starting with "RAM:" on a RAM disk:
     FILES "SD:*.txt"
     HTTPRECV url$, "RAM:w.json" RAM disk
 
-The RAM disk (espux's, src/ramfs_esp.c there) holds up to 16 files of
+The RAM disk (espux's, platform/esp/ramfs_esp.c there) holds up to 16 files of
 up to 32 characters, without directories, lost at restart. It suits
 temporary files such as HTTP answers, which need not wear the flash out.
 The data is in PSRAM when there is some, else in the heap; MEM shows how

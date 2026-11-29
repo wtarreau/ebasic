@@ -7,16 +7,19 @@ LDFLAGS  ?=
 # the core is a single compilation unit including the other src/*.c files
 CORE_SRC = src/basic.c
 CORE_DEP = $(wildcard src/*.c src/*.h include/*.h)
-UNIX_SRC = port/unix/port_unix.c port/unix/ext_unix.c port/unix/png.c port/unix/main.c \
+UNIX_SRC = $(ESPUX_SRC) port/unix/port_unix.c port/unix/ext_unix.c port/unix/png.c port/unix/main.c \
            port/lcd/lcdcon.c port/lcd/font.c
 
 # the Unix port has the graphics statements, its screen saved as PNG, and
 # networking (LISTEN, HTTP)
 CPPFLAGS += -DBAS_GRAPHICS=1 -DBAS_NET=1 -Iport/lcd
 
-# espux, next to this repository, for the font of the LCD console
+# espux, next to this repository: its portable lib (the character set and
+# the fonts, URL, JSON, PNG) and its Unix platform, compiled here (nolibc)
 ESPUX    ?= ../espux
-CPPFLAGS += -I$(ESPUX)/include -I$(ESPUX)/src
+CPPFLAGS += -I$(ESPUX)/include -I$(ESPUX)/lib
+ESPUX_SRC = $(ESPUX)/lib/cp437.c $(ESPUX)/lib/url.c $(ESPUX)/lib/json.c \
+            $(ESPUX)/lib/png.c $(ESPUX)/platform/unix/png_fd.c
 
 # the version from git, in a header rewritten only when it changes
 VERSION_H = .version/bas_version.h

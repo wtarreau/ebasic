@@ -39,7 +39,7 @@ def sdkconfig(name, default=None):
 def font16():
     """espux's 8x16 font, 16 bytes per character (ESPUX, or next to ebasic)"""
     espux = os.environ.get("ESPUX", os.path.join("..", "..", "..", "espux"))
-    src = open(os.path.join(espux, "src", "font8x16.c")).read().split("{", 1)[1]
+    src = open(os.path.join(espux, "lib", "font8x16.c")).read().split("{", 1)[1]
     return [int(x, 16) for x in re.findall(r"0x([0-9a-f]{2})", src)]
 
 
