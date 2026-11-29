@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * ebasic - ESP32 and ESP8266 hardware statements, over espux's hardware
- * layer (espux_hw.h, shared with esp32shell):
+ * ebasic - hardware statements of the ports over espux (ESP32, ESP8266,
+ * Wio Terminal), on its hardware layer (espux_hw.h, shared with
+ * esp32shell); the port reserves its own pins (console, backlight...):
  *
  *   PIN n, v | PIN(n)            drives or reads GPIO n
  *   PINMODE n, mode$             IN, OUT, OD, UP, DOWN, FLOAT
@@ -9,7 +10,7 @@
  *   COUNT(pin, ms [, edge$])     edges seen during ms (RISE, FALL, ANY)
  *   DHT(pin [, what$ [, type]])  DHT22 / DHT11: temperature, H humidity
  *   ADC(pin)                     millivolts on an analog pin
- * and on the ESP32 only:
+ * where espux has PWM and I2C (UX_HAVE_PWM, UX_HAVE_I2C):
  *   PWM pin, freq [, duty]       square wave, duty in % (0 stops it)
  *   I2C sda, scl [, khz] | OFF   the I2C bus; I2C alone shows it
  *   I2CSCAN                      lists the addresses which answer
@@ -18,13 +19,9 @@
  */
 #include <string.h>
 #include <stdio.h>
-#include "sdkconfig.h"
-#if !CONFIG_IDF_TARGET_ESP8266
-#include "soc/uart_pins.h"
-#endif
 #include "espux_hw.h"
 #include "basic.h"
-#include "port_esp32.h"
+#include "hw_ux.h"
 
 /* espux's errors as GW-BASIC ones: "Illegal function call", "Device
  * unavailable", "Device Timeout", "Device I/O Error", "Out of memory"
@@ -68,35 +65,13 @@ static int name_arg(const char *names)
 	bas_error(5);
 }
 
-#define BIT_IF(n) ((n) >= 0 && (n) < 64 ? 1ULL << (n) : 0)
-
-/* the pins out of PIN's and the others' reach besides those espux's
- * drivers reserve (SPI bus, SD card, display, buttons): the console's,
- * and the backlight, which BRIGHTNESS drives
- */
-void esp_hw_init(void)
-{
-	uint64_t r = 0;
-
-#if CONFIG_IDF_TARGET_ESP8266
-	r |= BIT_IF(1) | BIT_IF(3);     /* the console's UART0 */
-#elif CONFIG_EBASIC_CONSOLE_UART && defined(U0TXD_GPIO_NUM)
-	r |= BIT_IF(U0TXD_GPIO_NUM) | BIT_IF(U0RXD_GPIO_NUM);
-#endif
-#if CONFIG_UX_LCD_ILI9341
-	r |= BIT_IF(CONFIG_UX_LCD_BL);
-#endif
-	ux_hw_init();
-	ux_pin_reserve(r);
-}
-
 static int hw_break(void *arg)
 {
 	return bas_break();
 }
 
 /* PIN n, v drives GPIO n to level v (0 or not 0); PIN(n) reads it */
-void esp_pin_x(int func)
+void hw_pin_x(int func)
 {
 	long n = bas_arg_int();
 
@@ -114,7 +89,7 @@ void esp_pin_x(int func)
 /* PINMODE n, mode: the direction (IN, OUT, OD for open drain) or the
  * pull resistor (UP, DOWN, FLOAT) of GPIO n
  */
-void esp_pinmode_x(int func)
+void hw_pinmode_x(int func)
 {
 	long n;
 
@@ -130,7 +105,7 @@ void esp_pinmode_x(int func)
  * (one already there is skipped), like Arduino's pulseIn(); 0 if none
  * ended within ms (1000 by default)
  */
-void esp_pulse_x(int func)
+void hw_pulse_x(int func)
 {
 	long pin, lvl, ms = 1000, us;
 
@@ -149,7 +124,7 @@ void esp_pulse_x(int func)
 /* COUNT(pin, ms [, edge$]): the edges seen on the pin during ms (the
  * rising ones by default, FALL or ANY)
  */
-void esp_count_x(int func)
+void hw_count_x(int func)
 {
 	unsigned long n;
 	long pin, ms;
@@ -171,7 +146,7 @@ void esp_count_x(int func)
  * default) or the relative humidity in % (H) from a DHT22 (the default)
  * or DHT11 sensor; two readings within 2 s give the same measure
  */
-void esp_dht_x(int func)
+void hw_dht_x(int func)
 {
 	long pin, type = 22;
 	int what = 0, t, h;
@@ -189,7 +164,7 @@ void esp_dht_x(int func)
 }
 
 /* ADC(pin): millivolts on an analog pin */
-void esp_adc_x(int func)
+void hw_adc_x(int func)
 {
 	int mv;
 
@@ -203,7 +178,7 @@ void esp_adc_x(int func)
 /* PWM pin, freq [, duty]: a square wave of freq Hz, high during duty %
  * of the period (50 by default); PWM pin, 0 stops it
  */
-void esp_pwm_x(int func)
+void hw_pwm_x(int func)
 {
 	bas_num d = 50;
 	long pin, freq;
@@ -226,7 +201,7 @@ void esp_pwm_x(int func)
 /* I2C sda, scl [, khz]: the bus on these pins, 100 kHz by default;
  * I2C OFF frees them, I2C alone shows the bus
  */
-void esp_i2c_x(int func)
+void hw_i2c_x(int func)
 {
 	char w[4], l[48];
 	long sda, scl, khz = 100, hz;
@@ -260,7 +235,7 @@ void esp_i2c_x(int func)
 }
 
 /* I2CSCAN: the addresses of the devices which answer, in hex */
-void esp_i2cscan_x(int func)
+void hw_i2cscan_x(int func)
 {
 	char l[8];
 	int a, found = 0;
@@ -283,7 +258,7 @@ void esp_i2cscan_x(int func)
 }
 
 /* I2CWRITE addr, data$: writes the bytes of data$ */
-void esp_i2cwrite_x(int func)
+void hw_i2cwrite_x(int func)
 {
 	char w[256];
 	long addr;
@@ -303,7 +278,7 @@ void esp_i2cwrite_x(int func)
 /* I2CREAD$(addr, n [, data$]): writes data$ (usually a register number,
  * CHR$(r)) if given, then reads n bytes (1 to 255)
  */
-void esp_i2cread_x(int func)
+void hw_i2cread_x(int func)
 {
 	char w[256], r[256];
 	long addr, n;

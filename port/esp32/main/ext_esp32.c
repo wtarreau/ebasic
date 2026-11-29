@@ -2,7 +2,7 @@
 /*
  * ebasic - ESP-IDF and ESP8266_RTOS_SDK port extensions:
  *
- *   PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM, I2C...  see hw_esp32.c
+ *   PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM, I2C...  see ../../hw/hw_ux.c
  *   RESET       restarts the board
  *   MEM         shows the system's memory (heap) left, besides FRE's
  */
@@ -17,6 +17,10 @@
 #include "sdkconfig.h"
 #include "basic.h"
 #include "port_esp32.h"
+#include "hw_ux.h"
+#if !CONFIG_IDF_TARGET_ESP8266
+#include "soc/uart_pins.h"
+#endif
 #if !CONFIG_IDF_TARGET_ESP8266
 #include "espux_ramfs.h"
 #endif
@@ -102,19 +106,7 @@ static void x_mem(int func)
 }
 
 static const struct bas_ext esp_ext[] = {
-	{ "PIN", esp_pin_x },
-	{ "PINMODE", esp_pinmode_x },
-	{ "PULSE", esp_pulse_x },
-	{ "COUNT", esp_count_x },
-	{ "DHT", esp_dht_x },
-	{ "ADC", esp_adc_x },
-#if !CONFIG_IDF_TARGET_ESP8266
-	{ "PWM", esp_pwm_x },
-	{ "I2C", esp_i2c_x },
-	{ "I2CSCAN", esp_i2cscan_x },
-	{ "I2CWRITE", esp_i2cwrite_x },
-	{ "I2CREAD$", esp_i2cread_x },
-#endif
+	HW_EXT
 	{ "RESET", x_reset },
 	{ "MEM", x_mem },
 #if CONFIG_UX_LCD_ILI9341
@@ -129,6 +121,28 @@ static const struct bas_ext esp_ext[] = {
 	{ "WIFI$", net_wifi_ip_x },
 #endif
 };
+
+#define BIT_IF(n) ((n) >= 0 && (n) < 64 ? 1ULL << (n) : 0)
+
+/* the pins out of PIN's and the others' reach besides those espux's
+ * drivers reserve (SPI bus, SD card, display, buttons): the console's,
+ * and the backlight, which BRIGHTNESS drives
+ */
+static void esp_hw_init(void)
+{
+	uint64_t r = 0;
+
+#if CONFIG_IDF_TARGET_ESP8266
+	r |= BIT_IF(1) | BIT_IF(3);     /* the console's UART0 */
+#elif CONFIG_EBASIC_CONSOLE_UART && defined(U0TXD_GPIO_NUM)
+	r |= BIT_IF(U0TXD_GPIO_NUM) | BIT_IF(U0RXD_GPIO_NUM);
+#endif
+#if CONFIG_UX_LCD_ILI9341
+	r |= BIT_IF(CONFIG_UX_LCD_BL);
+#endif
+	ux_hw_init();
+	ux_pin_reserve(r);
+}
 
 void esp_ext_register(void)
 {

@@ -323,7 +323,9 @@ Files of the port
     main/port_esp32.c    time, BASIC's names of the file systems, PEEK
                          and POKE
     main/ext_esp32.c     RESET, MEM, BRIGHTNESS...
-    main/hw_esp32.c      PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM and I2C
+    ../hw/hw_ux.c        PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM and I2C
+                         over espux, shared with the Wio Terminal's port
+                         (PWM and I2C also on the ESP8266)
     main/net_esp32.c     the memory Wi-Fi needs, for the shared
                          ../net/net_lwip.c: WIFI over espux's station,
                          and TCP for LISTEN and HTTP (lwIP), also used
