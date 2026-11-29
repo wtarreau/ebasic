@@ -21,10 +21,11 @@ MEMORY  ?= 32767    # program, variables and strings
 BUILD   ?= build
 
 TOP     := $(abspath ../..)
-ESPUX   ?= $(abspath $(TOP)/../espux)   # for the font of the LCD console
+ESPUX   ?= $(abspath $(TOP)/../espux)   # the lib and the board's drivers
 VERDIR  := $(abspath .version)
-DEFS    := -I$(TOP)/include -I$(TOP)/src -I$(TOP)/port/lcd -I$(strip $(ESPUX))/include \
-           -I$(strip $(ESPUX))/lib -I$(VERDIR) -DBAS_VERSION_H \
+DEFS    := -I$(TOP)/include -I$(TOP)/src -I$(TOP)/port/lcd -I$(TOP)/port/hw \
+           -I$(strip $(ESPUX))/include -I$(strip $(ESPUX))/lib \
+           -I$(strip $(ESPUX))/platform/wio -I$(VERDIR) -DBAS_VERSION_H \
            -DBAS_GRAPHICS=1 -DBAS_GFX_BPP=$(strip $(BPP)) -DBAS_ROWS=30 \
            -DLCD_FONT_H=$(strip $(FONT)) -DWIO_MEMORY=$(strip $(MEMORY)) \
            -DBAS_HOME=\"FLASH:\"
@@ -32,7 +33,7 @@ ifeq ($(strip $(NET)),1)
 ifeq ($(strip $(BPP)),8)
 $(error NET=1 leaves no RAM for 256 colors: BPP=4, or NET=0)
 endif
-DEFS    += -DBAS_NET=1 -I$(TOP)/port/net -I$(strip $(ESPUX))/platform/wio -I$(strip $(ESPUX))/net/lwip \
+DEFS    += -DBAS_NET=1 -DUX_WIO_RTOS=1 -I$(TOP)/port/net -I$(strip $(ESPUX))/net/lwip \
            -DNET_NTP_SERVER=\"$(strip $(NTP))\"
 endif
 PROPS   := --build-property "compiler.c.extra_flags=$(DEFS)" \

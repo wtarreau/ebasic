@@ -11,3 +11,5 @@
 #include "json.c"
 #include "http.c"
 #include "vt.c"
+/* the hardware statements over espux (port/hw) */
+#include "hw_ux.c"

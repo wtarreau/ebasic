@@ -199,16 +199,24 @@ Files of the port
 
     Makefile             arduino-cli invocation and build options
     ebasic/ebasic.ino    empty: the Arduino tools need it
-    ebasic/hw_wio.cpp    PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM, I2C
-    ebasic/port_wio.cpp  time, USB console, display, buttons, files,
-                         PEEK/POKE, extensions, startup
+    ebasic/port_wio.cpp  time, console streams, the framebuffer sent to
+                         the LCD, the buttons' keys, BASIC's names of
+                         the files, PEEK/POKE, extensions, startup
     ebasic/core.c        includes the interpreter (src/basic.c)
     ebasic/lcd.c         includes the LCD console of ../lcd
     ebasic/espux.c       includes espux's portable lib (fonts, graphics,
-                         terminal, URL, JSON)
+                         terminal, URL, JSON, HTTP) and ../hw/hw_ux.c
+                         (PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM,
+                         I2C, the ESP ports' statements)
+    ebasic/ux_*.cpp      include espux's drivers of the board (its
+                         platform/wio: LCD, buttons, files, hardware,
+                         console, system; with NET=1 the Wi-Fi station
+                         and SNTP over rpcWiFi)
+    ebasic/ux_sock.c     with NET=1: espux's sockets (net/lwip)
     ebasic/net.c         with NET=1: includes ../net/net_lwip.c (TCP,
                          WIFI, shared with the ESP32 port)
-    ebasic/espux_wio.cpp with NET=1: includes espux's platform/wio
-                         (Wi-Fi station and SNTP over rpcWiFi)
+
+The port has no driver of its own: the board's are espux's, the same
+calls as on the ESP32, which esp32shell's Wio port uses too.
 
 See HWTESTS.txt at the top for what was run on a board.
