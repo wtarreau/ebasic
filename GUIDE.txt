@@ -530,8 +530,8 @@ not exist.
 
 Each machine may also have its own commands, for example PIN to switch a
 pin of a microcontroller on and off, or SHELL to run a command of the
-computer; HELP lists them under "Port:", and the documentation of the
-machine describes them. BAUDRATE changes the speed of a serial terminal,
+computer; HELP lists them with the others, and the documentation of
+the machine describes them. BAUDRATE changes the speed of a serial terminal,
 PEEK and POKE read and write the memory where the machine allows it.
 
 The microcontroller boards (ESP32, ESP8266, Wio Terminal) share a set
@@ -645,8 +645,8 @@ Notation: [ ] encloses what may be omitted, | separates alternatives,
 variable. "Statement" keywords are used alone or after IF ... THEN,
 "functions" in expressions. Examples show what is typed, then what is
 printed. "Port" keywords only exist on some machines, named in their
-entry (HELP lists them under "Port:"); the README of each machine says
-which pins are free and what its devices allow.
+entry (HELP lists those of the machine with the others); the README
+of each machine says which pins are free and what its devices allow.
 
 ABS(x)                                                          function
     Absolute value of x.

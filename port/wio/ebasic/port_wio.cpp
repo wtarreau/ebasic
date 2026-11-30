@@ -401,13 +401,13 @@ void net_nomem(void)
 
 static const struct bas_ext wio_ext[] = {
 	HW_EXT
-	{ "RESET", x_reset },
-	{ "CONSOLE", lcdcon_x_console },
-	{ "BRIGHTNESS", x_brightness },
+	{ "RESET", x_reset, BAS_STMT },
+	{ "CONSOLE", lcdcon_x_console, BAS_BOTH },
+	{ "BRIGHTNESS", x_brightness, BAS_BOTH },
 #if BAS_NET
-	{ "WIFI", net_wifi_x },
-	{ "WIFI$", net_wifi_ip_x },
-	{ "NTP", net_ntp_x },
+	{ "WIFI", net_wifi_x, BAS_STMT },
+	{ "WIFI$", net_wifi_ip_x, BAS_FUNC },
+	{ "NTP", net_ntp_x, BAS_STMT },
 #endif
 };
 

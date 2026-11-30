@@ -341,9 +341,9 @@ function call", 2: "Syntax error", 13: "Type mismatch"...).
     }
 
     static const struct bas_ext board_ext[] = {
-    	{ "PIN", x_pin },
-    	{ "WIFI", x_wifi },
-    	{ "IP$", x_ip },
+    	{ "PIN", x_pin, BAS_BOTH },
+    	{ "WIFI", x_wifi, BAS_STMT },
+    	{ "IP$", x_ip, BAS_FUNC },
     };
     /* bas_ext_register(board_ext, 3); */
 
@@ -369,7 +369,10 @@ function call", 2: "Syntax error", 13: "Type mismatch"...).
   "bas_break()"       polls for ^C during long operations; returns 1 if
                       pressed, the program then stops with "Break"
 
-Up to 62 extensions can be registered. Handlers which wait should call
+The third field tells HELP where to list the keyword: BAS_STMT among
+the statements, BAS_FUNC among the functions, BAS_BOTH in both (PIN
+sets a pin and PIN(n) reads it). Up to 62 extensions can be registered
+(the core's included). Handlers which wait should call
 "bas_break()" regularly (it also calls "port_yield()") and give up when
 it returns 1. The Unix port's SHELL in "port/unix/ext_unix.c" shows a
 handler printing the output of a command while watching for ^C.

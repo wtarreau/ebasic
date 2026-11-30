@@ -108,23 +108,23 @@ static void x_mem(int func)
 
 static const struct bas_ext esp_ext[] = {
 	HW_EXT
-	{ "RESET", x_reset },
-	{ "MEM", x_mem },
+	{ "RESET", x_reset, BAS_STMT },
+	{ "MEM", x_mem, BAS_STMT },
 #if CONFIG_UX_LCD_ILI9341
-	{ "CONSOLE", lcdcon_x_console },
-	{ "BRIGHTNESS", x_brightness },
+	{ "CONSOLE", lcdcon_x_console, BAS_BOTH },
+	{ "BRIGHTNESS", x_brightness, BAS_BOTH },
 #endif
 #if CONFIG_EBASIC_BT_KEYBOARD
-	{ "BTKEYB", esp_btkb_x },
+	{ "BTKEYB", esp_btkb_x, BAS_BOTH },
 #endif
 #if CONFIG_EBASIC_WIFI
-	{ "WIFI", net_wifi_x },
-	{ "WIFI$", net_wifi_ip_x },
-	{ "NTP", net_ntp_x },
+	{ "WIFI", net_wifi_x, BAS_STMT },
+	{ "WIFI$", net_wifi_ip_x, BAS_FUNC },
+	{ "NTP", net_ntp_x, BAS_STMT },
 #endif
 #if BAS_ESH
-	{ "SHELL", esp_shell_x },
-	{ "SHELL$", esp_shell_str_x },
+	{ "SHELL", esp_shell_x, BAS_BOTH },
+	{ "SHELL$", esp_shell_str_x, BAS_FUNC },
 #endif
 };
 

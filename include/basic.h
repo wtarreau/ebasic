@@ -78,10 +78,16 @@ int  bas_listen(int port, const char *password);
  * with the bas_arg_*() functions; the parentheses around the arguments of
  * functions are handled by the interpreter. Names are in upper case and
  * end with '$' for functions returning a string. At most 62 entries.
+ * kind tells HELP where to list it: a statement when left out.
  */
+#define BAS_STMT 0      /* used alone: PIN 2, 1 */
+#define BAS_FUNC 1      /* in expressions: ADC(34) */
+#define BAS_BOTH 2      /* both: PIN(2) too */
+
 struct bas_ext {
 	const char *name;
 	void (*fn)(int func);
+	int kind;
 };
 
 void bas_ext_register(const struct bas_ext *ext, int n);

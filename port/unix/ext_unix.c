@@ -178,12 +178,12 @@ static void x_shell_str(int func)
 }
 
 static const struct bas_ext unix_ext[] = {
-	{ "PIN", x_pin },
-	{ "MILLIS", x_millis },
-	{ "SHELL", x_shell },
-	{ "SHELL$", x_shell_str },
+	{ "PIN", x_pin, BAS_BOTH },
+	{ "MILLIS", x_millis, BAS_FUNC },
+	{ "SHELL", x_shell, BAS_BOTH },
+	{ "SHELL$", x_shell_str, BAS_FUNC },
 #if BAS_GRAPHICS
-	{ "CONSOLE", lcdcon_x_console },   /* with -L */
+	{ "CONSOLE", lcdcon_x_console, BAS_BOTH },   /* with -L */
 #endif
 };
 

@@ -1,29 +1,28 @@
 Ok
 Statements:
 AUTO      BAUDRATE  BEEP      CHARSET   CHDIR     CIRCLE    CLEAR     CLOSE
-CLS       COLOR     CONT      COPY      DATA      DEF       DEFDBL    DEFINT
-DEFSNG    DEFSTR    DELETE    DIM       DRAW      EDIT      END       ENVIRON
-ERASE     ERROR     FILES     FOR       GOSUB     GOTO      HELP      HTTPD
-HTTPPUT   HTTPRECV  HTTPSEND  IF        INPUT     KEY       KILL      LET
-LINE      LIST      LISTEN    LOAD      LOCATE    MERGE     MID$      MKDIR
-NAME      NEW       NEXT      ON        OPEN      PAINT     PALETTE   POKE
-PRESET    PRINT     PSET      RANDOMIZE READ      REM       RENUM     RESTORE
-RESUME    RETURN    RMDIR     RUN       SAVE      SCREEN    SLEEP     STOP
-SWAP      SYSTEM    TROFF     TRON      TYPE      VERSION   WEND      WHILE
-WRITE     XRECV     XSEND     YSEND
+CLS       COLOR     CONSOLE   CONT      COPY      DATA      DEF       DEFDBL
+DEFINT    DEFSNG    DEFSTR    DELETE    DIM       DRAW      EDIT      END
+ENVIRON   ERASE     ERROR     FILES     FOR       GOSUB     GOTO      HELP
+HTTPD     HTTPPUT   HTTPRECV  HTTPSEND  IF        INPUT     KEY       KILL
+LET       LINE      LIST      LISTEN    LOAD      LOCATE    MERGE     MID$
+MKDIR     NAME      NEW       NEXT      ON        OPEN      PAINT     PALETTE
+PIN       POKE      PRESET    PRINT     PSET      RANDOMIZE READ      REM
+RENUM     RESTORE   RESUME    RETURN    RMDIR     RUN       SAVE      SCREEN
+SHELL     SLEEP     STOP      SWAP      SYSTEM    TROFF     TRON      TYPE
+VERSION   WEND      WHILE     WRITE     XRECV     XSEND     YSEND
 Functions:
-ABS       ASC       ATN       CDBL      CHR$      CINT      COS       CSNG
-CSRLIN    DATE$     ENVIRON$  EOF       ERL       ERR       EXP       FIX
-FRE       HEX$      HTTPGET$  HTTPPATH$ HTTPPOST$ HTTPQUERY$          HTTPSTS
-INKEY$    INPUT$    INSTR     INT       JSONDEC$  JSONENC$  LEFT$     LEN
-LOF       LOG       MID$      OCT$      PEEK      POINT     POS       RIGHT$
-RND       SGN       SIN       SPACE$    SQR       STR$      STRING$   TAN
-TIME$     TIMER     URLDEC$   URLENC$   VAL       VERSION$
+ABS       ASC       ATN       CDBL      CHR$      CINT      CONSOLE   COS
+CSNG      CSRLIN    DATE$     ENVIRON$  EOF       ERL       ERR       EXP
+FIX       FRE       HEX$      HTTPGET$  HTTPPATH$ HTTPPOST$ HTTPQUERY$
+HTTPSTS   INKEY$    INPUT$    INSTR     INT       JSONDEC$  JSONENC$  LEFT$
+LEN       LOF       LOG       MID$      MILLIS    OCT$      PEEK      PIN
+POINT     POS       RIGHT$    RND       SGN       SHELL     SHELL$    SIN
+SPACE$    SQR       STR$      STRING$   TAN       TIME$     TIMER     URLDEC$
+URLENC$   VAL       VERSION$
 Others:
 AND       APPEND    AS        ELSE      EQV       FN        IMP       MOD
 NOT       OR        OUTPUT    SPC       STEP      TAB       THEN      TO
 USING     XOR
-Port:
-PIN       MILLIS    SHELL     SHELL$    CONSOLE
 Ok
 [exit 0]

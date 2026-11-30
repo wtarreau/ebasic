@@ -1135,13 +1135,15 @@ static void x_ysend(int func)
 #endif
 
 static const struct bas_ext core_ext[] = {
-	{ "TYPE", x_type }, { "COPY", x_copy }, { "CHDIR", x_chdir },
-	{ "MKDIR", x_mkdir }, { "RMDIR", x_rmdir },
-	{ "VERSION", x_version }, { "VERSION$", x_version },
-	{ "DATE$", x_date }, { "TIME$", x_time },
-	{ "ENVIRON", x_environ }, { "ENVIRON$", x_environ },
+	{ "TYPE", x_type, BAS_STMT }, { "COPY", x_copy, BAS_STMT },
+	{ "CHDIR", x_chdir, BAS_STMT }, { "MKDIR", x_mkdir, BAS_STMT },
+	{ "RMDIR", x_rmdir, BAS_STMT },
+	{ "VERSION", x_version, BAS_STMT }, { "VERSION$", x_version, BAS_FUNC },
+	{ "DATE$", x_date, BAS_FUNC }, { "TIME$", x_time, BAS_FUNC },
+	{ "ENVIRON", x_environ, BAS_STMT }, { "ENVIRON$", x_environ, BAS_FUNC },
 #if BAS_XMODEM
-	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
+	{ "XRECV", x_xrecv, BAS_STMT }, { "XSEND", x_xsend, BAS_STMT },
+	{ "YSEND", x_ysend, BAS_STMT },
 #endif
 #if BAS_NET
 	NET_EXT
@@ -1179,17 +1181,21 @@ static void help_name(const char *s)
 	out_str(s);
 }
 
-/* 1 for the core's extensions used in expressions */
-static int core_func(const char *name)
+/* the extensions in the statements' group (0) or the functions' (1),
+ * none in the others' (2)
+ */
+static int ext_group(const struct bas_ext *e, int g)
 {
-	return name[strlen(name) - 1] == '$' || !strcmp(name, "HTTPSTS");
+	if (g == 2)
+		return 0;
+	return e->kind == BAS_BOTH || e->kind == (g ? BAS_FUNC : BAS_STMT);
 }
 
 static void st_help(void)
 {
 	static const char *const title[] = { "Statements:", "Functions:", "Others:" };
 	char last[12], cur[12], best[12];
-	int g, t, i;
+	int g, t;
 
 	for (g = 0; g < 3; g++) {
 		line_start();
@@ -1197,11 +1203,12 @@ static void st_help(void)
 		out_nl();
 		for (*last = 0;; strcpy(last, best)) {
 			*best = 0;
-			for (t = T_FIRST + 1; t < T_LAST + CORE_EXT; t++) {
+			/* the keywords, then the core's and the port's extensions */
+			for (t = T_FIRST + 1; t < T_LAST + ext_count(); t++) {
 				if (t < T_LAST)
 					kw_copy(t, cur);
-				else if (g == core_func(core_ext[t - T_LAST].name))
-					strcpy(cur, core_ext[t - T_LAST].name);
+				else if (ext_group(ext_at(t - T_LAST), g))
+					strcpy(cur, ext_at(t - T_LAST)->name);
 				else
 					continue;
 				if ((t >= T_LAST || help_group(t, g)) && strcmp(cur, last) > 0 &&
@@ -1212,13 +1219,6 @@ static void st_help(void)
 				break;
 			help_name(best);
 		}
-	}
-	if (B.next) {
-		line_start();
-		out_str("Port:");
-		out_nl();
-		for (i = 0; i < B.next; i++)
-			help_name(B.ext[i].name);
 	}
 	line_start();
 }

@@ -1050,10 +1050,13 @@ static void x_httpquery(int func)
 }
 
 #define NET_EXT \
-	{ "LISTEN", x_listen }, { "HTTPRECV", x_httprecv }, { "HTTPSEND", x_httpsend }, \
-	{ "HTTPGET$", x_httpget }, { "HTTPPOST$", x_httppost }, { "HTTPPUT", x_httpput }, \
-	{ "HTTPSTS", x_httpsts }, { "URLENC$", x_urlenc }, { "URLDEC$", x_urldec }, \
-	{ "JSONDEC$", x_jsondec }, { "JSONENC$", x_jsonenc }, \
-	{ "HTTPD", x_httpd }, { "HTTPPATH$", x_httppath }, { "HTTPQUERY$", x_httpquery },
+	{ "LISTEN", x_listen, BAS_STMT }, { "HTTPRECV", x_httprecv, BAS_STMT }, \
+	{ "HTTPSEND", x_httpsend, BAS_STMT }, { "HTTPPUT", x_httpput, BAS_STMT }, \
+	{ "HTTPGET$", x_httpget, BAS_FUNC }, { "HTTPPOST$", x_httppost, BAS_FUNC }, \
+	{ "HTTPSTS", x_httpsts, BAS_FUNC }, \
+	{ "URLENC$", x_urlenc, BAS_FUNC }, { "URLDEC$", x_urldec, BAS_FUNC }, \
+	{ "JSONDEC$", x_jsondec, BAS_FUNC }, { "JSONENC$", x_jsonenc, BAS_FUNC }, \
+	{ "HTTPD", x_httpd, BAS_STMT }, { "HTTPPATH$", x_httppath, BAS_FUNC }, \
+	{ "HTTPQUERY$", x_httpquery, BAS_FUNC },
 
 #endif
