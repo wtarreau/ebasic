@@ -146,6 +146,9 @@ Commands of this port
     I2CREAD$(a, n [, s$])  writes s$ (usually a register: CHR$(r)) if
                     given, then reads n bytes; a device which does not
                     answer is "Device I/O Error"
+    RTC [UPDATE]    a DS1307/DS3231 clock on the I2C bus: RTC sets
+                    the board's clock from it (DATE$, TIME$ without
+                    network), RTC UPDATE writes the board's clock to it
     RESET           restarts the board
 
 The pins the board uses are refused by all these statements, even for

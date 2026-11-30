@@ -12,5 +12,7 @@
 #include "http.c"
 #include "httpd.c"
 #include "vt.c"
+/* the DS1307 / DS3231 driver of RTC (<espux>/drivers) */
+#include "rtc_ds.c"
 /* the hardware statements over espux (port/hw) */
 #include "hw_ux.c"

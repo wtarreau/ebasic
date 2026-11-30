@@ -107,6 +107,9 @@ Commands of this port
                     and D1 on the D1 mini, are the usual ones
     I2CSCAN, I2CWRITE addr, d$, I2CREAD$(addr, n [, d$])  as on the
                     ESP32
+    RTC [UPDATE]    a DS1307/DS3231 clock on the I2C bus: RTC sets
+                    the board's clock from it (DATE$, TIME$ without
+                    network), RTC UPDATE writes the board's clock to it
     RESET           restarts the board
 
 GPIO6 to GPIO11 hold the flash and are refused, as are GPIO1 and 3 (the

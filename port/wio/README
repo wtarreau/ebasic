@@ -145,6 +145,8 @@ Extensions
     I2CWRITE a, s$  writes the bytes of s$ to the device at address a
     I2CREAD$(a, n [, s$])  writes s$ (usually a register: CHR$(r)) if
                 given, then reads n bytes
+    RTC [UPDATE]  a DS1307/DS3231 clock on the I2C bus: RTC sets the
+                board's clock from it, RTC UPDATE writes it to it
 
 Errors: "Illegal function call" for a bad pin or value, "Device
 Timeout" for a missing DHT, "Device I/O Error" for a device which does

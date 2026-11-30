@@ -25,6 +25,7 @@ void hw_i2c_x(int func);
 void hw_i2cscan_x(int func);
 void hw_i2cwrite_x(int func);
 void hw_i2cread_x(int func);
+void hw_rtc_x(int func);
 
 /* their entries, PWM and I2C included where available (no #if inside
  * a table of the ports)
@@ -36,7 +37,7 @@ void hw_i2cread_x(int func);
 #endif
 #if UX_HAVE_I2C
 #define HW_I2C_EXT { "I2C", hw_i2c_x }, { "I2CSCAN", hw_i2cscan_x }, \
-	{ "I2CWRITE", hw_i2cwrite_x }, { "I2CREAD$", hw_i2cread_x },
+	{ "I2CWRITE", hw_i2cwrite_x }, { "I2CREAD$", hw_i2cread_x }, { "RTC", hw_rtc_x },
 #else
 #define HW_I2C_EXT
 #endif

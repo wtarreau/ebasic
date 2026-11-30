@@ -18,10 +18,13 @@
  *   I2CSCAN                      lists the addresses which answer
  *   I2CWRITE addr, data$         writes bytes
  *   I2CREAD$(addr, n [, data$])  writes data$ (a register) then reads n
+ *   RTC [UPDATE]                 the clock from a DS1307/DS3231, or to it
  */
 #include <string.h>
 #include <stdio.h>
+#include <sys/time.h>
 #include "espux_hw.h"
+#include "espux_rtc.h"
 #include "basic.h"
 #include "hw_ux.h"
 
@@ -35,6 +38,7 @@ static void hw_check(ux_err_t e)
 		return;
 	case UX_EBUSY:
 	case UX_ENOTSUP:
+	case UX_ENOENT:
 		bas_error(68);
 	case UX_ETIMEOUT:
 		bas_error(24);
@@ -291,6 +295,32 @@ void hw_i2c_x(int func)
 	if (khz < 1 || khz > 1000)
 		bas_error(5);
 	hw_check(ux_i2c_open(sda, scl, khz * 1000));
+}
+
+/* RTC: the board's clock set from a DS1307 / DS3231 on the I2C bus, for
+ * DATE$ and TIME$ without network; RTC UPDATE: the board's clock (set
+ * by the network) written to it. "Device unavailable" when its time
+ * was never set or was lost.
+ */
+void hw_rtc_x(int func)
+{
+	struct timeval tv = { 0 };
+	long long t;
+
+	if (func)
+		bas_error(2);
+	if (!bas_arg_end()) {
+		name_arg("UPDATE\0");
+		gettimeofday(&tv, NULL);
+		/* before 2024: never set */
+		if (tv.tv_sec < 1704067200)
+			bas_error(5);
+		hw_check(ux_rtc_write(NULL, tv.tv_sec));
+		return;
+	}
+	hw_check(ux_rtc_read(NULL, &t));
+	tv.tv_sec = t;
+	settimeofday(&tv, NULL);
 }
 
 /* I2CSCAN: the addresses of the devices which answer, in hex */
