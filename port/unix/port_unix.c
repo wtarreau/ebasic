@@ -30,7 +30,12 @@ unsigned long port_ms(void)
 	return now - start;
 }
 
-long long port_time(void)
+/* DATE$ and TIME$ set the clock of ebasic only: an offset to the
+ * system's
+ */
+static long long time_adj;
+
+static long long sys_time(void)
 {
 	struct timespec ts;
 	long long t;
@@ -48,6 +53,17 @@ long long port_time(void)
 	}
 #endif
 	return t;
+}
+
+long long port_time(void)
+{
+	return sys_time() + time_adj;
+}
+
+int port_set_time(long long t)
+{
+	time_adj = t - sys_time();
+	return 0;
 }
 
 void port_sleep_ms(unsigned long ms)

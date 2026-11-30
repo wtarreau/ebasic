@@ -53,10 +53,12 @@ void port_sleep_ms(unsigned long ms);
 void port_yield(void);                    /* feed watchdogs, let other tasks run */
 
 /* the wall clock for DATE$ and TIME$: seconds since 1970-01-01 00:00
- * in the local time zone (UTC if the port has none), < 0 while it is
- * not set (before the network gave it, on a board without RTC)
+ * in the local time zone (UTC if the port has none), counting from
+ * 1970-01-01 at boot on a board until the network, an RTC or DATE$ /
+ * TIME$ set it; port_set_time() sets it (local time), < 0 if it cannot
  */
 long long port_time(void);
+int port_set_time(long long t);
 
 /* ON PIN: the edges of pin n watched (edge 0 falling, 1 rising, 2 both),
  * 0, or < 0 if the pin cannot be; port_pin_edge() is 1 if one came since

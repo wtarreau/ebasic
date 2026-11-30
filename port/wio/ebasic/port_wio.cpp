@@ -46,25 +46,36 @@ extern "C" {
 
 /* ---- time ---- */
 
-/* DATE$, TIME$: the clock set by SNTP (or RTC), in the zone of TZ if
- * something set it (UTC otherwise); not set before 2024
+/* DATE$, TIME$: the clock set by SNTP, RTC or DATE$ / TIME$, in the
+ * zone of TZ if something set it (UTC otherwise); from 1970-01-01 at
+ * boot until then
  */
-long long port_time(void)
+static long local_off(time_t t)
 {
-	struct timeval tv;
 	struct tm l, g;
-	time_t t;
 	long d;
 
-	gettimeofday(&tv, NULL);
-	t = tv.tv_sec;
-	if (t < 1704067200)
-		return -1;
 	/* newlib's tm has no tm_gmtoff: the difference of both */
 	localtime_r(&t, &l);
 	gmtime_r(&t, &g);
 	d = l.tm_year != g.tm_year ? (l.tm_year > g.tm_year ? 1 : -1) : l.tm_yday - g.tm_yday;
-	return (long long)t + d * 86400L + (l.tm_hour - g.tm_hour) * 3600L + (l.tm_min - g.tm_min) * 60L;
+	return d * 86400L + (l.tm_hour - g.tm_hour) * 3600L + (l.tm_min - g.tm_min) * 60L;
+}
+
+long long port_time(void)
+{
+	struct timeval tv;
+
+	gettimeofday(&tv, NULL);
+	return (long long)tv.tv_sec + local_off(tv.tv_sec);
+}
+
+int port_set_time(long long t)
+{
+	struct timeval tv = { 0 };
+
+	tv.tv_sec = t - local_off(t);
+	return settimeofday(&tv, NULL) ? -1 : 0;
 }
 
 unsigned long port_ms(void)

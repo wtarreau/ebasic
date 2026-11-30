@@ -902,40 +902,112 @@ static void x_version(int func)
 	out_str("ebasic " BAS_VERSION "\n");
 }
 
+/* days since 1970-01-01 of a date, and back (Howard Hinnant's
+ * algorithms)
+ */
+static long days_from(int y, int m, int d)
+{
+	long era;
+	unsigned yoe, doy;
+
+	y -= m <= 2;
+	era = (y >= 0 ? y : y - 399) / 400;
+	yoe = y - era * 400;
+	doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+	return era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+}
+
+static void days_to(long z, int *v)
+{
+	long era;
+	unsigned doe, yoe, doy, mp;
+
+	z += 719468;
+	era = (z >= 0 ? z : z - 146096) / 146097;
+	doe = z - era * 146097;
+	yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+	doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+	mp = (5 * doy + 2) / 153;
+	v[1] = doy - (153 * mp + 2) / 5 + 1;
+	v[0] = mp < 10 ? mp + 3 : mp - 9;
+	v[2] = yoe + era * 400 + (v[0] <= 2);
+}
+
+/* the up to 3 numbers of s separated by one of seps: their count, or 0
+ * if something else is there
+ */
+static int date_fields(const char *s, const char *seps, int *v)
+{
+	int n = 0, d;
+
+	while (*s == ' ')
+		s++;
+	while (n < 3) {
+		for (d = 0, v[n] = 0; is_digit(*s) && d < 4; d++)
+			v[n] = v[n] * 10 + *s++ - '0';
+		if (!d)
+			return 0;
+		n++;
+		if (!*s || !strchr(seps, *s))
+			break;
+		s++;
+	}
+	while (*s == ' ')
+		s++;
+	return *s ? 0 : n;
+}
+
+/* DATE$ = "MM-DD-YY[YY]" (or with /), TIME$ = "HH[:MM[:SS]]": the
+ * port's clock set, as in GW-BASIC; years 0 to 79 are 2000 to 2079
+ */
+static void set_date_time(int date)
+{
+	char s[24];
+	int v[3] = { 0, 0, 0 }, n;
+	long long t = port_time();
+	long z = (long)(t / 86400);
+
+	expect('=');
+	bas_arg_str(s, sizeof(s));
+	if (date) {
+		n = date_fields(s, "-/", v);
+		if (v[2] < 100)
+			v[2] += v[2] < 80 ? 2000 : 1900;
+		if (n != 3 || v[0] < 1 || v[0] > 12 || v[1] < 1 || v[1] > 31 || v[2] < 1970 ||
+		    v[2] > 2099)
+			err(E_FUNC);
+		z = days_from(v[2], v[0], v[1]);
+		t = z * 86400LL + t % 86400;
+	} else {
+		n = date_fields(s, ":", v);
+		if (!n || v[0] > 23 || v[1] > 59 || v[2] > 59)
+			err(E_FUNC);
+		t = z * 86400LL + v[0] * 3600L + v[1] * 60 + v[2];
+	}
+	if (port_set_time(t) < 0)
+		err(E_FUNC);
+}
+
 /* DATE$ ("MM-DD-YYYY") and TIME$ ("HH:MM:SS") of the port's clock in
- * local time, as in GW-BASIC; "" while the clock is not set
+ * local time, as in GW-BASIC
  */
 static void date_time(int func, int date)
 {
 	long long t;
-	long z, era;
-	unsigned doe, yoe, doy, mp;
 	int v[3], i;
 	char b[10], *p = b;
 
-	if (!func)
-		err(E_SYNTAX);
-	t = port_time();
-	if (t < 0) {
-		bas_ret_str("", 0);
+	if (!func) {
+		set_date_time(date);
 		return;
 	}
-	z = t / 86400;
-	if (!date) {
+	t = port_time();
+	if (date)
+		days_to((long)(t / 86400), v);
+	else {
 		v[0] = t % 86400 / 3600;
 		v[1] = t % 3600 / 60;
 		v[2] = t % 60;
-	} else {
-		/* days to y-m-d (Howard Hinnant's algorithm) */
-		z += 719468;
-		era = z / 146097;
-		doe = z - era * 146097;
-		yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-		doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-		mp = (5 * doy + 2) / 153;
-		v[1] = doy - (153 * mp + 2) / 5 + 1;
-		v[0] = mp < 10 ? mp + 3 : mp - 9;
-		v[2] = yoe + era * 400 + (v[0] <= 2);
 	}
 	for (i = 0; i < 3; i++) {
 		if (i)
