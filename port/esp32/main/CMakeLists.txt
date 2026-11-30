@@ -30,10 +30,21 @@ if(CONFIG_EBASIC_WIFI)
 	endif()
 endif()
 
+# SHELL, with esp32shell's component (found by ../CMakeLists.txt)
+if(CONFIG_EBASIC_ESH)
+	list(APPEND srcs "shell_esp32.c")
+	list(APPEND defs "BAS_ESH=1")
+endif()
+
 idf_component_register(
 	SRCS ${srcs}
 	INCLUDE_DIRS ${incs}
 	REQUIRES espux esp_timer nvs_flash esp_wifi esp_netif lwip esp_eth)
+# linked here: the requirements above are read before the configuration
+if(CONFIG_EBASIC_ESH)
+	idf_component_get_property(esh_lib esh COMPONENT_LIB)
+	target_link_libraries(${COMPONENT_LIB} PRIVATE ${esh_lib})
+endif()
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ${defs})
 
 # the version from git, in a header rewritten only when it changes

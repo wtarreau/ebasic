@@ -1490,11 +1490,22 @@ SGN(x)                                                          function
     -1, 0 or 1 when x is negative, zero or positive.
         PRINT SGN(-7)          -1
 
-SHELL ["command"]                                         port statement
-    Runs a command of the computer and prints its output (Unix); ^C
-    stops it. SHELL alone starts an interactive shell on the terminal,
-    EXIT coming back to ebasic.
+SHELL ["command"] | SHELL("command")            port statement, function
+    Runs a command line and prints its output: /bin/sh on a computer
+    (^C stops it), esp32shell on an ESP32 built with it. SHELL alone
+    starts an interactive shell, "exit" coming back to ebasic: on the
+    computer's terminal, or on the board's console, whichever it is
+    (serial, display, telnet client of LISTEN). The function returns
+    the exit status (0 when it went well). On a board, one shell is
+    kept: its variables and directory stay from one SHELL to the next;
+    FLASH: is its "/", SD: "/sd" and RAM: "/ram".
         SHELL "ls -l"
+        IF SHELL("ping 10.0.0.1") THEN PRINT "unreachable"
+
+SHELL$("command")                                     port function
+    The output of a command line as SHELL runs it, without the final
+    newlines; 255 characters at most.
+        IP$ = SHELL$("wifi")
 
 SIN(x)                                                          function
     Sine of x (radians).

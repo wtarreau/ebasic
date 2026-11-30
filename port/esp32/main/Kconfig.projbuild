@@ -98,6 +98,20 @@ config EBASIC_QEMU_ETH
 	  emulated Ethernet card (openeth) instead and waits for an address
 	  ("-nic user,model=open_eth" on QEMU's command line).
 
+config EBASIC_ESH
+	bool "SHELL: esp32shell built in"
+	depends on ESH_COMPONENT
+	default y
+	help
+	  SHELL opens esp32shell on BASIC's console until "exit", SHELL
+	  "cmd" runs one command line, SHELL$("cmd") returns its output,
+	  as COMMAND.COM did under DOS. The shell comes from the
+	  esp32shell repository next to this one (ESH_PATH), and only
+	  appears when it is there. This adds about 110 kB to the
+	  application; the shell runs in a task of esh's stack ("esh"
+	  menu) while BASIC waits. esh's console, telnet and button
+	  settings are not used.
+
 config EBASIC_TZ
 	string "Time zone"
 	default ""

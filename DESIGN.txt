@@ -397,36 +397,34 @@ of each command, the naming of the storage (FLASH:/SD:/RAM: here, a
 mount table there), the sorted directory listings, the button to key
 mapping.
 
-SHELL with esp32shell built in (studied, not done). On DOS, SHELL
-started COMMAND.COM and SHELL "cmd" ran one command. On a large board
-(ESP32 with 4 MB of flash or more) the same can be had by linking
-esp32shell's core: it is a library without main(), which runs on any
-console given as a stream (esh_new(stream), then esh_repl() until
-"exit", or esh_run(ctx, text, len) for one command line):
+SHELL with esp32shell built in (done, port/esp32/main/shell_esp32.c).
+On DOS, SHELL started COMMAND.COM and SHELL "cmd" ran one command. On
+an ESP32, esp32shell's component is linked as a library when its
+repository is next to ebasic's (CONFIG_EBASIC_ESH, found as espux is):
 
-  - SHELL wraps the current console (UART, display or telnet client of
-    LISTEN) as a stream and runs esh_repl() on it: nothing is started
-    or taken over, a telnet session gets the shell in its own session.
-  - SHELL "cmd" runs one line, its output going where BASIC's text
-    goes; SHELL$("cmd") could return the output as a string, and the
-    exit status could go to a variable.
+  - The component registers and starts nothing by itself: esh_init()
+    only sets up the shells' settings and locks. Its own firmware
+    (main.c there) registers the command groups and starts the
+    console, telnet, the Bluetooth keyboard and the buttons; ebasic
+    registers the groups it wants (system, files, hardware, jobs) and
+    shows it FLASH:, SD: and RAM: as "/", "/sd" and "/ram" with
+    esh_mount(). No UART, telnet port, Bluetooth or pin is taken.
+  - SHELL wraps BASIC's current console (UART, display or telnet client
+    of LISTEN) as an esh stream and runs esh_repl() on it until "exit";
+    the editor resyncs on the last row afterwards.
+  - SHELL "cmd" runs one line with esh_run(), its output going through
+    bas_print(), so where BASIC's text goes; SHELL("cmd") returns the
+    exit status and SHELL$("cmd") the output as a string.
   - One shell context is kept, so variables and the current directory
-    survive from one SHELL to the next.
+    survive from one SHELL to the next; $TZ follows ENVIRON's TZ.
+  - The shell runs in a task of esh's stack (20 kB) while the
+    interpreter task waits on a notification, so CONFIG_EBASIC_STACK
+    stays small.
   - Both drive the hardware through espux, so "wifi connect" or "i2c
     pins" in the shell is the state BASIC then sees.
-  - Cost: about 110 kB of code (esp32shell's own; ESP-IDF, lwIP and
-    espux are already there), a few kB of heap per shell, a larger
-    stack for the interpreter task (CONFIG_EBASIC_STACK), as the shell
-    runs in it.
+  - Cost: about 106 kB of code (esp32shell's own; ESP-IDF, lwIP and
+    espux are already there) and a few kB of heap per shell.
+  - The jobs of "every" and "at" run, but their output is lost: there
+    is no console of esh's own.
 
-What it needs: esp32shell's exported symbols prefixed (done: esh_*,
-esh_port_*, ESH_*), since both applications had port_ms(), port_time()
-(UTC there, local time here), port_fs_*... with different meanings;
-the setup of esp32shell's ESP32 port (mounts, console, Wi-Fi) split
-from the services the shell calls, so that ebasic keeps the setup; the
-same mount points (the SD card is /sd here, /sdcard there); a stream
-adapter over ebasic's console with ^C on both sides; esp32shell's
-background services (every/at jobs, telnet server, mqtt) off at first;
-an option CONFIG_EBASIC_ESH taking esp32shell's component from the
-sibling checkout, as espux is found. On Unix, SHELL keeps running
-/bin/sh.
+The Unix port has SHELL("cmd") and SHELL$("cmd") too, over /bin/sh.

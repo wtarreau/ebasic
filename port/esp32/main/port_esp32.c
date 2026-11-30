@@ -32,16 +32,6 @@
 #include "basic.h"
 #include "port_esp32.h"
 
-#if UX_HAVE_SD && (CONFIG_UX_SD_SPI || CONFIG_UX_SD_SDMMC)
-#define HAVE_SD 1
-#else
-#define HAVE_SD 0
-#endif
-
-#define FLASH_DIR "/f"
-#define SD_DIR    "/sd"
-#define RAM_DIR   "/ram"
-
 /* ---- time ---- */
 
 /* DATE$, TIME$: the clock set by SNTP, RTC or DATE$ / TIME$, in the

@@ -122,6 +122,10 @@ static const struct bas_ext esp_ext[] = {
 	{ "WIFI$", net_wifi_ip_x },
 	{ "NTP", net_ntp_x },
 #endif
+#if BAS_ESH
+	{ "SHELL", esp_shell_x },
+	{ "SHELL$", esp_shell_str_x },
+#endif
 };
 
 #define BIT_IF(n) ((n) >= 0 && (n) < 64 ? 1ULL << (n) : 0)

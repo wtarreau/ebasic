@@ -182,6 +182,10 @@ shared with esp32shell (see "Building and flashing").
     NTP             the time server, and whether the clock is set
     NTP UPDATE      asks the time again, waits for it (15 s at most)
     NTP server$     another time server; NTP OFF: none
+    SHELL           esp32shell on the console until "exit" (see below)
+    SHELL "cmd"     runs one command line of esp32shell, its output
+                    printed; SHELL("cmd") returns its exit status
+    SHELL$("cmd")   its output, 255 characters at most
 
 Once connected, LISTEN serves the console to telnet clients and
 HTTPRECV, HTTPSEND, HTTPGET$... reach web servers (GUIDE.txt, "Files",
@@ -195,6 +199,19 @@ framebuffer and Bluetooth keyboard take most of it), WIFI CONNECT says
 how much is left and fails with "Out of memory"; BTKEYB UNLOAD then
 gives it Bluetooth's memory. "sdkconfig.defaults" already gives Wi-Fi
 fewer buffers than ESP-IDF does, and keeps its code out of IRAM.
+
+SHELL: with esp32shell's repository next to this one (../esp32shell,
+or ESH_PATH given to CMake), its shell is built in as a library (about
+110 kB): SHELL is to ebasic what COMMAND.COM was to BASIC under DOS.
+It runs on whatever the console is (serial, display, telnet client of
+LISTEN) and starts nothing by itself: no telnet server, no UART taken,
+no Bluetooth or buttons, which stay ebasic's. FLASH: is its "/", SD:
+"/sd", RAM: "/ram"; its commands (wifi, gpio, i2c, ls, cat, every...,
+"help" lists them) drive the same hardware as BASIC, so a "wifi
+connect" there leaves BASIC connected. One shell is kept, with its
+variables and current directory, from one SHELL to the next; "date"
+follows ENVIRON's TZ. It runs in a task of esh's stack ("esh" menu,
+20 kB) while BASIC waits. Without the repository, SHELL is not there.
 
 PSRAM: boards with some (the ODROID-GO's ESP32-WROVER has 4 MB) should
 enable it in "Component config / ESP PSRAM", with "SPI RAM access
@@ -237,6 +254,8 @@ Configuration ("idf.py menuconfig", menu "ebasic")
                                     POSIX TZ rule such as
                                     CET-1CEST,M3.5.0,M10.5.0/3; ENVIRON
                                     "TZ=..." changes it
+  SHELL                   on        esp32shell built in, when its
+                                    repository is found (see above)
 
 The board's devices are in espux's menu, "espux board", shared with
 esp32shell (the display options only appear once a display is chosen
@@ -361,6 +380,7 @@ Files of the port
     main/port_esp32.c    time, BASIC's names of the file systems, PEEK
                          and POKE
     main/ext_esp32.c     RESET, MEM, BRIGHTNESS...
+    main/shell_esp32.c   SHELL and SHELL$ over esp32shell's library
     ../hw/hw_ux.c        PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM and I2C
                          over espux, shared with the Wio Terminal's port
                          (PWM and I2C also on the ESP8266)

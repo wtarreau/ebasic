@@ -420,6 +420,11 @@ PORTING.txt). The Unix port provides, as an example:
                     the screen and reaches telnet clients; ^C kills it
     SHELL           starts an interactive shell on the local terminal
                     (not over telnet), the screen is cleared after
+    SHELL("cmd")    the exit status of the command
+    SHELL$("cmd")   its output (255 bytes at most)
+
+The ESP32 port has the same SHELL with esp32shell built in, when its
+repository is next to this one (port/esp32/README).
 
 On Unix, PEEK and POKE work on a simulated 64 kB memory, and BAUDRATE
 changes the speed of the terminal ebasic runs on (useful on a serial
