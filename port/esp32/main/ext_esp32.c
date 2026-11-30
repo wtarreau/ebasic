@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "esp_system.h"
+#include "espux_sys.h"
 #include "esp_log.h"
 #if !CONFIG_IDF_TARGET_ESP8266
 #include "esp_heap_caps.h"
@@ -36,7 +37,7 @@ static void x_reset(int func)
 {
 	if (func)
 		bas_error(2);
-	esp_restart();
+	ux_restart();
 }
 
 #if CONFIG_UX_LCD_ILI9341

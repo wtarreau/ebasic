@@ -24,16 +24,10 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <time.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "esp_timer.h"
-#if CONFIG_IDF_TARGET_ESP8266
-#include "esp8266/eagle_soc.h"
-#define esp_ptr_byte_accessible(p) IS_DRAM(p)
-#else
-#include "esp_memory_utils.h"
+#if !CONFIG_IDF_TARGET_ESP8266
 #include "espux_ramfs.h"
 #endif
+#include "espux_sys.h"
 #include "espux_storage.h"
 #include "basic.h"
 #include "port_esp32.h"
@@ -84,12 +78,12 @@ int port_set_time(long long t)
 
 unsigned long port_ms(void)
 {
-	return (unsigned long)(esp_timer_get_time() / 1000);
+	return ux_ms();
 }
 
 void port_sleep_ms(unsigned long ms)
 {
-	vTaskDelay(ms ? pdMS_TO_TICKS(ms) : 1);
+	ux_sleep_ms(ms);
 }
 
 /* lets the idle task run now and then for the task watchdog */
@@ -100,21 +94,21 @@ void port_yield(void)
 
 	if (now - last >= 500) {
 		last = now;
-		vTaskDelay(1);
+		ux_sleep_ms(0);
 	}
 }
 
-/* ---- PEEK/POKE: internal data RAM only ---- */
+/* ---- PEEK/POKE: the RAM, PEEK also the mapped flash ---- */
 
 #if BAS_PEEKPOKE
 int port_peek(unsigned long addr)
 {
-	return esp_ptr_byte_accessible((void *)addr) ? *(volatile unsigned char *)addr : -1;
+	return ux_mem_ok(addr, 1, 1, 0) ? *(volatile unsigned char *)addr : -1;
 }
 
 int port_poke(unsigned long addr, int val)
 {
-	if (!esp_ptr_byte_accessible((void *)addr))
+	if (!ux_mem_ok(addr, 1, 1, 1))
 		return -1;
 	*(volatile unsigned char *)addr = val;
 	return 0;

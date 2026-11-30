@@ -25,6 +25,7 @@
 #include <sys/time.h>
 #include "espux_hw.h"
 #include "espux_rtc.h"
+#include "espux_sys.h"
 #include "basic.h"
 #include "hw_ux.h"
 
@@ -312,8 +313,8 @@ void hw_rtc_x(int func)
 	if (!bas_arg_end()) {
 		name_arg("UPDATE\0");
 		gettimeofday(&tv, NULL);
-		/* before 2024: never set */
-		if (tv.tv_sec < 1704067200)
+		/* never set */
+		if (!ux_clock_valid(tv.tv_sec))
 			bas_error(5);
 		hw_check(ux_rtc_write(NULL, tv.tv_sec));
 		return;
