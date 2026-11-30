@@ -534,6 +534,34 @@ computer; HELP lists them under "Port:", and the documentation of the
 machine describes them. BAUDRATE changes the speed of a serial terminal,
 PEEK and POKE read and write the memory where the machine allows it.
 
+The microcontroller boards (ESP32, ESP8266, Wio Terminal) share a set
+of statements for their pins and the usual small devices; the README of
+each board tells which pins are free:
+
+    PIN n, v / PIN(n)           drive pin n to 0 or 1, or read it
+    PINMODE n, m                IN, OUT, OD (open drain), UP, DOWN, FLOAT
+    PULSE(n, lvl [, ms])        length in us of the next pulse at lvl
+    COUNT(n, ms [, edge])       edges seen during ms (RISE, FALL, ANY)
+    ADC(n)                      millivolts on an analog pin
+    DHT(n [, T|H [, type]])     temperature or humidity of a DHT22/DHT11
+    PWM n, freq [, duty]        a square wave (a servo, a dimmed LED)
+    I2C sda, scl [, khz]        the I2C bus, then I2CSCAN, I2CWRITE,
+                                I2CREAD$(addr, n [, reg$])
+    RTC [UPDATE]                the clock read from a DS1307/DS3231
+                                module, or written to it
+    WS2812 n, c [, c]...        the colors of a chain of WS2812
+                                (NeoPixel) LEDs, &HRRGGBB each
+
+    10 PINMODE 0, UP: PINMODE 2, OUT
+    20 PIN 2, 1 - PIN(0)             ' the LED follows the button
+    30 WS2812 4, &HFF0000, &H00FF00, &H0000FF, STRING$(21, 0)
+    40 GOTO 20
+
+WS2812 takes one number &HRRGGBB per LED, the first LED first, or a
+string of 3 bytes (red, green, blue) per LED: STRING$(30, 0) turns 10
+LEDs off, which is handy to clear the end of a strip. Up to 300 LEDs.
+ON PIN (see "Control flow") calls a subroutine when a pin changes.
+
 On machines with a display and a serial port, the text goes to one of
 them, the keys being accepted from both. It starts on the serial
 terminal if one is connected, else on the display. CONSOLE "LCD" moves
@@ -569,7 +597,10 @@ open one needs no key) and remembers it: WIFI CONNECT alone joins it
 again, for instance at the start of an "autorun" program. WIFI shows
 where it is, WIFI$ returns the address (or ""), WIFI SCAN lists the
 networks around and WIFI OFF leaves. Then LISTEN and the HTTP
-statements work (see "Files").
+statements work (see "Files"). Once joined, the clock is set from a
+time server (NTP), for DATE$ and TIME$: NTP shows the server and
+whether the clock is set, NTP UPDATE asks it again and waits for the
+answer, NTP "server" uses another server and NTP OFF none.
 
 
 13. Limits
@@ -598,8 +629,8 @@ strings and large arrays modest leaves room for the program.
 Most GW-BASIC programs run unchanged. The main differences: integers are
 32-bit; there is no sound, no random access files (FIELD, GET, PUT), no
 CHAIN, COMMON, OPTION BASE, WIDTH, nor ON COM, ON PEN, ON STRIG traps
-(ON TIMER and ON KEY exist, ON TIMER also runs at the prompt); DATE$
-and TIME$ cannot be assigned; the graphics have a single screen mode,
+(ON TIMER, ON KEY and ON PIN exist, ON TIMER also runs at the
+prompt); the graphics have a single screen mode,
 without VIEW, WINDOW, nor GET and PUT of images; programs are always
 saved as text; keywords must be separated from names. TIMER does not
 wrap at midnight, SLEEP accepts fractions of seconds. See README for
@@ -613,11 +644,19 @@ Notation: [ ] encloses what may be omitted, | separates alternatives,
 "..." means that more items may follow. n is a number, s$ a string, v a
 variable. "Statement" keywords are used alone or after IF ... THEN,
 "functions" in expressions. Examples show what is typed, then what is
-printed.
+printed. "Port" keywords only exist on some machines, named in their
+entry (HELP lists them under "Port:"); the README of each machine says
+which pins are free and what its devices allow.
 
 ABS(x)                                                          function
     Absolute value of x.
         PRINT ABS(-3.5)         3.5
+
+ADC(pin)                                                   port function
+    Millivolts on an analog pin (ESP32, ESP8266, Wio); which pins have
+    an ADC, and the range, depend on the board (its README). On the
+    ESP32 with Wi-Fi on, only GPIO32 to 39.
+        PRINT ADC(34)           1650
 
 AND                                                             operator
     True (-1) when both sides are true; on integers, bitwise AND.
@@ -654,6 +693,20 @@ BAUDRATE [speed]                                               statement
 BEEP                                                           statement
     Rings the terminal's bell.
         IF ERR THEN BEEP
+
+BRIGHTNESS n                                    port statement, function
+    Backlight of the display, from 0 (off) to 100 (ESP32 with a display,
+    Wio); BRIGHTNESS returns the level. The Wio's backlight is only on
+    or off.
+        BRIGHTNESS 30
+
+BTKEYB [DROP | UNLOAD]                          port statement, function
+    Bluetooth keyboard (ESP32 built with it, see its README): BTKEYB
+    pairs with the nearest keyboard in pairing mode, which then
+    reconnects by itself; BTKEYB DROP forgets it; BTKEYB UNLOAD stops
+    Bluetooth until RESET, leaving its memory to Wi-Fi. BTKEYB returns
+    -1 while a keyboard is connected.
+        BTKEYB
 
 CDBL(x)                                                         function
     x as a floating point number (double precision when the machine has
@@ -717,6 +770,14 @@ COLOR [foreground] [, background]                              statement
         COLOR 14: PRINT "yellow"
         COLOR 0, 7: PRINT " reversed ": COLOR
 
+CONSOLE ["LCD" | "SERIAL" | "NET"]              port statement, function
+    Where the text goes on a machine with a display and a terminal
+    (ESP32 with a display, Wio, Unix with -L): "LCD" the display,
+    "SERIAL" the terminal, "NET" the telnet client of LISTEN; alone,
+    where the last key came from. CONSOLE returns 1 while the text is on
+    the display. See "Graphics, and what depends on the machine".
+        CONSOLE "LCD": LOCATE 1, 1: PRINT "Hello": CONSOLE "SERIAL"
+
 CONT                                                           statement
     Continues a program stopped by STOP or Ctrl-C, unless it was
     modified since or ended ("Can't continue").
@@ -735,6 +796,12 @@ COS(x)                                                          function
     Cosine of x (radians).
         PRINT COS(0)            1
 
+COUNT(pin, ms [, edge])                                    port function
+    Edges seen on a pin during ms milliseconds (ESP32, ESP8266, Wio):
+    RISE (the default), FALL or ANY, as a word or a string. The
+    frequency in Hz is the count times 1000 / ms.
+        PRINT COUNT(5, 1000)    50
+
 CSNG(x)                                                         function
     x as a single precision floating point number.
         PRINT CSNG(1) / 3       .3333333
@@ -744,10 +811,15 @@ CSRLIN                                                          function
         R = CSRLIN: LOCATE R, 40: PRINT "|"
 
 DATE$                                                           function
+DATE$ = date$                                                  statement
     Today's date as "MM-DD-YYYY", as in GW-BASIC, in local time (UTC
-    on boards); "" on a board whose clock is not set yet: it is set by
-    the network once WIFI CONNECT joined one, or by RTC. See TIME$.
+    on boards). A board counts from 01-01-1970 at startup until its
+    clock is set by the network (WIFI CONNECT, then NTP), by RTC, or by
+    assigning DATE$ and TIME$. DATE$ = "MM-DD-YYYY" (or MM-DD-YY, or
+    with '/') changes the date; years 00 to 79 are 2000 to 2079. On a
+    computer it only changes ebasic's clock. See TIME$.
         PRINT "Today is "; DATE$
+        DATE$ = "12-25-2026"
 
 DATA item [, item]...                                          statement
     Values for READ: numbers, or strings (quotes are needed when they
@@ -771,6 +843,13 @@ DELETE [first] [- [last]]                                      statement
         DELETE 100              line 100
         DELETE 200-300          lines 200 to 300
         DELETE -50              lines up to 50
+
+DHT(pin [, what [, type]])                                 port function
+    Temperature in degrees C (what = T, the default) or relative
+    humidity in % (H) from a DHT22 (type 22, the default) or DHT11 (11)
+    sensor on a pin (ESP32, ESP8266, Wio). Two readings within 2 s give
+    the same measure; "Device Timeout" when no sensor answers.
+        PRINT DHT(4); "C"; DHT(4, H); "%"
 
 DIM v(size [, size]...) [, ...]                                statement
     Creates arrays with elements 0 to size in each dimension (up to 8
@@ -931,6 +1010,28 @@ HTTPSTS                                                         function
     unavailable", 10 seconds without data "Device Timeout".
         HTTPPUT "http://host/kv/a", "1": PRINT HTTPSTS  201
 
+I2C sda, scl [, khz]                                      port statement
+I2C OFF
+    Opens the I2C bus on two pins, at 100 kHz by default (ESP32,
+    ESP8266, Wio), for I2CSCAN, I2CWRITE, I2CREAD$ and RTC; I2C OFF
+    frees the pins, I2C alone shows the bus.
+        I2C 21, 22
+
+I2CREAD$(address, n [, data$])                             port function
+    Writes data$ (usually a register number, CHR$(r)) to the I2C device
+    at address if given, then reads n bytes (1 to 255) from it. A device
+    which does not answer gives "Device I/O Error". See I2C.
+        T$ = I2CREAD$(&H48, 2, CHR$(0)): PRINT ASC(T$)
+
+I2CSCAN                                                   port statement
+    Lists the addresses of the I2C devices which answer, in hex. See
+    I2C.
+        I2CSCAN                 &H3C &H68
+
+I2CWRITE address, data$                                   port statement
+    Writes the bytes of data$ to the I2C device at address. See I2C.
+        I2CWRITE &H3C, CHR$(0) + CHR$(&HAF)
+
 IF condition THEN statements | n [ELSE statements | n]         statement
 IF condition GOTO n [ELSE ...]
     Executes what follows THEN when the condition is true (not 0), what
@@ -1076,6 +1177,12 @@ LOG(x)                                                          function
     Natural logarithm of x (x > 0).
         PRINT LOG(100) / LOG(10)       2
 
+MEM                                                       port statement
+    Shows the system's memory left on the ESP32 (FRE shows BASIC's): the
+    heap, its largest block and its lowest point since startup, then the
+    RAM usable for DMA, and the PSRAM.
+        MEM
+
 MERGE "file" [, U]                                             statement
     Adds the lines of a file to the program; lines with the same number
     are replaced.
@@ -1090,6 +1197,10 @@ MID$(v$, start [, n]) = s$                                     statement
     Replaces characters of v$ from position start by those of s$,
     without changing its length.
         A$ = "HELLO": MID$(A$, 2, 2) = "EY": PRINT A$     HEYLO
+
+MILLIS                                                     port function
+    Milliseconds since ebasic started (Unix).
+        T = MILLIS: GOSUB 1000: PRINT MILLIS - T; "ms"
 
 MKDIR "directory"                                              statement
     Creates a directory, where the device has them (not the RAM disk,
@@ -1116,6 +1227,15 @@ NEXT [v [, v]...]                                              statement
 NOT                                                             operator
     Logical negation (bitwise on integers: NOT 0 is -1).
         IF NOT EOF(1) THEN INPUT #1, A
+
+NTP [UPDATE | OFF | server$]                              port statement
+    The time server which sets the clock for DATE$ and TIME$ once WIFI
+    CONNECT joined a network (ESP32, Wio; pool.ntp.org by default). NTP
+    alone shows the server and whether the clock is set; NTP UPDATE asks
+    the time again and waits for it (15 s at most, "Device Timeout"
+    else; "Device unavailable" without network); NTP server$ uses
+    another server; NTP OFF none.
+        NTP "time.google.com": NTP UPDATE: PRINT TIME$
 
 OCT$(n)                                                         function
     n written in octal.
@@ -1184,6 +1304,19 @@ PEEK(address)                                                   function
     The byte at an address of the memory, where the machine allows it.
         PRINT PEEK(1000)
 
+PIN pin, v                                      port statement, function
+PIN(pin)
+    PIN pin, v drives a pin high (v not 0) or low; PIN(pin) reads its
+    level (ESP32, ESP8266, Wio; on Unix 32 simulated pins). The pins the
+    board uses itself (flash, console, display...) are refused. See also
+    PINMODE and ON PIN.
+        PIN 2, 1: PRINT PIN(0)
+
+PINMODE pin, mode                                         port statement
+    Sets a pin as IN, OUT, OD (open drain), or its pull resistor UP,
+    DOWN or FLOAT; the mode is a word or a string (ESP32, ESP8266, Wio).
+        PINMODE 0, UP: PINMODE 2, OUT
+
 POINT(x, y)                                                     function
     Color of the pixel at (x, y), -1 outside the screen.
         IF POINT(X, Y) = 0 THEN PSET (X, Y), 14
@@ -1233,6 +1366,19 @@ PSET [STEP](x, y) [, color]                           graphics statement
         PSET (160, 120), 14
         PSET STEP(1, 0)
 
+PULSE(pin, level [, ms])                                   port function
+    Length in microseconds of the next pulse at level (0 or 1) on a pin,
+    like Arduino's pulseIn() (ESP32, ESP8266, Wio): a pulse already
+    there is skipped. 0 when none ended within ms (1000 by default).
+        PIN 5, 1: PIN 5, 0: D = PULSE(18, 1) / 58: PRINT D; "cm"
+
+PWM pin, freq [, duty]                                    port statement
+    A square wave of freq Hz on a pin, high during duty % of the period
+    (50 by default, with decimals); PWM pin, 0 stops it (ESP32, ESP8266,
+    Wio). 7.5 % at 50 Hz is a servo's middle (1.5 ms). The pins and
+    frequencies allowed depend on the board (its README).
+        PWM 13, 50, 7.5
+
 RANDOMIZE [seed]                                               statement
     Starts a new series of random numbers; without seed, from the clock,
     so that each run differs. The same seed gives the same series.
@@ -1255,6 +1401,10 @@ RENUM [new] [, [old] [, step]]                                 statement
     RESUME and RUN.
         RENUM
         RENUM 1000, 500, 5
+
+RESET                                                     port statement
+    Restarts the board (ESP32, ESP8266, Wio).
+        RESET
 
 RESTORE [n]                                                    statement
     Next READ takes the first DATA of the program, or of line n.
@@ -1284,6 +1434,14 @@ RMDIR "directory"                                              statement
     not exist.
         RMDIR "SD:old"
 
+RTC [UPDATE]                                              port statement
+    RTC sets the board's clock from a DS1307 or DS3231 clock module on
+    the I2C bus (see I2C), for DATE$ and TIME$ without a network; RTC
+    UPDATE writes the board's clock to the module, once set by NTP or
+    DATE$ and TIME$ (ESP32, ESP8266, Wio). "Device unavailable" when the
+    module's time was never set or was lost. The module keeps UTC.
+        I2C 4, 5: RTC: PRINT DATE$; " "; TIME$
+
 RUN [n | "file"]                                               statement
     Runs the program from the start (or line n) after erasing the
     variables, or loads a file and runs it.
@@ -1304,6 +1462,12 @@ SCREEN [mode]                                         graphics statement
 SGN(x)                                                          function
     -1, 0 or 1 when x is negative, zero or positive.
         PRINT SGN(-7)          -1
+
+SHELL ["command"]                                         port statement
+    Runs a command of the computer and prints its output (Unix); ^C
+    stops it. SHELL alone starts an interactive shell on the terminal,
+    EXIT coming back to ebasic.
+        SHELL "ls -l"
 
 SIN(x)                                                          function
     Sine of x (radians).
@@ -1364,9 +1528,11 @@ THEN
     See IF.
 
 TIME$                                                           function
-    The time as "HH:MM:SS", 24-hour, in local time (UTC on boards); ""
-    while the clock is not set, as for DATE$.
+TIME$ = time$                                                  statement
+    The time as "HH:MM:SS", 24-hour, in local time (UTC on boards).
+    TIME$ = "HH[:MM[:SS]]" changes it. See DATE$.
         IF LEFT$(TIME$, 5) = "07:30" THEN GOSUB 500
+        TIME$ = "18:30"
 
 TIMER                                                           function
     Seconds elapsed, with fractions: since midnight on computers, since
@@ -1423,12 +1589,35 @@ WEND, WHILE condition ... WEND                                 statement
     Repeats the statements up to WEND as long as the condition is true.
         WHILE X < 1000: X = X * 2 + 1: WEND
 
+WIFI [CONNECT [ssid$ [, key$]] | OFF | SCAN]              port statement
+    The Wi-Fi network (ESP32, Wio): WIFI CONNECT joins a network (no key
+    for an open one) and remembers it, WIFI CONNECT alone joins the
+    remembered one again; WIFI shows the network and the address, WIFI
+    SCAN lists the networks around, WIFI OFF leaves. Then LISTEN, the
+    HTTP keywords and NTP work. The comma between the name and the key
+    is needed.
+        WIFI CONNECT "home", "secret key"
+
+WIFI$                                                      port function
+    The address on the Wi-Fi network as "a.b.c.d", "" when not connected
+    (ESP32, Wio).
+        IF WIFI$ = "" THEN WIFI CONNECT
+
 WRITE [items]                                                  statement
 WRITE #n, items
     Like PRINT, but separating the values with commas and putting the
     strings in quotes, so that INPUT # reads them back.
         WRITE 1, "a, b", 2.5           1,"a, b",2.5
         WRITE #1, NAME$, SCORE
+
+WS2812 pin, color [, color]...                            port statement
+    Sets the colors of a chain of WS2812 (NeoPixel, SK6812) RGB LEDs on
+    a pin, the first LED first (ESP32, ESP8266, Wio). Each color is a
+    number &HRRGGBB for one LED, or a string of 3 bytes (red, green,
+    blue) per LED, so STRING$(30, 0) turns 10 LEDs off. Up to 300 LEDs.
+    The LEDs keep their colors until the next WS2812.
+        WS2812 4, &HFF0000, &H00FF00, &H0000FF
+        WS2812 4, STRING$(90, 0)
 
 XRECV ["file" | "directory/" | "SD:"]                          statement
 XSEND "file"
