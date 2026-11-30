@@ -10,12 +10,16 @@
  *   WIFI OFF                     leaves it (it stays saved)
  *   WIFI SCAN                    lists the networks around
  *   WIFI$                        the address, "" when not connected
+ *   NTP                          the time server, the clock set or not
+ *   NTP UPDATE                   the clock asked again, waiting (15 s)
+ *   NTP server$ | OFF            another time server, or none
  *
  * Nothing starts at boot: Wi-Fi takes RAM (about 50 kB on the ESP32,
  * which the Bluetooth keyboard also needs), and joins only when asked.
  * The network given to WIFI CONNECT is saved (the ESP32's Wi-Fi driver
  * keeps it in NVS, the Wio until reset), and joined again after a loss
- * until WIFI OFF. Once joined, the clock is set by SNTP.
+ * until WIFI OFF. Once joined, the clock is set by SNTP, from
+ * NET_NTP_SERVER until NTP changes it.
  *
  * The port gives (net_lwip.h): NET_NTP_SERVER, net_nomem() which tells
  * what memory is missing, and NET_QEMU_ETH for QEMU's Ethernet.
@@ -32,6 +36,7 @@
 /* ---- TCP: espux's sockets ---- */
 
 static int net_up;      /* lwIP and the event loop, which stay */
+static char ntp_name[64] = NET_NTP_SERVER;      /* "" for none */
 
 /* lwIP's task only exists once WIFI started it: without it, any call
  * asserts (reboots)
@@ -114,8 +119,8 @@ static void wifi_start(void)
 #else
 	wifi_check(ux_wifi_start());
 #endif
-	if (*NET_NTP_SERVER && !ux_ntp_server())
-		ux_ntp_start(NET_NTP_SERVER);
+	if (*ntp_name && !ux_ntp_server())
+		ux_ntp_start(ntp_name);
 	net_up = 1;
 }
 
@@ -276,4 +281,55 @@ void net_wifi_ip_x(int func)
 	if (a)
 		ux_ip_str(ip, a);
 	bas_ret_str(ip, strlen(ip));
+}
+
+/* NTP: the time server and whether the clock is set; NTP UPDATE asks
+ * it again and waits for the answer; NTP server$ another one, NTP OFF
+ * none. SNTP only runs once WIFI started lwIP: until then the name is
+ * kept for it.
+ */
+void net_ntp_x(int func)
+{
+	char w[8], l[96];
+
+	if (func)
+		bas_error(2);
+	if (bas_arg_end()) {
+		if (!*ntp_name)
+			snprintf(l, sizeof(l), "Off\n");
+		else
+			snprintf(l, sizeof(l), "%s, %s\n", ntp_name,
+			         ux_time_set() ? "clock set" : "clock not set yet");
+		out(l);
+		return;
+	}
+	if (bas_arg_word(w, sizeof(w))) {
+		if (!bas_arg_end())
+			bas_error(2);
+		if (!strcmp(w, "OFF")) {
+			*ntp_name = 0;
+			if (net_up)
+				ux_ntp_stop();
+			return;
+		}
+		if (strcmp(w, "UPDATE"))
+			bas_error(2);
+		/* no server, or no address: "Device unavailable" */
+		if (!*ntp_name || !net_up)
+			bas_error(68);
+		switch (ux_ntp_sync(15000, net_break, NULL)) {
+		case UX_OK:
+			return;
+		case UX_ETIMEOUT:
+			bas_error(24);
+		default:
+			bas_error(68);
+		}
+	}
+	bas_arg_str(l, sizeof(l));
+	if (!*l || strlen(l) >= sizeof(ntp_name))
+		bas_error(5);
+	strcpy(ntp_name, l);
+	if (net_up)
+		wifi_check(ux_ntp_start(ntp_name));
 }

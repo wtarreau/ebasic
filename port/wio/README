@@ -178,6 +178,9 @@ NET=1, the statements of GUIDE.txt (LISTEN, HTTPGET$, HTTPPOST$...) and
     WIFI OFF                     leaves it
     WIFI SCAN                    lists the networks around
     WIFI$                        the address, "" when not connected
+    NTP                          the time server, the clock set or not
+    NTP UPDATE                   asks the time again, waits (15 s)
+    NTP server$ | OFF            another time server, or none
 
 The network joined is remembered until reset (no NVS here: an autorun
 program may join it), and joined again after a loss until WIFI OFF.

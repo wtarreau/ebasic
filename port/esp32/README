@@ -179,6 +179,9 @@ shared with esp32shell (see "Building and flashing").
     WIFI OFF        leaves the network (it stays saved)
     WIFI SCAN       lists the networks around
     WIFI$           the address, "" when not connected
+    NTP             the time server, and whether the clock is set
+    NTP UPDATE      asks the time again, waits for it (15 s at most)
+    NTP server$     another time server; NTP OFF: none
 
 Once connected, LISTEN serves the console to telnet clients and
 HTTPRECV, HTTPSEND, HTTPGET$... reach web servers (GUIDE.txt, "Files",
@@ -186,8 +189,8 @@ and README, "Network"). Nothing joins at startup: Wi-Fi takes no RAM
 until WIFI CONNECT (about 50 kB then), and an "autorun" program may
 start with WIFI CONNECT. The network is lost and joined again by
 itself; WIFI tells where it is. Once connected, the clock is set from
-the time server of the configuration, for the dates of the files
-written. Without enough RAM (the ODROID-GO's
+the time server of the configuration (or NTP's), for DATE$, TIME$
+and the dates of the files written. Without enough RAM (the ODROID-GO's
 framebuffer and Bluetooth keyboard take most of it), WIFI CONNECT says
 how much is left and fails with "Out of memory"; BTKEYB UNLOAD then
 gives it Bluetooth's memory. "sdkconfig.defaults" already gives Wi-Fi

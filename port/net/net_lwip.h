@@ -19,9 +19,10 @@ extern "C" {
 #define NET_QEMU_ETH 0
 #endif
 
-/* WIFI and WIFI$, for the port's table of statements */
+/* WIFI, WIFI$ and NTP, for the port's table of statements */
 void net_wifi_x(int func);
 void net_wifi_ip_x(int func);
+void net_ntp_x(int func);
 
 /* from the port: writes how much memory Wi-Fi needs and what is left,
  * before the "Out of memory" error

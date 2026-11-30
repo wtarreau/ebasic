@@ -393,6 +393,7 @@ static const struct bas_ext wio_ext[] = {
 #if BAS_NET
 	{ "WIFI", net_wifi_x },
 	{ "WIFI$", net_wifi_ip_x },
+	{ "NTP", net_ntp_x },
 #endif
 };
 
