@@ -416,9 +416,21 @@ int bas_arg_next(void)
 
 int bas_arg_word(char *buf, int size)
 {
-	int n = 0;
+	char kw[16];
+	int n = 0, t = peek();
 
-	if (!is_alpha(peek()))
+	/* a statement's keyword (CLS in "CLCD CLS"), which cannot start an
+	 * expression
+	 */
+	if (t > T_FIRST && t < T_ELSE && t != T_MIDS) {
+		B.tp++;
+		kw_copy(t, kw);
+		for (; kw[n] && n < size - 1; n++)
+			buf[n] = kw[n];
+		buf[n] = 0;
+		return n;
+	}
+	if (!is_alpha(t))
 		return 0;
 	while (is_alnum(*B.tp)) {
 		if (n < size - 1)

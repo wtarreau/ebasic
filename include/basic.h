@@ -110,7 +110,8 @@ int     bas_arg_next(void);               /* skips a ',' if present, returns 1 i
 int     bas_arg_end(void);                /* 1 at the end of the arguments */
 /* a bare word (e.g. OFF in "WIFI OFF") into <buf>, in upper case as the
  * program stores names: its length, or 0 (and nothing read) if the
- * argument does not start with a letter; keywords are not words
+ * argument does not start with a letter. The keywords of statements
+ * are words too (CLS in "CLCD CLS"), not those of functions or others
  */
 int     bas_arg_word(char *buf, int size);
 void    bas_ret_int(long v);
