@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: MIT
-set(srcs "main.c" "port_esp32.c" "ext_esp32.c" "../../hw/hw_ux.c" "../../../core/basic.c")
-set(incs "." "../../../include" "../../hw")
+# glue has the optional units: hardware and networking statements over
+# espux, shared with the other ports (headers in include/)
+set(srcs "main.c" "port_esp32.c" "ext_esp32.c" "../../../glue/hw_espux.c" "../../../core/basic.c")
+set(incs "." "../../../include")
 # names without device are on the internal flash, "FLASH:"
 set(defs "BAS_HOME=\"FLASH:\"")
 
 # a display: the graphics statements and the LCD console
 if(CONFIG_UX_LCD_ILI9341)
-	list(APPEND srcs "keys_odroid.c" "../../lcd/lcdcon.c" "../../lcd/lcdkeys.c")
-	list(APPEND incs "../../lcd")
+	list(APPEND srcs "keys_odroid.c" "../../../glue/lcdcon.c" "../../../glue/lcdkeys.c")
 	if(CONFIG_EBASIC_LCD_FONT_16)
 		list(APPEND defs "LCD_FONT_H=16")
 	endif()
@@ -19,11 +20,10 @@ if(CONFIG_EBASIC_BT_KEYBOARD)
 	list(APPEND srcs "keys_bt.c")
 endif()
 
-# Wi-Fi, and the core's networking statements over it
-# (port/net/net_lwip.c, shared with the Wio Terminal's port)
+# Wi-Fi, and the core's networking statements over it (glue/ with
+# espux's sockets)
 if(CONFIG_EBASIC_WIFI)
-	list(APPEND srcs "net_esp32.c" "../../net/net_lwip.c")
-	list(APPEND incs "../../net")
+	list(APPEND srcs "net_esp32.c" "../../../glue/net_espux.c")
 	list(APPEND defs "BAS_NET=1" "NET_NTP_SERVER=\"${CONFIG_EBASIC_NTP_SERVER}\"")
 	if(CONFIG_EBASIC_QEMU_ETH)
 		list(APPEND defs "NET_QEMU_ETH=1")

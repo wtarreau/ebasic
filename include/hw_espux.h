@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * ebasic - the hardware statements over espux (hw_ux.c), for the
+ * ebasic - the hardware statements over espux (glue/hw_espux.c), for the
  * extension tables of the ports; PWM and I2C where espux has them
  * (UX_HAVE_PWM, UX_HAVE_I2C). ux_hw_init() first.
  */
-#ifndef HW_UX_H
-#define HW_UX_H
+#ifndef HW_ESPUX_H
+#define HW_ESPUX_H
 
 #include "espux_hw.h"
 

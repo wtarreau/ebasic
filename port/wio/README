@@ -217,9 +217,9 @@ Files of the port
                          the LCD, the buttons' keys, BASIC's names of
                          the files, PEEK/POKE, extensions, startup
     ebasic/core.c        includes the interpreter (core/basic.c)
-    ebasic/lcd.c         includes the LCD console of ../lcd
+    ebasic/lcd.c         includes glue/lcdcon.c + lcdkeys.c (the LCD console)
     ebasic/espux.c       includes espux's portable lib (fonts, graphics,
-                         terminal, URL, JSON, HTTP) and ../hw/hw_ux.c
+                         terminal, URL, JSON, HTTP) and ../glue/hw_espux.c
                          (PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM,
                          I2C, the ESP ports' statements)
     ebasic/ux_*.cpp      include espux's drivers of the board (its
@@ -227,8 +227,8 @@ Files of the port
                          console, system; with NET=1 the Wi-Fi station
                          and SNTP over rpcWiFi)
     ebasic/ux_sock.c     with NET=1: espux's sockets (net/lwip)
-    ebasic/net.c         with NET=1: includes ../net/net_lwip.c (TCP,
-                         WIFI, shared with the ESP32 port)
+    ebasic/net.c         with NET=1: includes ../glue/net_espux.c (TCP and
+                         WIFI over espux's sockets, shared with the ESP ports)
 
 The port has no driver of its own: the board's are espux's, the same
 calls as on the ESP32, which esp32shell's Wio port uses too.

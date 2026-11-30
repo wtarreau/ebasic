@@ -530,9 +530,10 @@ Layout
                           and SD card, GPIOs
     port/esp8266/         ESP8266_RTOS_SDK project using port/esp32's
                           sources, with SPIFFS
-    port/lcd/             console drawn on the graphics screen, for
-                          boards with a display, buttons as keys, and
-                          its CP437 fonts
+    glue/                 optional units of one file each: lcdcon.c (the
+                          console drawn on the framebuffer) + lcdkeys.c,
+                          hw_espux.c/net_espux.c (statements over espux);
+                          their headers are in include/
     port/wio/             Wio Terminal port (arduino-cli)
     tests/                *.bas programs, *.in direct mode sessions,
                           expected *.out, *.py pseudo-terminal tests
@@ -546,8 +547,8 @@ system and DESIGN.txt for the internals.
 License
 -------
 
-ebasic is distributed under the MIT license (see LICENSE). The fonts of
-the LCD console (port/lcd/) are generated from the Linux console fonts
-of console-setup, which are in the public domain, and are distributed
-under the same terms as the rest of ebasic. ESP8266_RTOS_SDK's
+ebasic is distributed under the MIT license (see LICENSE). The CP437
+text mode used by the LCD console comes from espux's portable library;
+its PC 8x8/16 fonts are generated from Linux console fonts (public
+domain) and are distributed under the same terms. ESP8266_RTOS_SDK's
 spiffsgen.py, copied in port/esp8266/, keeps its Apache 2.0 license.

@@ -31,7 +31,7 @@
 #include "espux_hd44780.h"
 #include "espux_sys.h"
 #include "basic.h"
-#include "hw_ux.h"
+#include "hw_espux.h"
 
 /* espux's errors as GW-BASIC ones: "Illegal function call", "Device
  * unavailable", "Device Timeout", "Device I/O Error", "Out of memory"

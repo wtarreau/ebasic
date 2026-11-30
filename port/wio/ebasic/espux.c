@@ -16,5 +16,7 @@
 #include "rtc_ds.c"
 /* the HD44780 driver of CLCD */
 #include "hd44780.c"
-/* the hardware statements over espux (port/hw) */
-#include "hw_ux.c"
+/* the core's optional unit glue/hw_espux.c, included here like every other
+ * file outside this directory (header in include/)
+ */
+#include "hw_espux.c"

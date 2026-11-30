@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 set(E ../../esp32/main)
 idf_component_register(
-	SRCS "${E}/main.c" "${E}/port_esp32.c" "${E}/ext_esp32.c" "../../hw/hw_ux.c" "../../../core/basic.c"
-	INCLUDE_DIRS "${E}" "../../../include" "../../hw"
+	SRCS "${E}/main.c" "${E}/port_esp32.c" "${E}/ext_esp32.c" "../../../glue/hw_espux.c"
+	     "../../../core/basic.c"
+	INCLUDE_DIRS "${E}" "../../../include"
 	REQUIRES spiffs esp8266 pthread espux)
 
 # the version from git, in a header rewritten only when it changes

@@ -40,15 +40,17 @@ interface. This file explains *why* things are the way they are.
   core/file.c            program files and sequential files
   core/gfx.c             graphics statements (BAS_GRAPHICS)
   core/stmt.c            statements, run loop, errors, direct mode
-  port/unix/            Unix port (glibc or nolibc), telnet console,
-                        example extensions
-  port/lcd/             VT100 subset drawn on the framebuffer: the
-                        console of boards with a display; buttons as
-                        keys
+  glue/                 optional units, one file each (headers in include/):
+                        lcdcon.c draws a VT100 subset on the framebuffer,
+                        console of boards with a display; lcdkeys.c turns
+                        their buttons into keys; hw_espux.c and net_espux.c
+                        are the hardware/networking statements over espux
   port/esp32/, port/esp8266/, port/wio/   board ports
   tests/                test suite (section 11)
 
-Building everything as one unit lets every internal function be static,
+The core builds everything as a single compilation unit; the optional
+units of glue/ stay separate files, compiled in by the ports that use
+them. One unit per interpreter means every internal function can be
 so the compiler inlines or specializes freely; this matters more for the
 size than any compiler flag (measured: none of the usual inlining flags
 changes the size by more than 0.5%). All the state is one global struct

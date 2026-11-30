@@ -385,21 +385,20 @@ Files of the port
                          and POKE
     main/ext_esp32.c     RESET, MEM, BRIGHTNESS...
     main/shell_esp32.c   SHELL and SHELL$ over esp32shell's library
-    ../hw/hw_ux.c        PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM and I2C
-                         over espux, shared with the Wio Terminal's port
-                         (PWM and I2C also on the ESP8266)
-    main/net_esp32.c     the memory Wi-Fi needs, for the shared
-                         ../net/net_lwip.c: WIFI over espux's station,
-                         and TCP for LISTEN and HTTP (espux's sockets),
-                         also used by the Wio Terminal's port
+    ../glue/hw_espux.c   PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM and I2C
+                         over espux (header in include/), shared with the Wio
+                         Terminal's port (PWM and I2C also on the ESP8266)
+    main/net_esp32.c     the memory Wi-Fi needs, for ../glue/net_espux.c:
+                         WIFI over espux's station, and TCP for LISTEN and
+                         HTTP (espux's sockets), shared with the Wio port
     main/Kconfig.projbuild  the "ebasic" configuration menu
 
 The drivers are espux's (../../../espux, see its README and
 doc/API.txt): the console UART or USB port, the ILI9341 display and the
 fonts, the buttons, the Bluetooth keyboard, the SPI bus, the flash's
 file system, the SD card and the RAM disk, the GPIO, ADC, PWM, I2C and
-sensors. The LCD console itself (text drawn on the framebuffer) is in
-../lcd, shared with the other ports.
+sensors. The LCD console itself (the text drawn on the framebuffer)
+is glue/lcdcon.c + lcdkeys.c, like on every port.
 
 The ESP8266 project in ../esp8266 builds these same sources (the
 differences are under CONFIG_IDF_TARGET_ESP8266).

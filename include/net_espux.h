@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * ebasic - networking shared by the ports with lwIP's sockets, see
- * net_lwip.c. The port defines NET_NTP_SERVER ("" for none) and, for
+ * glue/net_espux.c. The port defines NET_NTP_SERVER ("" for none) and,
  * QEMU's Ethernet, NET_QEMU_ETH=1, before including this file in its
  * build (compiler flags), and gives net_nomem().
  */
-#ifndef NET_LWIP_H
-#define NET_LWIP_H
+#ifndef NET_ESPUX_H
+#define NET_ESPUX_H
 
 #ifdef __cplusplus
 extern "C" {

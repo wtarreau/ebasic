@@ -2,9 +2,9 @@ Porting ebasic and adding commands
 ==================================
 
 The core (every file of "core/" is included by basic.c, its single
-compilation unit) only uses memcpy, memmove, memset, memchr, memcmp and strlen, setjmp/longjmp (GCC's
-builtins by default, which need no libc) and the functions declared in
-"include/bas_port.h". It needs no allocator: everything lives in static
+compilation unit) only uses memcpy, memmove, memset, memchr, memcmp and
+strlen, setjmp/longjmp (GCC's builtins by default, which need no libc)
+and the functions declared in "include/bas_port.h". It needs no allocator: everything lives in static
 state and in the arena given at initialization. Floating point is single
 precision, so targets without an FPU only need the compiler's soft-float
 routines for float.
@@ -218,8 +218,9 @@ display passes no framebuffer: the graphics statements then report
 "Illegal function call". The Unix port saves the framebuffer as a PNG
 file on exit ("port/unix/png.c").
 
-LCD console: on a board with a display, port/lcd/ provides a console
-stream which draws the text on the same framebuffer, with a CP437 font
+LCD console: glue/lcdcon.c (an optional unit for boards with a
+display) provides a console stream which draws the text on the same
+framebuffer, with a CP437 font
 of 8x8 pixels (40x30 characters on 320x240) or 8x16 (LCD_FONT_H=16,
 40x15), and takes the keys from another stream (UART, USB) and/or from
 a function polled every 20 ms (buttons, keyboard):
@@ -233,12 +234,13 @@ It interprets the VT100 subset the core sends (cursor moves, erasing,
 scrolling region, colors, cursor position report), so the screen editor
 works unchanged, and blinks a cursor while waiting for a key. Text and
 graphics share the screen: text scrolls the drawings with it, as with
-GW-BASIC. Build lcdcon.c with one of font8x8.c or font8x16.c, made by
-mkfont.py, and set BAS_ROWS to at least the number of text rows (30).
-It costs about 2 kB of code plus the font (2 or 4 kB). "ebasic -L" uses
+GW-BASIC. Its VT100 emulation and CP437 fonts are espux's portable
+library, built with it; set BAS_ROWS to at least the number of text rows
+(30), LCD_FONT_H for 8x16 (about 2 kB of code, its fonts add 2 or 4 kB).
+"ebasic -L" uses
 it on Unix, where tests/lcd.py reads the text back from the PNG.
 
-Buttons: port/lcd/lcdkeys.c turns a function returning the buttons held
+Buttons: glue/lcdkeys.c turns a function returning the buttons held
 as a bit mask into the bytes they type (e.g. "\x1b[A" for an arrow, so
 that INKEY$ sees the arrow key), with auto-repeat for chosen buttons;
 its lcdkeys_next() is the key function given to lcdcon_init(). See the

@@ -2,7 +2,7 @@
 /*
  * ebasic - ESP-IDF and ESP8266_RTOS_SDK port extensions:
  *
- *   PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM, I2C...  see ../../hw/hw_ux.c
+ *   PIN, PINMODE, PULSE, COUNT, DHT, ADC, PWM, I2C...  see ../../../glue/hw_espux.c
  *   RESET       restarts the board
  *   MEM         shows the system's memory (heap) left, besides FRE's
  */
@@ -18,7 +18,7 @@
 #include "sdkconfig.h"
 #include "basic.h"
 #include "port_esp32.h"
-#include "hw_ux.h"
+#include "hw_espux.h"
 #if !CONFIG_IDF_TARGET_ESP8266
 #include "soc/uart_pins.h"
 #endif
@@ -30,7 +30,7 @@
 #include "lcdcon.h"
 #endif
 #if CONFIG_EBASIC_WIFI
-#include "net_lwip.h"
+#include "net_espux.h"
 #endif
 
 static void x_reset(int func)

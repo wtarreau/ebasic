@@ -24,7 +24,7 @@ int  esp_buttons_key(void);
 /* BTKEYB, over espux's Bluetooth keyboard (keys_bt.c) */
 void esp_btkb_x(int func);
 
-/* Wi-Fi: WIFI and WIFI$ in ../../net/net_lwip.c (net_lwip.h) */
+/* Wi-Fi: WIFI and WIFI$ in ../../../glue/net_espux.c (include/net_espux.h) */
 
 /* SHELL and SHELL$, with esp32shell built in (shell_esp32.c) */
 void esp_shell_x(int func);

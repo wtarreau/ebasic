@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * ebasic - what the shared networking (../../net/net_lwip.c) asks from
+ * ebasic - what the shared networking (../../../glue/net_espux.c) asks from
  * the ESP32 port: the memory Wi-Fi needs, when it is missing.
  */
 #include <stdio.h>
@@ -10,7 +10,7 @@
 #include "basic.h"
 #include "espux_btkb.h"
 #include "espux_net.h"
-#include "net_lwip.h"
+#include "net_espux.h"
 
 static void out(const char *s)
 {

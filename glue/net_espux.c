@@ -21,7 +21,7 @@
  * until WIFI OFF. Once joined, the clock is set by SNTP, from
  * NET_NTP_SERVER until NTP changes it.
  *
- * The port gives (net_lwip.h): NET_NTP_SERVER, net_nomem() which tells
+ * The port gives (net_espux.h): NET_NTP_SERVER, net_nomem() which tells
  * what memory is missing, and NET_QEMU_ETH for QEMU's Ethernet.
  */
 #include <stdio.h>
@@ -31,7 +31,7 @@
 #include "bas_port.h"
 #include "espux_net.h"
 #include "espux_sock.h"
-#include "net_lwip.h"
+#include "net_espux.h"
 
 /* ---- TCP: espux's sockets ---- */
 

@@ -3,7 +3,7 @@
  * ebasic - ESP-IDF port: the board's buttons (espux_buttons.h: the
  * ODROID-GO's) as keys, polled by the LCD console every 20 ms. A button
  * pressed gives the bytes a terminal would send, the cross repeating
- * while held (see ../../lcd/lcdkeys.c). MENU, VOLUME, SELECT and START
+ * while held (see ../../../glue/lcdkeys.c). MENU, VOLUME, SELECT and START
  * are the function keys F1 to F4, whose text is set by main.c and
  * changed with KEY.
  */

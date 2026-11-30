@@ -4,16 +4,17 @@ CFLAGS   ?= -O2 -g -Wall -Wextra
 CPPFLAGS += -Iinclude
 LDFLAGS  ?=
 
-# the core is a single compilation unit: every file of core/ is included
-# by basic.c: every file of core/ is always built
+# the core is one compilation unit (basic.c includes all the other files),
+# so everything in core/ is always built; nothing else may be put there
 CORE_SRC = core/basic.c
 CORE_DEP = $(wildcard core/*.c core/*.h include/*.h)
-UNIX_SRC = $(ESPUX_SRC) port/unix/port_unix.c port/unix/ext_unix.c port/unix/png.c port/unix/main.c \
-           port/lcd/lcdcon.c
+# glue/ holds optional units of a single file each; lcdcon is compiled here (-L)
+UNIX_SRC = $(ESPUX_SRC) port/unix/port_unix.c port/unix/ext_unix.c port/unix/png.c \
+           port/unix/main.c glue/lcdcon.c
 
 # the Unix port has the graphics statements, its screen saved as PNG, and
 # networking (LISTEN, HTTP)
-CPPFLAGS += -DBAS_GRAPHICS=1 -DBAS_NET=1 -Iport/lcd
+CPPFLAGS += -DBAS_GRAPHICS=1 -DBAS_NET=1
 
 # espux, next to this repository: its portable lib (the character set and
 # the fonts, URL, JSON, PNG) and its Unix platform, compiled here (nolibc)
@@ -47,11 +48,11 @@ core/basic.o: $(CORE_DEP) $(VERSION_H)
 $(VERSION_H): FORCE
 	@mkdir -p .version
 	@sh tools/version.sh -o $@
-$(UNIX_SRC:.c=.o): include/*.h port/unix/*.h port/lcd/*.h
+$(UNIX_SRC:.c=.o): include/*.h port/unix/*.h
 
 nolibc: ebasic-nolibc
 
-ebasic-nolibc: $(CORE_DEP) $(VERSION_H) $(UNIX_SRC) port/unix/*.h port/lcd/*.h $(if $(filter .uapi,$(UAPI_INC)),.uapi/linux)
+ebasic-nolibc: $(CORE_DEP) $(VERSION_H) $(UNIX_SRC) port/unix/*.h $(if $(filter .uapi,$(UAPI_INC)),.uapi/linux)
 	@test -e $(NOLIBC_INC)/nolibc.h || { echo "nolibc.h not found in NOLIBC_INC=$(NOLIBC_INC)"; exit 1; }
 	$(CC) $(NOLIBC_CFLAGS) -nostdinc -isystem $(NOLIBC_INC) -isystem $(UAPI_INC) \
 		-include nolibc.h $(CPPFLAGS) -nostdlib -static -o $@ $(CORE_SRC) $(UNIX_SRC) -lgcc
