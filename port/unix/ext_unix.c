@@ -78,16 +78,19 @@ static void x_millis(int func)
  * clients or files; ^C kills it. SHELL alone starts an interactive shell
  * on the local terminal, only when it is the console.
  */
-static void x_shell(int func)
+static char cap[256];         /* SHELL$'s output */
+static int cap_len;
+
+/* to: 0 prints the output, 1 keeps it in cap; the exit status */
+static int shell_run(int to)
 {
 	char cmd[256], buf[256], *argv[] = { "sh", "-c", cmd, NULL };
-	int st, n, i, j, p[2], raw = unix_console->raw, inter;
+	int st = 0, n, i, j, p[2], raw = unix_console->raw, inter;
 	struct pollfd pfd;
 	pid_t pid;
 
-	if (func)
-		bas_error(2);
-	inter = bas_arg_end();
+	cap_len = 0;
+	inter = !to && bas_arg_end();
 	if (inter) {
 		/* not for a telnet client of LISTEN: the shell would be local */
 		if (!raw || bas_console_cur() != unix_console_s)
@@ -128,7 +131,12 @@ static void x_shell(int func)
 			for (i = j = 0; i < n; i++)
 				if (buf[i] != '\r')
 					buf[j++] = buf[i];
-			bas_print_utf8(buf, j);
+			if (to) {
+				n = j < (int)sizeof(cap) - cap_len ? j : (int)sizeof(cap) - cap_len;
+				memcpy(cap + cap_len, buf, n);
+				cap_len += n;
+			} else
+				bas_print_utf8(buf, j);
 		}
 		close(p[0]);
 	}
@@ -141,12 +149,39 @@ static void x_shell(int func)
 	}
 	if (pid < 0)
 		bas_error(5);
+	return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+}
+
+/* SHELL [cmd$]; SHELL(cmd$): the same, returning the exit status */
+static void x_shell(int func)
+{
+	int st;
+
+	if (func && bas_arg_end())
+		bas_error(2);
+	st = shell_run(0);
+	if (func)
+		bas_ret_int(st);
+}
+
+/* SHELL$(cmd$): the output (255 bytes at most), without the final
+ * newlines
+ */
+static void x_shell_str(int func)
+{
+	if (!func)
+		bas_error(2);
+	shell_run(1);
+	while (cap_len && cap[cap_len - 1] == '\n')
+		cap_len--;
+	bas_ret_str(cap, cap_len);
 }
 
 static const struct bas_ext unix_ext[] = {
 	{ "PIN", x_pin },
 	{ "MILLIS", x_millis },
 	{ "SHELL", x_shell },
+	{ "SHELL$", x_shell_str },
 #if BAS_GRAPHICS
 	{ "CONSOLE", lcdcon_x_console },   /* with -L */
 #endif

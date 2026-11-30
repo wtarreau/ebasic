@@ -3,5 +3,9 @@
  5 
 error 5 in 70 
 error 2 in 80 
+a
+b|
+ 3  0 
+direct
 Ok
 [exit 0]
