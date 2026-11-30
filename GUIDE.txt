@@ -911,9 +911,13 @@ ERASE array [, array]...                                       statement
     Deletes arrays, which may then be dimensioned again.
         ERASE A, N$: DIM A(500)
 
-ERL, ERR                                                        function
-    In an error handler (ON ERROR GOTO), the line number of the error
-    and its number.
+ERL                                                             function
+    In an error handler (ON ERROR GOTO), the line number of the error.
+    See also ERR.
+        100 PRINT "error"; ERR; "at line"; ERL: RESUME NEXT
+
+ERR                                                             function
+    In an error handler (ON ERROR GOTO), the error number. See also ERL.
         100 PRINT "error"; ERR; "at line"; ERL: RESUME NEXT
 
 ERROR n                                                        statement
@@ -970,6 +974,14 @@ HEX$(n)                                                         function
     n written in hexadecimal.
         PRINT HEX$(255)         FF
 
+HTTPD ON | OFF | STOP                                          statement
+HTTPD status [, type$]
+    Enables the requests of ON HTTPD, ignores them, or holds them until
+    HTTPD ON (they wait meanwhile). In the subroutine, before it prints,
+    HTTPD status [, type$] sets the answer's status (200) and type
+    ("text/plain; charset=utf-8").
+        HTTPD 200, "application/json"
+
 HTTPGET$(url$)                                                  function
     The page at url$ (GET), up to 255 characters ("String too long"
     beyond). Only "http://host[:port]/path" URLs are allowed.
@@ -980,6 +992,11 @@ HTTPGET$(url$)                                                  function
         PRINT HTTPGET$("http://public-api.siyukatu.com/time.txt")
                                 1795895036058
 
+HTTPPATH$                                                       function
+    In the subroutine of ON HTTPD, the path of the request, decoded:
+    "/a b" for "http://board/a%20b?x=1".
+        IF HTTPPATH$ = "/temp" THEN GOSUB 2000
+
 HTTPPOST$(url$, data$)                                          function
     Sends data$ as a form (POST, application/x-www-form-urlencoded) and
     returns the answer, as HTTPGET$ does. Build data$ with URLENC$.
@@ -988,6 +1005,11 @@ HTTPPOST$(url$, data$)                                          function
 HTTPPUT url$, data$                                            statement
     Stores data$ at url$ on the server (PUT).
         HTTPPUT "http://host/kv/score", STR$(S)
+
+HTTPQUERY$                                                      function
+    In the subroutine of ON HTTPD, what followed "?" in the request, as
+    sent: "x=1" for "http://board/a%20b?x=1". See URLDEC$.
+        Q$ = HTTPQUERY$
 
 HTTPRECV url$ [, "file" | "directory/" | "SD:"]                statement
     Downloads url$ into a file (GET). Without a name, or with a
@@ -998,24 +1020,6 @@ HTTPRECV url$ [, "file" | "directory/" | "SD:"]                statement
 HTTPSEND url$, "file"                                          statement
     Uploads a file to url$ (PUT); the server must accept PUT.
         HTTPSEND "http://host/up/scores.txt", "scores.txt"
-
-HTTPD ON | OFF | STOP                                          statement
-HTTPD status [, type$]
-    Enables the requests of ON HTTPD, ignores them, or holds them until
-    HTTPD ON (they wait meanwhile). In the subroutine, before it prints,
-    HTTPD status [, type$] sets the answer's status (200) and type
-    ("text/plain; charset=utf-8").
-        HTTPD 200, "application/json"
-
-HTTPPATH$                                                       function
-    In the subroutine of ON HTTPD, the path of the request, decoded:
-    "/a b" for "http://board/a%20b?x=1".
-        IF HTTPPATH$ = "/temp" THEN GOSUB 2000
-
-HTTPQUERY$                                                      function
-    In the subroutine of ON HTTPD, what followed "?" in the request, as
-    sent: "x=1" for "http://board/a%20b?x=1". See URLDEC$.
-        Q$ = HTTPQUERY$
 
 HTTPSTS                                                         function
     The HTTP status of the last request made by HTTPRECV, HTTPSEND,
@@ -1125,6 +1129,10 @@ KEY LIST
     shown.
         KEY 2, "RUN" + CHR$(13)
         KEY 1, CHR$(3)         F1 now stops the program, as Ctrl-C
+
+KEY(n) ON | OFF | STOP                                         statement
+    As TIMER ON, OFF and STOP for the events of ON KEY.
+        KEY(11) STOP
 
 KILL "file"                                                    statement
     Deletes a file (".bas" is not added).
@@ -1281,15 +1289,15 @@ ON PIN(pin [, edge]) GOSUB line                                statement
     interrupts; GOSUB 0 forgets the pin. See section 8.
         ON PIN(0, 0) GOSUB 700: PIN(0) ON
 
-ON TIMER(seconds) GOSUB line                                   statement
-    Once TIMER ON, calls line every seconds (0.01 to 86400). See
-    section 8.
-        ON TIMER(10) GOSUB 500: TIMER ON
-
 ON x GOTO | GOSUB n1 [, n2]...                                 statement
     Jumps to (or calls) the first line when x is 1, the second when x is
     2...; goes on with the next statement when there is no such line.
         ON CHOICE GOSUB 100, 200, 300
+
+ON TIMER(seconds) GOSUB line                                   statement
+    Once TIMER ON, calls line every seconds (0.01 to 86400). See
+    section 8.
+        ON TIMER(10) GOSUB 500: TIMER ON
 
 OPEN "file" FOR INPUT | OUTPUT | APPEND AS [#]n                statement
 OPEN "I" | "O" | "A", [#]n, "file"
@@ -1328,6 +1336,9 @@ PIN(pin)
     PINMODE and ON PIN.
         PIN 2, 1: PRINT PIN(0)
 
+PIN(pin) ON | OFF | STOP                                       statement
+    As TIMER ON, OFF and STOP for the events of ON PIN.
+
 PINMODE pin, mode                                         port statement
     Sets a pin as IN, OUT, OD (open drain), or its pull resistor UP,
     DOWN or FLOAT; the mode is a word or a string (ESP32, ESP8266, Wio).
@@ -1357,6 +1368,11 @@ PRINT [items] [; | ,]                                          statement
         PRINT "Total:"; T, "Mean:"; T / N
         ? "No new line ";
 
+PRINT #n, [items]                                              statement
+PRINT #n, USING format$; items
+    Prints into file #n.
+        PRINT #1, "Score"; S
+
 PRINT USING format$; items                                     statement
     Prints numbers and strings according to format$:
         #       a digit             .     the decimal point
@@ -1370,11 +1386,6 @@ PRINT USING format$; items                                     statement
         PRINT USING "###.##"; 3.14159           3.14
         PRINT USING "$$###.##"; 12.5            $12.50
         PRINT USING "Name: \    \!"; "Johnson"; "X"
-
-PRINT #n, [items]                                              statement
-PRINT #n, USING format$; items
-    Prints into file #n.
-        PRINT #1, "Score"; S
 
 PSET [STEP](x, y) [, color]                           graphics statement
     Draws a point, in the color of COLOR by default. STEP is relative to
@@ -1439,16 +1450,16 @@ RIGHT$(s$, n)                                                   function
     The last n characters of s$.
         PRINT RIGHT$("HELLO", 3)       LLO
 
-RND [(x)]                                                       function
-    A random number from 0 to just below 1. RND(0) repeats the last one,
-    a negative x starts a series given by x.
-        D = INT(RND * 6) + 1           a die
-
 RMDIR "directory"                                              statement
     Removes an empty directory. "Path/File access error" if it holds
     files or the current directory (CHDIR), "Path not found" if it does
     not exist.
         RMDIR "SD:old"
+
+RND [(x)]                                                       function
+    A random number from 0 to just below 1. RND(0) repeats the last one,
+    a negative x starts a series given by x.
+        D = INT(RND * 6) + 1           a die
 
 RTC [UPDATE]                                              port statement
     RTC sets the board's clock from a DS1307 or DS3231 clock module on
@@ -1556,11 +1567,6 @@ TIMER                                                           function
     startup on boards. Useful to measure durations.
         T = TIMER: GOSUB 1000: PRINT TIMER - T; "seconds"
 
-KEY(n) ON | OFF | STOP                                         statement
-PIN(pin) ON | OFF | STOP
-    As TIMER ON, OFF and STOP for the events of ON KEY and ON PIN.
-        KEY(11) STOP
-
 TIMER ON | OFF | STOP                                          statement
     Enables the events of ON TIMER, ignores them, or holds them until
     TIMER ON (one then runs if any happened).
@@ -1636,6 +1642,10 @@ WS2812 pin, color [, color]...                            port statement
         WS2812 4, &HFF0000, &H00FF00, &H0000FF
         WS2812 4, STRING$(90, 0)
 
+XOR                                                             operator
+    True when exactly one side is true; bitwise exclusive OR.
+        PRINT 12 XOR 10         6
+
 XRECV ["file" | "directory/" | "SD:"]                          statement
 XSEND "file"
 YSEND "file"
@@ -1650,7 +1660,3 @@ YSEND "file"
         XRECV "SD:new.bas"
         XRECV "SD:"
         YSEND "data.txt"
-
-XOR                                                             operator
-    True when exactly one side is true; bitwise exclusive OR.
-        PRINT 12 XOR 10         6
