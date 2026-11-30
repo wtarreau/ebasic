@@ -69,7 +69,9 @@ test-nolibc: ebasic-nolibc
 	@EBASIC=./ebasic-nolibc sh tests/run.sh
 
 # code size of the core for 32-bit targets, with the cross compilers found
-SIZE_FLAGS = -Os -ffreestanding -ffunction-sections -fdata-sections -Iinclude
+# the core's charset statements use espux's declarations only
+SIZE_FLAGS = -Os -ffreestanding -ffunction-sections -fdata-sections \
+             -Iinclude -I$(ESPUX)/include
 size:
 	@mkdir -p .size
 	@$(CC) -m32 $(SIZE_FLAGS) -c $(CORE_SRC) -o .size/x86.o && size .size/x86.o | sed '1!s/$$/  (x86 32-bit)/'
