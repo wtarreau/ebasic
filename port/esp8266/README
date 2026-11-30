@@ -98,6 +98,10 @@ Commands of this port
                     n (0 to 15): each c is &HRRGGBB for one LED or a
                     string of R, G, B bytes per LED, up to 300; the
                     interrupts are off for 30 us per LED
+    CLCD ...        a character LCD (HD44780, 1 to 4 lines of 8 to 40):
+                    CLCD "I2C", 16, 2 for a PCF8574 backpack on the I2C
+                    bus, or "GPIO" (6 pins) or "595" (shift register), then
+                    CLCD x, y, text$; see GUIDE.txt
     PWM n, f [, d]  a square wave of f Hz (1 to 50000) on GPIO n, high
                     during d % (50 by default); 0 Hz stops it. Up to 8
                     pins, all at the same frequency (another one gives

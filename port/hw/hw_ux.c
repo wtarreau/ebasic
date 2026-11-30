@@ -12,6 +12,8 @@
  *   ADC(pin)                     millivolts on an analog pin
  *   WS2812 pin, c [, c]...       colours of a chain of LEDs, &HRRGGBB
  *                                each or strings of R, G, B bytes
+ *   CLCD ...                     HD44780 character LCD: set up, text
+ *                                at x, y, CLS, CURSOR, LIGHT, CHAR
  * where espux has PWM and I2C (UX_HAVE_PWM, UX_HAVE_I2C):
  *   PWM pin, freq [, duty]       square wave, duty in % (0 stops it)
  *   I2C sda, scl [, khz] | OFF   the I2C bus; I2C alone shows it
@@ -21,10 +23,12 @@
  *   RTC [UPDATE]                 the clock from a DS1307/DS3231, or to it
  */
 #include <string.h>
+#include <strings.h>
 #include <stdio.h>
 #include <sys/time.h>
 #include "espux_hw.h"
 #include "espux_rtc.h"
+#include "espux_hd44780.h"
 #include "espux_sys.h"
 #include "basic.h"
 #include "hw_ux.h"
@@ -236,6 +240,132 @@ void hw_ws2812_x(int func)
 		}
 	} while (bas_arg_next());
 	hw_check(ux_ws2812(pin, buf, len));
+}
+
+/* CLCD: an HD44780 character LCD (espux_hd44780.h)
+ *   CLCD "I2C", cols, rows [, addr [, map$]]     PCF8574 backpack (&H27)
+ *   CLCD "GPIO", cols, rows, rs, e, d4, d5, d6, d7
+ *   CLCD "595", cols, rows, data, clock [, latch [, map$]]
+ *   CLCD x, y, text$       text at column x of line y (from 0)
+ *   CLCD CLS | OFF         clears it / forgets it
+ *   CLCD CURSOR x, y [, mode]   0 hidden, 1 underline (default), 2 block
+ *   CLCD LIGHT on          the backlight on (not 0) or off
+ *   CLCD CHAR n, r0, ..., r7    glyph of CHR$(n) (0-7), rows of 5 bits
+ *   CLCD                   shows it
+ */
+static long clcd_int(void)
+{
+	if (!bas_arg_next())
+		bas_error(2);
+	return bas_arg_int();
+}
+
+static void clcd_show(void)
+{
+	static const char *const bus[] = { "I2C", "GPIO", "595" };
+	struct ux_hd_cfg c;
+	char l[64];
+	int i, n, len;
+
+	if (!ux_hd_info(&c)) {
+		bas_print("Off\n", 4);
+		return;
+	}
+	len = snprintf(l, sizeof(l), "%s %dx%d", bus[c.bus], c.cols, c.rows);
+	if (c.bus == UX_HD_I2C)
+		len += snprintf(l + len, sizeof(l) - len, " &H%02X", c.addr);
+	n = c.bus == UX_HD_GPIO ? 6 : c.pins[2] >= 0 ? 3 : 2;
+	for (i = 0; c.bus != UX_HD_I2C && i < n; i++)
+		len += snprintf(l + len, sizeof(l) - len, " %d", c.pins[i]);
+	if (c.map)
+		len += snprintf(l + len, sizeof(l) - len, " %s", c.map);
+	snprintf(l + len, sizeof(l) - len, "\n");
+	bas_print(l, strlen(l));
+}
+
+void hw_clcd_x(int func)
+{
+	static const char *const bus[] = { "I2C", "GPIO", "595", NULL };
+	struct ux_hd_cfg c;
+	char s[84], w[8], map[12];
+	uint8_t rows[8];
+	long v;
+	int n, i, np;
+
+	if (func)
+		bas_error(2);
+	if (bas_arg_end()) {
+		clcd_show();
+		return;
+	}
+	if (bas_arg_word(w, sizeof(w))) {
+		if (!strcmp(w, "CLS") && bas_arg_end())
+			hw_check(ux_hd_clear());
+		else if (!strcmp(w, "OFF") && bas_arg_end())
+			ux_hd_close();
+		else if (!strcmp(w, "LIGHT"))
+			hw_check(ux_hd_backlight(bas_arg_int() != 0));
+		else if (!strcmp(w, "CURSOR")) {
+			v = bas_arg_int();
+			n = clcd_int();
+			i = bas_arg_next() ? bas_arg_int() : 1;
+			hw_check(ux_hd_cursor(v, n, i));
+		} else if (!strcmp(w, "CHAR")) {
+			n = bas_arg_int();
+			for (i = 0; i < 8; i++) {
+				v = clcd_int();
+				if (v < 0 || v > 31)
+					bas_error(5);
+				rows[i] = v;
+			}
+			hw_check(ux_hd_glyph(n, rows));
+		} else
+			bas_error(2);
+		return;
+	}
+	n = bas_arg_str_or_int(s, sizeof(s), &v);
+	if (n < 0) {
+		/* CLCD x, y, text$: CP437's degree sign is the LCD's 0xDF */
+		i = clcd_int();
+		if (!bas_arg_next())
+			bas_error(2);
+		n = bas_arg_str(s, sizeof(s));
+		for (np = 0; np < n; np++)
+			if ((uint8_t)s[np] == 0xf8)
+				s[np] = (char)0xdf;
+		hw_check(ux_hd_print(v, i, s, n));
+		return;
+	}
+	/* set up */
+	s[n] = 0;
+	for (i = 0; bus[i] && strcasecmp(bus[i], s); i++)
+		;
+	if (!bus[i])
+		bas_error(5);
+	memset(&c, 0, sizeof(c));
+	c.bus = i;
+	c.pins[2] = -1;
+	c.cols = clcd_int();
+	c.rows = clcd_int();
+	np = c.bus == UX_HD_GPIO ? 6 : c.bus == UX_HD_595 ? 2 : 0;
+	for (i = 0; i < np; i++)
+		c.pins[i] = clcd_int();
+	if (bas_arg_next()) {
+		/* the I2C address or the latch, then the map */
+		if (c.bus == UX_HD_GPIO)
+			bas_error(2);
+		v = bas_arg_int();
+		if (c.bus == UX_HD_I2C)
+			c.addr = v;
+		else
+			c.pins[2] = v;
+		if (bas_arg_next()) {
+			n = bas_arg_str(map, sizeof(map) - 1);
+			map[n] = 0;
+			c.map = map;
+		}
+	}
+	hw_check(ux_hd_open(&c));
 }
 
 #if UX_HAVE_PWM

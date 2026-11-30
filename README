@@ -432,7 +432,8 @@ port, e.g. ebasic </dev/ttyUSB0 >/dev/ttyUSB0).
 
 The ESP32 and ESP8266 ports (port/esp32/, port/esp8266/, see their
 README) provide PIN, PINMODE, PULSE, COUNT, DHT (temperature and
-humidity sensors), ADC and WS2812 (LED chains) on the GPIOs, and
+humidity sensors), ADC, WS2812 (LED chains) and CLCD (character
+LCDs) on the GPIOs, and
 RESET; the ESP32 adds PWM
 and the I2C bus (I2C, I2CSCAN, I2CWRITE, I2CREAD$), which the Wio
 Terminal port (port/wio/) has too. The ESP32

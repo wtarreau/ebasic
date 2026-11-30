@@ -14,5 +14,7 @@
 #include "vt.c"
 /* the DS1307 / DS3231 driver of RTC (<espux>/drivers) */
 #include "rtc_ds.c"
+/* the HD44780 driver of CLCD */
+#include "hd44780.c"
 /* the hardware statements over espux (port/hw) */
 #include "hw_ux.c"

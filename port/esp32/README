@@ -133,6 +133,10 @@ Commands of this port
     WS2812 n, c [, c]...  a chain of WS2812 (NeoPixel) LEDs on GPIO
                     n, by the RMT: each c is &HRRGGBB for one LED or a
                     string of R, G, B bytes per LED, up to 300 LEDs
+    CLCD ...        a character LCD (HD44780, 1 to 4 lines of 8 to 40):
+                    CLCD "I2C", 16, 2 for a PCF8574 backpack on the I2C
+                    bus, or "GPIO" (6 pins) or "595" (shift register), then
+                    CLCD x, y, text$; see GUIDE.txt
     PWM n, f [, d]  a square wave of f Hz on GPIO n, high during d % of
                     the period (50 by default, decimals allowed: 7.5 at
                     50 Hz is a servo's 1.5 ms); PWM n, 0 stops it. Up to

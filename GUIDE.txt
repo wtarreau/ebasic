@@ -551,6 +551,8 @@ each board tells which pins are free:
                                 module, or written to it
     WS2812 n, c [, c]...        the colors of a chain of WS2812
                                 (NeoPixel) LEDs, &HRRGGBB each
+    CLCD "I2C", 16, 2           a character LCD (HD44780), then
+                                CLCD x, y, text$ writes on it
 
     10 PINMODE 0, UP: PINMODE 2, OUT
     20 PIN 2, 1 - PIN(0)             ' the LED follows the button
@@ -747,6 +749,36 @@ CIRCLE [STEP](x, y), r [, [color] [, [start] [, [end] [, aspect]]]]
         CIRCLE (160, 120), 50, 14
         CIRCLE (160, 120), 50, 12, 0, 3.14159         upper half
         CIRCLE (160, 120), 50, 10, , , .5             flat ellipse
+
+CLCD bus$, cols, rows [, ...] | x, y, text$ | word ...        port statement
+    Drives a character LCD of the HD44780 kind: 1, 2 or 4 lines of 8 to
+    40 characters, 80 at most (ESP32, ESP8266, Wio). It is set up once:
+      CLCD "I2C", cols, rows [, addr [, map$]]  a PCF8574 "I2C
+          backpack" (address &H27 by default, &H3F for a PCF8574A), on
+          the bus opened by I2C first
+      CLCD "GPIO", cols, rows, rs, e, d4, d5, d6, d7  wired in 4 bits,
+          R/W to the ground
+      CLCD "595", cols, rows, data, clock [, latch [, map$]]  through
+          a 74HC595 shift register; without latch, the 2-wire wiring
+          where E is data AND Q7 (a diode and a resistor)
+    then:
+      CLCD x, y, text$      writes text$ at column x of line y (from 0),
+                            cut at the end of the line
+      CLCD CLS              clears it
+      CLCD CURSOR x, y [, m]  the cursor there: 0 hidden, 1 underline
+                            (the default), 2 blinking block
+      CLCD LIGHT on         the backlight on (not 0) or off (backpacks)
+      CLCD CHAR n, r0, ..., r7  the glyph of CHR$(n), n from 0 to 7:
+                            8 rows of 5 pixels, 16 the leftmost
+      CLCD OFF              forgets it; CLCD alone shows how it is set
+    map$ tells which bit of the PCF8574 or 74HC595 goes to RS, R/W, E,
+    the backlight, D4, D5, D6 and D7, "-" for none: "01234567" for the
+    usual backpacks, "1-276543" for a 74HC595 with latch (Adafruit's),
+    "2--13456" for the 2-wire one. The degree sign of CHR$(248) is
+    shown as the LCD's. A 16x1 display is often wired as 8x2: set it
+    up as 8 columns and 2 lines, the right half being line 1.
+        I2C 21, 22: CLCD "I2C", 16, 2
+        CLCD 0, 0, "Temp " + STR$(T) + CHR$(248) + "C"
 
 CLEAR                                                          statement
     Erases all variables and arrays and closes the files. The program is
