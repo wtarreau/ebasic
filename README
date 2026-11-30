@@ -275,7 +275,9 @@ Functions
   system      TIMER (seconds since midnight when started, UTC on Unix;
               it does not wrap), FRE(x) (free bytes, FRE("")
               compacts the strings first), POS(x), CSRLIN, PEEK(addr),
-              ERR, ERL, EOF(f), LOF(f)
+              ERR, ERL, EOF(f), LOF(f), DATE$ ("MM-DD-YYYY"), TIME$
+              ("HH:MM:SS"): local time, "" on a board whose clock is
+              not set yet
   network     HTTPGET$(url$), HTTPPOST$(url$, data$), HTTPSTS (status of
               the last request), URLENC$(s$), URLDEC$(s$), JSONDEC$(doc$,
               path$), JSONENC$(s$); see Network
@@ -474,8 +476,9 @@ Differences from GW-BASIC
     ON TIMER also runs at the prompt; ON PIN and ON HTTPD are ebasic's.
   - No random access files (FIELD, GET, PUT, MKI$/CVI...), no CHAIN,
     COMMON, OPTION BASE, WIDTH, VARPTR, DEF SEG, USR, CALL, BLOAD, BSAVE,
-    DATE$, TIME$, ENVIRON, INP, OUT, WAIT. Ports can add what makes sense
-    on their hardware as extensions.
+    ENVIRON, INP, OUT, WAIT. Ports can add what makes sense on their
+    hardware as extensions. DATE$ and TIME$ can only be read, not
+    assigned: boards get the time from the network (or RTC).
   - Integers are 32-bit. Integer constants and operations overflow into
     floating point instead of raising "Overflow".
   - Double precision only exists when built with BAS_DOUBLE, which then

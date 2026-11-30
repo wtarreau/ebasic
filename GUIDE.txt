@@ -597,13 +597,13 @@ strings and large arrays modest leaves room for the program.
 
 Most GW-BASIC programs run unchanged. The main differences: integers are
 32-bit; there is no sound, no random access files (FIELD, GET, PUT), no
-CHAIN, COMMON, OPTION BASE, WIDTH, DATE$, TIME$, nor ON COM, ON PEN,
-ON STRIG traps (ON TIMER and ON KEY exist, ON TIMER also runs at the
-prompt); the
-graphics have a single screen mode, without VIEW, WINDOW, nor GET and PUT
-of images; programs are always saved as text; keywords must be separated
-from names. TIMER does not wrap at midnight, SLEEP accepts fractions of
-seconds. See README for the complete list.
+CHAIN, COMMON, OPTION BASE, WIDTH, nor ON COM, ON PEN, ON STRIG traps
+(ON TIMER and ON KEY exist, ON TIMER also runs at the prompt); DATE$
+and TIME$ cannot be assigned; the graphics have a single screen mode,
+without VIEW, WINDOW, nor GET and PUT of images; programs are always
+saved as text; keywords must be separated from names. TIMER does not
+wrap at midnight, SLEEP accepts fractions of seconds. See README for
+the complete list.
 
 
 Part II - Keyword reference
@@ -742,6 +742,12 @@ CSNG(x)                                                         function
 CSRLIN                                                          function
     Row of the cursor, from 1 at the top.
         R = CSRLIN: LOCATE R, 40: PRINT "|"
+
+DATE$                                                           function
+    Today's date as "MM-DD-YYYY", as in GW-BASIC, in local time (UTC
+    on boards); "" on a board whose clock is not set yet: it is set by
+    the network once WIFI CONNECT joined one, or by RTC. See TIME$.
+        PRINT "Today is "; DATE$
 
 DATA item [, item]...                                          statement
     Values for READ: numbers, or strings (quotes are needed when they
@@ -1356,6 +1362,11 @@ TAN(x)                                                          function
 
 THEN
     See IF.
+
+TIME$                                                           function
+    The time as "HH:MM:SS", 24-hour, in local time (UTC on boards); ""
+    while the clock is not set, as for DATE$.
+        IF LEFT$(TIME$, 5) = "07:30" THEN GOSUB 500
 
 TIMER                                                           function
     Seconds elapsed, with fractions: since midnight on computers, since

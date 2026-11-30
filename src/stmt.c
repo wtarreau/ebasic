@@ -902,6 +902,64 @@ static void x_version(int func)
 	out_str("ebasic " BAS_VERSION "\n");
 }
 
+/* DATE$ ("MM-DD-YYYY") and TIME$ ("HH:MM:SS") of the port's clock in
+ * local time, as in GW-BASIC; "" while the clock is not set
+ */
+static void date_time(int func, int date)
+{
+	long long t;
+	long z, era;
+	unsigned doe, yoe, doy, mp;
+	int v[3], i;
+	char b[10], *p = b;
+
+	if (!func)
+		err(E_SYNTAX);
+	t = port_time();
+	if (t < 0) {
+		bas_ret_str("", 0);
+		return;
+	}
+	z = t / 86400;
+	if (!date) {
+		v[0] = t % 86400 / 3600;
+		v[1] = t % 3600 / 60;
+		v[2] = t % 60;
+	} else {
+		/* days to y-m-d (Howard Hinnant's algorithm) */
+		z += 719468;
+		era = z / 146097;
+		doe = z - era * 146097;
+		yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+		doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+		mp = (5 * doy + 2) / 153;
+		v[1] = doy - (153 * mp + 2) / 5 + 1;
+		v[0] = mp < 10 ? mp + 3 : mp - 9;
+		v[2] = yoe + era * 400 + (v[0] <= 2);
+	}
+	for (i = 0; i < 3; i++) {
+		if (i)
+			*p++ = date ? '-' : ':';
+		if (date && i == 2) {
+			*p++ = '0' + v[i] / 1000 % 10;
+			*p++ = '0' + v[i] / 100 % 10;
+		}
+		*p++ = '0' + v[i] / 10 % 10;
+		*p++ = '0' + v[i] % 10;
+	}
+	bas_ret_str(b, p - b);
+}
+
+static void x_date(int func)
+{
+	date_time(func, 1);
+}
+
+static void x_time(int func)
+{
+	date_time(func, 0);
+}
+
 /* the directory named by the statement's argument, without final '/' */
 static void dir_arg(char *dir)
 {
@@ -984,6 +1042,7 @@ static const struct bas_ext core_ext[] = {
 	{ "TYPE", x_type }, { "COPY", x_copy }, { "CHDIR", x_chdir },
 	{ "MKDIR", x_mkdir }, { "RMDIR", x_rmdir },
 	{ "VERSION", x_version }, { "VERSION$", x_version },
+	{ "DATE$", x_date }, { "TIME$", x_time },
 #if BAS_XMODEM
 	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
 #endif

@@ -15,6 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <sys/time.h>
+#include <time.h>
 
 extern "C" {
 #include "basic.h"
@@ -43,6 +45,27 @@ extern "C" {
 #define SD_DIR    "/sd"
 
 /* ---- time ---- */
+
+/* DATE$, TIME$: the clock set by SNTP (or RTC), in the zone of TZ if
+ * something set it (UTC otherwise); not set before 2024
+ */
+long long port_time(void)
+{
+	struct timeval tv;
+	struct tm l, g;
+	time_t t;
+	long d;
+
+	gettimeofday(&tv, NULL);
+	t = tv.tv_sec;
+	if (t < 1704067200)
+		return -1;
+	/* newlib's tm has no tm_gmtoff: the difference of both */
+	localtime_r(&t, &l);
+	gmtime_r(&t, &g);
+	d = l.tm_year != g.tm_year ? (l.tm_year > g.tm_year ? 1 : -1) : l.tm_yday - g.tm_yday;
+	return (long long)t + d * 86400L + (l.tm_hour - g.tm_hour) * 3600L + (l.tm_min - g.tm_min) * 60L;
+}
 
 unsigned long port_ms(void)
 {

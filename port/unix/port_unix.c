@@ -30,6 +30,26 @@ unsigned long port_ms(void)
 	return now - start;
 }
 
+long long port_time(void)
+{
+	struct timespec ts;
+	long long t;
+
+	clock_gettime(CLOCK_REALTIME, &ts);
+	t = ts.tv_sec;
+#ifndef NOLIBC
+	{
+		/* the local zone of TZ; nolibc has none: UTC */
+		time_t tt = ts.tv_sec;
+		struct tm tm;
+
+		if (localtime_r(&tt, &tm))
+			t += tm.tm_gmtoff;
+	}
+#endif
+	return t;
+}
+
 void port_sleep_ms(unsigned long ms)
 {
 	struct timespec ts;

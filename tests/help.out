@@ -13,12 +13,12 @@ SYSTEM    TROFF     TRON      TYPE      VERSION   WEND      WHILE     WRITE
 XRECV     XSEND     YSEND
 Functions:
 ABS       ASC       ATN       CDBL      CHR$      CINT      COS       CSNG
-CSRLIN    EOF       ERL       ERR       EXP       FIX       FRE       HEX$
-HTTPGET$  HTTPPATH$ HTTPPOST$ HTTPQUERY$          HTTPSTS   INKEY$    INPUT$
-INSTR     INT       JSONDEC$  JSONENC$  LEFT$     LEN       LOF       LOG
-MID$      OCT$      PEEK      POINT     POS       RIGHT$    RND       SGN
-SIN       SPACE$    SQR       STR$      STRING$   TAN       TIMER     URLDEC$
-URLENC$   VAL       VERSION$
+CSRLIN    DATE$     EOF       ERL       ERR       EXP       FIX       FRE
+HEX$      HTTPGET$  HTTPPATH$ HTTPPOST$ HTTPQUERY$          HTTPSTS   INKEY$
+INPUT$    INSTR     INT       JSONDEC$  JSONENC$  LEFT$     LEN       LOF
+LOG       MID$      OCT$      PEEK      POINT     POS       RIGHT$    RND
+SGN       SIN       SPACE$    SQR       STR$      STRING$   TAN       TIME$
+TIMER     URLDEC$   URLENC$   VAL       VERSION$
 Others:
 AND       APPEND    AS        ELSE      EQV       FN        IMP       MOD
 NOT       OR        OUTPUT    SPC       STEP      TAB       THEN      TO
