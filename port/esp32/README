@@ -26,6 +26,28 @@ Without a board, Espressif's QEMU runs the ESP32 and ESP32-C3 builds:
     idf_tools.py install qemu-xtensa qemu-riscv32
     idf.py qemu monitor
 
+ESP32-S2 (USB console)
+----------------------
+
+The ESP32-S2 has no USB-serial chip nor the USB Serial/JTAG port of the
+C3/S3: boards like the Olimex ESP32-S2-DevKit-LiPo-USB wire its USB OTG
+port to the connector. The console is then a CDC-ACM serial port made
+by the ROM's driver (/dev/ttyACM0 on Linux), which sdkconfig.defaults.
+esp32s2 selects. Its build is kept apart from the ESP32 one:
+
+    tools/build-s2.sh               # in build-s2/, its own sdkconfig
+    esptool.py --chip esp32s2 -p /dev/ttyACM0 write_flash 0x0 \
+        build-s2/ebasic-s2-full.bin
+    picocom /dev/ttyACM0            # any speed
+
+The first time, the chip must be put in its bootloader by hand: hold
+BOOT (GPIO0) while pressing RESET; the port appears as /dev/ttyACM0.
+Afterwards ebasic's port resets it into the bootloader itself when
+esptool asks, like a USB-serial chip, and "tools/build-s2.sh flash"
+works too. The port disappears and comes back at each reset, so a
+terminal may have to be started again. The Olimex board has a WS2812
+LED on GPIO18: WS2812 18, &H002000 lights it green.
+
 ODROID-GO launcher
 ------------------
 
@@ -190,8 +212,9 @@ Configuration ("idf.py menuconfig", menu "ebasic")
   ----------------------  --------  ----------------------------------------
   memory                  32767     program, variables and strings (bytes)
   task stack              8192      stack of the interpreter task
-  console                 UART0     or the USB Serial/JTAG port of the
-                                    C3/S3/C6 (BAUDRATE has no effect there)
+  console                 UART0     or USB: the Serial/JTAG port of the
+                                    C3/S3/C6, CDC-ACM on the S2 (BAUDRATE
+                                    has no effect there)
   UART0 speed             115200
   font                    8x8       40x30 characters, or 8x16 (40x15)
   bits per pixel          8         256 colors (76.8 kB of RAM), or 4:
