@@ -98,6 +98,15 @@ config EBASIC_QEMU_ETH
 	  emulated Ethernet card (openeth) instead and waits for an address
 	  ("-nic user,model=open_eth" on QEMU's command line).
 
+config EBASIC_TZ
+	string "Time zone"
+	default ""
+	help
+	  The zone of DATE$ and TIME$ at startup, as a POSIX TZ rule, e.g.
+	  "CET-1CEST,M3.5.0,M10.5.0/3" for central Europe or
+	  "EST5EDT,M3.2.0,M11.1.0" for the US east coast; ENVIRON "TZ=..."
+	  changes it. Empty: UTC.
+
 config EBASIC_NTP_SERVER
 	string "Time server"
 	default "pool.ntp.org"

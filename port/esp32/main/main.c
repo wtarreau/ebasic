@@ -184,6 +184,10 @@ static void basic_task(void *arg)
 
 void app_main(void)
 {
+#ifdef CONFIG_EBASIC_TZ
+	if (*CONFIG_EBASIC_TZ)
+		port_setenv("TZ", CONFIG_EBASIC_TZ);
+#endif
 #if !CONFIG_IDF_TARGET_ESP8266 && !CONFIG_FREERTOS_UNICORE
 	/* on the second core, away from Wi-Fi, lwIP and Bluetooth (core 0):
 	 * their packets and beacons would otherwise take the program's time

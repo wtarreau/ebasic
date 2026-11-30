@@ -813,11 +813,12 @@ CSRLIN                                                          function
 DATE$                                                           function
 DATE$ = date$                                                  statement
     Today's date as "MM-DD-YYYY", as in GW-BASIC, in local time (UTC
-    on boards). A board counts from 01-01-1970 at startup until its
-    clock is set by the network (WIFI CONNECT, then NTP), by RTC, or by
-    assigning DATE$ and TIME$. DATE$ = "MM-DD-YYYY" (or MM-DD-YY, or
-    with '/') changes the date; years 00 to 79 are 2000 to 2079. On a
-    computer it only changes ebasic's clock. See TIME$.
+    on boards until ENVIRON "TZ=..." sets their zone). A board counts
+    from 01-01-1970 at startup until its clock is set by the network
+    (WIFI CONNECT, then NTP), by RTC, or by assigning DATE$ and TIME$.
+    DATE$ = "MM-DD-YYYY" (or MM-DD-YY, or with '/') changes the date;
+    years 00 to 79 are 2000 to 2079. On a computer it only changes
+    ebasic's clock. See TIME$.
         PRINT "Today is "; DATE$
         DATE$ = "12-25-2026"
 
@@ -882,6 +883,21 @@ ELSE
 END                                                            statement
     Ends the program. Optional on the last line.
         999 END
+
+ENVIRON "name=value"                                           statement
+ENVIRON$(name$)                                                 function
+    ENVIRON sets a variable of the environment, as in GW-BASIC ("name="
+    removes it); ENVIRON$ returns one, "" when not set. TZ gives the
+    time zone of DATE$ and TIME$ as a POSIX rule: the zone's name, its
+    offset WEST of UTC (so -1 is one hour east), then the name of the
+    summer time and when it starts and ends (month, week, day, and the
+    hour if not 2:00). On a board, put it in the "autorun" program (the
+    ESP32 also has a default zone in its configuration). Not on nolibc
+    builds, which only read the environment.
+        ENVIRON "TZ=CET-1CEST,M3.5.0,M10.5.0/3"     ' central Europe
+        ENVIRON "TZ=GMT0BST,M3.5.0/1,M10.5.0"       ' UK
+        ENVIRON "TZ=EST5EDT,M3.2.0,M11.1.0"         ' US east coast
+        PRINT ENVIRON$("TZ")
 
 EOF(n)                                                          function
     True (-1) when file #n has no more data to read.
@@ -1529,7 +1545,8 @@ THEN
 
 TIME$                                                           function
 TIME$ = time$                                                  statement
-    The time as "HH:MM:SS", 24-hour, in local time (UTC on boards).
+    The time as "HH:MM:SS", 24-hour, in local time (UTC on boards
+    without TZ, see ENVIRON).
     TIME$ = "HH[:MM[:SS]]" changes it. See DATE$.
         IF LEFT$(TIME$, 5) = "07:30" THEN GOSUB 500
         TIME$ = "18:30"

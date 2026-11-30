@@ -233,6 +233,10 @@ Configuration ("idf.py menuconfig", menu "ebasic")
                                     openeth card instead of Wi-Fi
   time server             pool.ntp.org  sets the clock once connected
                                     (file dates); empty: never
+  time zone               (UTC)     of DATE$ and TIME$ at startup, a
+                                    POSIX TZ rule such as
+                                    CET-1CEST,M3.5.0,M10.5.0/3; ENVIRON
+                                    "TZ=..." changes it
 
 The board's devices are in espux's menu, "espux board", shared with
 esp32shell (the display options only appear once a display is chosen

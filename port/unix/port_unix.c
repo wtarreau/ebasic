@@ -66,6 +66,26 @@ int port_set_time(long long t)
 	return 0;
 }
 
+/* nolibc can read the environment, not change it */
+int port_setenv(const char *name, const char *val)
+{
+#ifdef NOLIBC
+	(void)name, (void)val;
+	return -1;
+#else
+	int r = val && *val ? setenv(name, val, 1) : unsetenv(name);
+
+	if (!strcmp(name, "TZ"))
+		tzset();
+	return r ? -1 : 0;
+#endif
+}
+
+const char *port_getenv(const char *name)
+{
+	return getenv(name);
+}
+
 void port_sleep_ms(unsigned long ms)
 {
 	struct timespec ts;

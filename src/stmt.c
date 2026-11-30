@@ -902,6 +902,30 @@ static void x_version(int func)
 	out_str("ebasic " BAS_VERSION "\n");
 }
 
+/* ENVIRON "NAME=value" sets a variable of the environment ("NAME="
+ * removes it), as in GW-BASIC; TZ gives the time zone of DATE$ and
+ * TIME$. ENVIRON$("NAME") returns it, "" when not set.
+ */
+static void x_environ(int func)
+{
+	char s[256], *eq;
+	const char *v;
+
+	if (bas_arg_str(s, sizeof(s)) <= 0)
+		err(E_FUNC);
+	if (func) {
+		v = port_getenv(s);
+		bas_ret_str(v ? v : "", v ? strlen(v) : 0);
+		return;
+	}
+	eq = strchr(s, '=');
+	if (!eq || eq == s)
+		err(E_FUNC);
+	*eq++ = 0;
+	if (port_setenv(s, eq) < 0)
+		err(E_FUNC);
+}
+
 /* days since 1970-01-01 of a date, and back (Howard Hinnant's
  * algorithms)
  */
@@ -1115,6 +1139,7 @@ static const struct bas_ext core_ext[] = {
 	{ "MKDIR", x_mkdir }, { "RMDIR", x_rmdir },
 	{ "VERSION", x_version }, { "VERSION$", x_version },
 	{ "DATE$", x_date }, { "TIME$", x_time },
+	{ "ENVIRON", x_environ }, { "ENVIRON$", x_environ },
 #if BAS_XMODEM
 	{ "XRECV", x_xrecv }, { "XSEND", x_xsend }, { "YSEND", x_ysend },
 #endif

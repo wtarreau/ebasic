@@ -76,6 +76,20 @@ int port_set_time(long long t)
 	return settimeofday(&tv, NULL) ? -1 : 0;
 }
 
+int port_setenv(const char *name, const char *val)
+{
+	int r = val && *val ? setenv(name, val, 1) : unsetenv(name);
+
+	if (!strcmp(name, "TZ"))
+		tzset();
+	return r ? -1 : 0;
+}
+
+const char *port_getenv(const char *name)
+{
+	return getenv(name);
+}
+
 unsigned long port_ms(void)
 {
 	return ux_ms();

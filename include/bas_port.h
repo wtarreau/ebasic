@@ -60,6 +60,14 @@ void port_yield(void);                    /* feed watchdogs, let other tasks run
 long long port_time(void);
 int port_set_time(long long t);
 
+/* ENVIRON and ENVIRON$: the process' environment, TZ giving the zone of
+ * port_time() as a POSIX rule ("CET-1CEST,M3.5.0,M10.5.0/3"); val NULL
+ * or "" removes name; < 0 if it cannot be set. port_getenv() returns
+ * NULL when name is not set.
+ */
+int port_setenv(const char *name, const char *val);
+const char *port_getenv(const char *name);
+
 /* ON PIN: the edges of pin n watched (edge 0 falling, 1 rising, 2 both),
  * 0, or < 0 if the pin cannot be; port_pin_edge() is 1 if one came since
  * it was last asked (latched: a short pulse is not missed), and forgets

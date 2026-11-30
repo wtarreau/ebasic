@@ -151,6 +151,8 @@ Commands
                         device ("SD:", "FLASH:"); alone, shows it
   MKDIR "d", RMDIR "d"  creates, removes (if empty) a directory
   VERSION, VERSION$     shows, returns the version of the interpreter
+  ENVIRON "n=v", ENVIRON$(n)  sets, returns a variable of the
+                        environment; TZ is the zone of DATE$ and TIME$
   COPY "f", "g"         copies a file, also across devices; into a
                         device or directory ("SD:", "dir/") by name
   NAME "old" AS "new"   renames a file
@@ -477,7 +479,7 @@ Differences from GW-BASIC
     ON TIMER also runs at the prompt; ON PIN and ON HTTPD are ebasic's.
   - No random access files (FIELD, GET, PUT, MKI$/CVI...), no CHAIN,
     COMMON, OPTION BASE, WIDTH, VARPTR, DEF SEG, USR, CALL, BLOAD, BSAVE,
-    ENVIRON, INP, OUT, WAIT. Ports can add what makes sense on their
+    INP, OUT, WAIT. Ports can add what makes sense on their
     hardware as extensions. Boards get the time from the network
     (NTP) or an RTC module, or DATE$ and TIME$ assigned.
   - Integers are 32-bit. Integer constants and operations overflow into
