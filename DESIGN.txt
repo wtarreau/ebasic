@@ -353,11 +353,80 @@ screen editor (~2.7 kB), PRINT USING (1.4 kB) and the error messages
 
   - Line numbers are searched linearly; a small cache of GOTO targets
     would speed up big programs if needed.
-  - No random access files, no CHAIN, no DATE$/TIME$ (ports may add
-    them as extensions).
+  - No random access files, no CHAIN.
   - Box drawing characters are "ambiguous width" in Unicode: terminals
     set up for CJK locales draw them on two columns, which breaks the
     layout. Characters missing from CP437 (e.g. the euro sign) become '?'.
-  - Possible extensions: ESP8266/ESP32 ports (UART and telnet consoles,
-    LittleFS, GPIO/ADC/Wi-Fi extensions), an autorun program, more
-    keys in the editor (word moves).
+  - More keys in the editor (word moves).
+
+
+14. espux and esp32shell
+------------------------
+
+The board ports share espux (../espux) with esp32shell: every driver
+(GPIO, PWM, I2C, RTC, WS2812, display, buttons, Bluetooth keyboard,
+Wi-Fi, SNTP, sockets, file systems, consoles) lives there, and the
+ports only turn BASIC's arguments into ux_* calls and messages. A
+review of both applications (2026-11-30) found no raw driver code left
+in both; the ESP32 port of ebasic still bypassed a few espux functions
+(timing, RESET, PEEK/POKE, the "clock set" test), now fixed. What
+remains, to move to espux when the occasion comes:
+
+  - ebasic's ESP32 file functions use POSIX calls where esp32shell and
+    the Wio port use espux_fs.h; with it the ESP32 and Wio ports could
+    share one file (bad_name() and map_name() exist twice).
+  - MEM calls heap_caps directly: ux_heap_info() has no DMA pool (an
+    extra pool would be counted twice by esp32shell's "free").
+  - Duplicated in both applications: the console setup and its Kconfig
+    options (UART/USB, speed) with the reservation of the UART pins;
+    the network bring-up and its NTP_SERVER / QEMU_ETH options; the
+    Bluetooth keyboard layout option; loading and saving the clock from
+    the RTC module (could be ux_rtc_load() / ux_rtc_save()); the I2C
+    scan loop; the RGB to GRB order of WS2812 (ux_ws2812() takes the
+    chain's G, R, B order); allocating from PSRAM or DMA memory.
+  - The local time offset (localtime_r minus gmtime_r, newlib's tm
+    having no tm_gmtoff) is written twice in ebasic (ESP32 and Wio).
+  - Build tools: two ODROID-GO .fw packers (ebasic's Python one,
+    esp32shell's mkfw), identical merge_image.py, partitions.csv and
+    build-s2.sh, the Wio/RP2040 shims listing espux's sources one by
+    one (an Arduino library or one unity file would do), overlapping
+    sdkconfig.defaults.
+
+Left in the applications on purpose: the argument parsing and messages
+of each command, the naming of the storage (FLASH:/SD:/RAM: here, a
+mount table there), the sorted directory listings, the button to key
+mapping.
+
+SHELL with esp32shell built in (studied, not done). On DOS, SHELL
+started COMMAND.COM and SHELL "cmd" ran one command. On a large board
+(ESP32 with 4 MB of flash or more) the same can be had by linking
+esp32shell's core: it is a library without main(), which runs on any
+console given as a stream (esh_new(stream), then esh_repl() until
+"exit", or esh_run(ctx, text, len) for one command line):
+
+  - SHELL wraps the current console (UART, display or telnet client of
+    LISTEN) as a stream and runs esh_repl() on it: nothing is started
+    or taken over, a telnet session gets the shell in its own session.
+  - SHELL "cmd" runs one line, its output going where BASIC's text
+    goes; SHELL$("cmd") could return the output as a string, and the
+    exit status could go to a variable.
+  - One shell context is kept, so variables and the current directory
+    survive from one SHELL to the next.
+  - Both drive the hardware through espux, so "wifi connect" or "i2c
+    pins" in the shell is the state BASIC then sees.
+  - Cost: about 110 kB of code (esp32shell's own; ESP-IDF, lwIP and
+    espux are already there), a few kB of heap per shell, a larger
+    stack for the interpreter task (CONFIG_EBASIC_STACK), as the shell
+    runs in it.
+
+What it needs: esp32shell's exported symbols prefixed (done: esh_*,
+esh_port_*, ESH_*), since both applications had port_ms(), port_time()
+(UTC there, local time here), port_fs_*... with different meanings;
+the setup of esp32shell's ESP32 port (mounts, console, Wi-Fi) split
+from the services the shell calls, so that ebasic keeps the setup; the
+same mount points (the SD card is /sd here, /sdcard there); a stream
+adapter over ebasic's console with ^C on both sides; esp32shell's
+background services (every/at jobs, telnet server, mqtt) off at first;
+an option CONFIG_EBASIC_ESH taking esp32shell's component from the
+sibling checkout, as espux is found. On Unix, SHELL keeps running
+/bin/sh.
