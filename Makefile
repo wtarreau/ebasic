@@ -4,9 +4,10 @@ CFLAGS   ?= -O2 -g -Wall -Wextra
 CPPFLAGS += -Iinclude
 LDFLAGS  ?=
 
-# the core is a single compilation unit including the other src/*.c files
-CORE_SRC = src/basic.c
-CORE_DEP = $(wildcard src/*.c src/*.h include/*.h)
+# the core is a single compilation unit: every file of core/ is included
+# by basic.c: every file of core/ is always built
+CORE_SRC = core/basic.c
+CORE_DEP = $(wildcard core/*.c core/*.h include/*.h)
 UNIX_SRC = $(ESPUX_SRC) port/unix/port_unix.c port/unix/ext_unix.c port/unix/png.c port/unix/main.c \
            port/lcd/lcdcon.c
 
@@ -41,7 +42,7 @@ all: ebasic
 ebasic: $(OBJ)
 	$(CC) $(LDFLAGS) -o $@ $(OBJ)
 
-src/basic.o: $(CORE_DEP) $(VERSION_H)
+core/basic.o: $(CORE_DEP) $(VERSION_H)
 
 $(VERSION_H): FORCE
 	@mkdir -p .version

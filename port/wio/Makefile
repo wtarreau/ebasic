@@ -23,7 +23,7 @@ BUILD   ?= build
 TOP     := $(abspath ../..)
 ESPUX   ?= $(abspath $(TOP)/../espux)   # the lib and the board's drivers
 VERDIR  := $(abspath .version)
-DEFS    := -I$(TOP)/include -I$(TOP)/src -I$(TOP)/port/lcd -I$(TOP)/port/hw \
+DEFS    := -I$(TOP)/include -I$(TOP)/core -I$(TOP)/port/lcd -I$(TOP)/port/hw \
            -I$(strip $(ESPUX))/include -I$(strip $(ESPUX))/lib -I$(strip $(ESPUX))/drivers \
            -I$(strip $(ESPUX))/platform/wio -I$(VERDIR) -DBAS_VERSION_H \
            -DBAS_GRAPHICS=1 -DBAS_GFX_BPP=$(strip $(BPP)) -DBAS_ROWS=30 \

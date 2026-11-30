@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-set(srcs "main.c" "port_esp32.c" "ext_esp32.c" "../../hw/hw_ux.c" "../../../src/basic.c")
+set(srcs "main.c" "port_esp32.c" "ext_esp32.c" "../../hw/hw_ux.c" "../../../core/basic.c")
 set(incs "." "../../../include" "../../hw")
 # names without device are on the internal flash, "FLASH:"
 set(defs "BAS_HOME=\"FLASH:\"")

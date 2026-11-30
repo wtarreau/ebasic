@@ -522,7 +522,8 @@ Layout
     include/basic.h       public API (interpreter, extensions)
     include/bas_port.h    what a port must provide
     include/bas_config.h  configuration
-    src/                  the core, built through src/basic.c
+    core/                 the core: one compilation unit, basic.c
+                          includes every file of it
     port/unix/            Unix port: console stream, TCP, files,
                           example extensions
     port/esp32/           ESP-IDF port: UART and USB consoles, LittleFS

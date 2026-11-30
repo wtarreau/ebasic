@@ -30,16 +30,16 @@ interface. This file explains *why* things are the way they are.
   include/basic.h       public API (interpreter, extensions)
   include/bas_port.h    what a port must provide
   include/bas_config.h  limits and feature switches
-  src/basic.c           the only compilation unit: includes the others
-  src/bas_priv.h        state, tokens, error numbers, prototypes
-  src/num.c             number parsing/formatting, math functions
-  src/mem.c             arena: program lines, variables, arrays, strings
-  src/tok.c             keyword table, crunching, listing
-  src/con.c             console output, keys, the screen editor
-  src/eval.c            expressions, functions, extension calls
-  src/file.c            program files and sequential files
-  src/gfx.c             graphics statements (BAS_GRAPHICS)
-  src/stmt.c            statements, run loop, errors, direct mode
+  core/basic.c           the only compilation unit: includes the others
+  core/bas_priv.h        state, tokens, error numbers, prototypes
+  core/num.c             number parsing/formatting, math functions
+  core/mem.c             arena: program lines, variables, arrays, strings
+  core/tok.c             keyword table, crunching, listing
+  core/con.c             console output, keys, the screen editor
+  core/eval.c            expressions, functions, extension calls
+  core/file.c            program files and sequential files
+  core/gfx.c             graphics statements (BAS_GRAPHICS)
+  core/stmt.c            statements, run loop, errors, direct mode
   port/unix/            Unix port (glibc or nolibc), telnet console,
                         example extensions
   port/lcd/             VT100 subset drawn on the framebuffer: the

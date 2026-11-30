@@ -216,7 +216,7 @@ Files of the port
     ebasic/port_wio.cpp  time, console streams, the framebuffer sent to
                          the LCD, the buttons' keys, BASIC's names of
                          the files, PEEK/POKE, extensions, startup
-    ebasic/core.c        includes the interpreter (src/basic.c)
+    ebasic/core.c        includes the interpreter (core/basic.c)
     ebasic/lcd.c         includes the LCD console of ../lcd
     ebasic/espux.c       includes espux's portable lib (fonts, graphics,
                          terminal, URL, JSON, HTTP) and ../hw/hw_ux.c
