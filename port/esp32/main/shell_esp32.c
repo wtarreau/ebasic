@@ -85,7 +85,7 @@ static int s_ctl(struct esh_stream *s, int op, long *val)
 	return -1;
 }
 
-static struct esh_stream stream = { s_getch, s_write, NULL, ESH_STREAM_TTY, NULL, s_ctl };
+static struct esh_stream stream = { s_getch, s_write, NULL, ESH_STREAM_TTY, NULL, s_ctl, NULL };
 
 /* ---- what the shell sees ---- */
 
