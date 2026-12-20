@@ -5,7 +5,7 @@
  * Wio Terminal's (make NET=1, the sockets of its RTL8720DN): TCP for the
  * core's LISTEN and HTTP statements, and the Wi-Fi station:
  *
- *   WIFI                         shows the network and the address
+ *   WIFI                         shows the network, the address, the MAC
  *   WIFI CONNECT [ssid$ [, key$]]  joins a network (alone: the saved one)
  *   WIFI OFF                     leaves it (it stays saved)
  *   WIFI SCAN                    lists the networks around
@@ -191,6 +191,7 @@ static void w_status(void)
 {
 	struct ux_wifi_info i;
 	char ip[16], l[96];
+	unsigned char m[6];
 	uint32_t a = ux_net_ip(0);
 
 #if NET_QEMU_ETH
@@ -200,24 +201,26 @@ static void w_status(void)
 	if (ux_wifi_info(&i) != UX_OK)
 		i.on = 0;
 #endif
-	if (!i.on) {
-		out("Off\n");
-		return;
-	}
 	ux_ip_str(ip, a);
-	if (a && i.connected) {
-		snprintf(l, sizeof(l), "Connected to %.32s, channel %d, %d dBm, address %s\n",
+	if (!i.on)
+		snprintf(l, sizeof(l), "Off");
+	else if (a && i.connected)
+		snprintf(l, sizeof(l), "Connected to %.32s, channel %d, %d dBm, address %s",
 		         i.ssid, i.channel, i.rssi, ip);
+	else if (a)
+		snprintf(l, sizeof(l), "Connected, address %s", ip);
+	else
+		snprintf(l, sizeof(l), "Joining %.32s", i.ssid);
+	out(l);
+	/* the board's MAC address, also when off: to tell it on the network
+	 * (the Wio knows it once Wi-Fi started)
+	 */
+	if (ux_wifi_mac(m) == UX_OK) {
+		snprintf(l, sizeof(l), ", MAC %02x:%02x:%02x:%02x:%02x:%02x",
+		         m[0], m[1], m[2], m[3], m[4], m[5]);
 		out(l);
-	} else if (a) {
-		out("Connected, address ");
-		out(ip);
-		out("\n");
-	} else {
-		out("Joining ");
-		out(i.ssid);
-		out("\n");
 	}
+	out("\n");
 }
 
 static void w_scan(void)

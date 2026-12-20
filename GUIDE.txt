@@ -1658,10 +1658,11 @@ WEND, WHILE condition ... WEND                                 statement
 WIFI [CONNECT [ssid$ [, key$]] | OFF | SCAN]              port statement
     The Wi-Fi network (ESP32, Wio): WIFI CONNECT joins a network (no key
     for an open one) and remembers it, WIFI CONNECT alone joins the
-    remembered one again; WIFI shows the network and the address, WIFI
-    SCAN lists the networks around, WIFI OFF leaves. Then LISTEN, the
-    HTTP keywords and NTP work. The comma between the name and the key
-    is needed.
+    remembered one again; WIFI shows the network, the address and the
+    board's MAC address (also when off, to tell the board on the
+    network; on the Wio once Wi-Fi started), WIFI SCAN lists the
+    networks around, WIFI OFF leaves. Then LISTEN, the HTTP keywords
+    and NTP work. The comma between the name and the key is needed.
         WIFI CONNECT "home", "secret key"
 
 WIFI$                                                      port function
