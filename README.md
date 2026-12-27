@@ -1,5 +1,12 @@
-ebasic - a small GW-BASIC-like interpreter for small systems
-============================================================
+# ebasic
+
+**A small GW-BASIC-like interpreter for small systems.**
+
+[Quick start](#building-and-testing-unix-port) · [User guide](doc/GUIDE.txt) · [Examples](examples/) · [Ports](#embedded-ports) · [License](LICENSE)
+
+|||
+|---|---|
+| ![](assets/basic-dht.jpg) | ![](assets/basic-kbd.jpg) |
 
 ebasic brings back the BASICA/GW-BASIC experience, with optional
 graphics but without sound, to 32-bit microcontrollers (ESP8266/ESP32,
@@ -27,10 +34,9 @@ one-byte tokens, a single memory arena for the program, variables and
 strings with a compacting garbage collector, and its own number
 formatting and math functions so that neither printf nor the libm are
 needed. The whole interpreter with the screen editor is about 24 kB of
-code on Cortex-M3 (see PORTING.txt).
+code on Cortex-M3 (see doc/PORTING.txt).
 
-Building and testing (Unix port)
---------------------------------
+## Building and testing (Unix port)
 
     make            # builds ./ebasic
     make test       # test programs, direct mode sessions and pty tests
@@ -58,8 +64,7 @@ does, see Network); the program is kept across connections, SYSTEM
 quits. The Unix port resolves host names, except the nolibc build which
 only takes numeric addresses and "localhost".
 
-The screen editor
------------------
+## The screen editor
 
 On an interactive terminal the whole screen can be edited, as with
 GW-BASIC. Enter takes the logical line under the cursor, which may span
@@ -70,20 +75,20 @@ executed. After Enter the cursor moves to the next row, so that several
 listed lines can be modified in a row. Changing the number of a listed
 line copies it.
 
-  key              effect
-  ---------------  ---------------------------------------------------
-  arrows, ^B ^F    move the cursor anywhere
-  Home, ^A         start of the logical line
-  End              after the last character of the logical line
-  Ins              toggles insert mode (overwrite by default)
-  Del, ^D          deletes the character under the cursor
-  Backspace        deletes the character on the left
-  Esc, ^U          clears the logical line
-  ^E, ^K           clears the end of the logical line
-  Tab              moves to the next multiple of 8 columns
-  ^L               redraws the screen
-  ^C               cancels the line, stops a running program, leaves AUTO
-  Enter            takes the logical line under the cursor
+| Key | Effect |
+| --- | --- |
+| Arrows, `^B`, `^F` | Move the cursor anywhere. |
+| Home, `^A` | Start of the logical line. |
+| End | After the last character of the logical line. |
+| Ins | Toggle insert mode (overwrite by default). |
+| Del, `^D` | Delete the character under the cursor. |
+| Backspace | Delete the character on the left. |
+| Esc, `^U` | Clear the logical line. |
+| `^E`, `^K` | Clear the end of the logical line. |
+| Tab | Move to the next multiple of 8 columns. |
+| `^L` | Redraw the screen. |
+| `^C` | Cancel the line, stop a running program, or leave AUTO. |
+| Enter | Take the logical line under the cursor. |
 
 Esc must not be immediately followed by another key, since terminals send
 escape sequences for function keys; ^U does the same without delay.
@@ -103,8 +108,7 @@ which are passed to the terminal without disturbing the editor. On
 non-interactive input (pipes, files), lines are simply read one by one
 without echo.
 
-Character set
-~~~~~~~~~~~~~
+### Character set
 
 As in GW-BASIC, every character is one byte of the PC's code page 437:
 accented letters, box drawing (CHR$(201) is a corner), blocks (CHR$(219)),
@@ -117,70 +121,65 @@ column, so the screen editor always knows what the terminal shows.
 The terminal does not need to be a PC: the console translates to and from
 its character set, detected at startup (before the screen is cleared):
 
-  set       terminal                      effect
-  --------  ----------------------------  -------------------------------
-  UTF8      most current terminals        all CP437 characters shown and
-                                          typed through UTF-8
-  LATIN1    ISO-8859-1 terminals          accented letters, box lines
-                                          as - | +, '?' for the others
-  CP437     PC-like terminals (SyncTERM,  bytes sent as they are
-            PuTTY in CP437, the Linux
-            console with its PC font)
+| Set | Terminal | Effect |
+| --- | --- | --- |
+| `UTF8` | Most current terminals | Show all CP437 characters and type them through UTF-8. |
+| `LATIN1` | ISO-8859-1 terminals | Show accented letters and box lines as `-`, `\|`, `+`; use `?` for the others. |
+| `CP437` | PC-like terminals (SyncTERM, PuTTY in CP437, or the Linux console with its PC font) | Send bytes as they are. |
 
 CHARSET shows or changes it. Characters which have no CP437 equivalent,
 typed or printed by a SHELL command, become CHR$(255), shown as '?'.
 
-Commands
---------
+## Commands
 
-  RUN [n | "file"]      clears the variables and runs from the start or
-                        line n, or loads and runs a file
-  LIST [a][-[b]]        lists the program or a range of lines
-  NEW                   erases the program
-  CONT                  continues after STOP or ^C
-  CLEAR                 clears the variables and closes the files
-  LOAD "f"[,R][,U]      loads a program (",R" runs it)
-  SAVE "f"[,U]          saves the program as text
-  MERGE "f"[,U]         adds the lines of a file to the program
-  FILES ["pattern"]     lists the files ('*' and '?' wildcards) and
-                        directories (shown with a trailing '/'); FILES
-                        "dir" lists a directory, FILES "dir/*.bas" too
-  KILL "f"              deletes a file
-  TYPE "f"              shows a text file (UTF-8 converted)
-  CHDIR ["dir"]         changes the current directory, also to another
-                        device ("SD:", "FLASH:"); alone, shows it
-  MKDIR "d", RMDIR "d"  creates, removes (if empty) a directory
-  VERSION, VERSION$     shows, returns the version of the interpreter
-  ENVIRON "n=v", ENVIRON$(n)  sets, returns a variable of the
-                        environment; TZ is the zone of DATE$ and TIME$
-  COPY "f", "g"         copies a file, also across devices; into a
-                        device or directory ("SD:", "dir/") by name
-  NAME "old" AS "new"   renames a file
-  XRECV ["f"|"dir/"]    receives a file with XMODEM or YMODEM on the
-                        serial line, without a name: YMODEM's own
-  XSEND "f", YSEND "f"  sends a file with XMODEM, or YMODEM (name and
-                        size included); see GUIDE.txt, "Files"
-  LISTEN port[,"pw"]    the console goes to the next telnet client;
-                        LISTEN alone shows it, LISTEN OFF stops (Network)
-  ON HTTPD(port[,#n]) GOSUB l  calls l for each HTTP request (Network)
-  HTTPD ON|OFF|STOP     its requests served, ignored, held; in the
-                        handler HTTPD status[,type$] before printing
-  HTTPRECV url$[,"f"]   downloads a file (default name: the URL's)
-  HTTPSEND url$, "f"    uploads a file (PUT)
-  DELETE [a][-[b]]      deletes a range of lines
-  RENUM [n][,[o][,i]]   renumbers from line o (default 0) on as n, n+i...
-                        (default 10, 10), updating GOTO, GOSUB, THEN,
-                        ELSE, RESTORE, RESUME and RUN references
-  AUTO [n][,i]          proposes line numbers
-  EDIT n                shows a line for editing
-  TRON, TROFF           traces line numbers while running
-  SYSTEM                leaves the interpreter (returns to the port)
-  HELP                  lists the statements, functions, other keywords
-                        and the port's extensions
-  BAUDRATE [speed]      shows or changes the speed of a serial console
-                        (Illegal function call if the port cannot)
-  CHARSET ["set"]       shows or changes the terminal's character set:
-                        "UTF8", "LATIN1" or "CP437" (see below)
+    RUN [n | "file"]      clears the variables and runs from the start or
+                          line n, or loads and runs a file
+    LIST [a][-[b]]        lists the program or a range of lines
+    NEW                   erases the program
+    CONT                  continues after STOP or ^C
+    CLEAR                 clears the variables and closes the files
+    LOAD "f"[,R][,U]      loads a program (",R" runs it)
+    SAVE "f"[,U]          saves the program as text
+    MERGE "f"[,U]         adds the lines of a file to the program
+    FILES ["pattern"]     lists the files ('*' and '?' wildcards) and
+                          directories (shown with a trailing '/'); FILES
+                          "dir" lists a directory, FILES "dir/*.bas" too
+    KILL "f"              deletes a file
+    TYPE "f"              shows a text file (UTF-8 converted)
+    CHDIR ["dir"]         changes the current directory, also to another
+                          device ("SD:", "FLASH:"); alone, shows it
+    MKDIR "d", RMDIR "d"  creates, removes (if empty) a directory
+    VERSION, VERSION$     shows, returns the version of the interpreter
+    ENVIRON "n=v", ENVIRON$(n)  sets, returns a variable of the
+                          environment; TZ is the zone of DATE$ and TIME$
+    COPY "f", "g"         copies a file, also across devices; into a
+                          device or directory ("SD:", "dir/") by name
+    NAME "old" AS "new"   renames a file
+    XRECV ["f"|"dir/"]    receives a file with XMODEM or YMODEM on the
+                          serial line, without a name: YMODEM's own
+    XSEND "f", YSEND "f"  sends a file with XMODEM, or YMODEM (name and
+                          size included); see doc/GUIDE.txt, "Files"
+    LISTEN port[,"pw"]    the console goes to the next telnet client;
+                          LISTEN alone shows it, LISTEN OFF stops (Network)
+    ON HTTPD(port[,#n]) GOSUB l  calls l for each HTTP request (Network)
+    HTTPD ON|OFF|STOP     its requests served, ignored, held; in the
+                          handler HTTPD status[,type$] before printing
+    HTTPRECV url$[,"f"]   downloads a file (default name: the URL's)
+    HTTPSEND url$, "f"    uploads a file (PUT)
+    DELETE [a][-[b]]      deletes a range of lines
+    RENUM [n][,[o][,i]]   renumbers from line o (default 0) on as n, n+i...
+                          (default 10, 10), updating GOTO, GOSUB, THEN,
+                          ELSE, RESTORE, RESUME and RUN references
+    AUTO [n][,i]          proposes line numbers
+    EDIT n                shows a line for editing
+    TRON, TROFF           traces line numbers while running
+    SYSTEM                leaves the interpreter (returns to the port)
+    HELP                  lists the statements, functions, other keywords
+                          and the port's extensions
+    BAUDRATE [speed]      shows or changes the speed of a serial console
+                          (Illegal function call if the port cannot)
+    CHARSET ["set"]       shows or changes the terminal's character set:
+                          "UTF8", "LATIN1" or "CP437" (see below)
 
 Programs are stored in CP437, like GW-BASIC's, so that old programs load
 as they are. ",U" converts from or to UTF-8 instead, for files edited
@@ -192,11 +191,9 @@ LOAD "examples/clock". Ports with several devices name them with a
 prefix, e.g. "SD:" for the SD card on ESP32 (FILES "SD:*.bas"), and
 "RAM:" for its RAM disk (temporary files, kept in PSRAM).
 
-Language
---------
+## Language
 
-Variables and types
-~~~~~~~~~~~~~~~~~~~
+### Variables and types
 
 Names start with a letter followed by letters, digits and dots, 40
 significant characters. A suffix gives the type: "%" for integers (32-bit
@@ -220,38 +217,37 @@ XOR, EQV, IMP. The logical operators work bitwise on integers. "+" also
 concatenates strings. Integer operations which overflow continue in
 floating point.
 
-Statements
-~~~~~~~~~~
+### Statements
 
-  LET v = expr, v = expr
-  PRINT, ?              ";" and "," (14-column zones), TAB(n), SPC(n),
-                        PRINT USING fmt$; items
-  INPUT [;]["prompt"{;|,}] vars     ("," after the prompt: no "?")
-  LINE INPUT [;]["prompt";] v$
-  IF cond THEN stmts|n [ELSE stmts|n], IF cond GOTO n
-  GOTO n, GOSUB n, RETURN [n], ON x GOTO|GOSUB n1, n2...
-  FOR v = a TO b [STEP s] ... NEXT [v[, v...]]
-  WHILE cond ... WEND
-  DIM a(n[, m...]), ERASE a
-  DATA, READ, RESTORE [n]
-  DEF FNname[(params)] = expr
-  DEFINT, DEFSNG, DEFDBL, DEFSTR letter[-letter], ...
-  SWAP a, b
-  MID$(v$, start[, len]) = s$
-  RANDOMIZE [seed]      without seed, from the clock
-  ON ERROR GOTO n, RESUME [0 | NEXT | n], ERROR n
-  ON TIMER(s) GOSUB n, TIMER ON|OFF|STOP  every s seconds, also at the
-                        prompt; SLEEP ends for it
-  ON KEY(k) GOSUB n, KEY(k) ON|OFF|STOP  F1-F10 (1-10), arrows up, left,
-                        right, down (11-14), KEY 15-20, c$ (a character)
-  ON PIN(p[,edge]) GOSUB n, PIN(p) ON|OFF|STOP  edge 0 fall, 1 rise, 2
-                        both (default), by interrupt; on the boards
-  END, STOP, REM, '
-  CLS, LOCATE [row][, col], COLOR [fg][, bg] (alone: default), BEEP
-  KEY n, s$, KEY LIST   function keys (GW-BASIC defaults, F6 is FILES)
-  SLEEP [seconds]       fractions allowed; waits for a key without argument
-  POKE addr, byte
-  OPEN, CLOSE, PRINT #, WRITE #, INPUT #, LINE INPUT # (see Files)
+    LET v = expr, v = expr
+    PRINT, ?              ";" and "," (14-column zones), TAB(n), SPC(n),
+                          PRINT USING fmt$; items
+    INPUT [;]["prompt"{;|,}] vars     ("," after the prompt: no "?")
+    LINE INPUT [;]["prompt";] v$
+    IF cond THEN stmts|n [ELSE stmts|n], IF cond GOTO n
+    GOTO n, GOSUB n, RETURN [n], ON x GOTO|GOSUB n1, n2...
+    FOR v = a TO b [STEP s] ... NEXT [v[, v...]]
+    WHILE cond ... WEND
+    DIM a(n[, m...]), ERASE a
+    DATA, READ, RESTORE [n]
+    DEF FNname[(params)] = expr
+    DEFINT, DEFSNG, DEFDBL, DEFSTR letter[-letter], ...
+    SWAP a, b
+    MID$(v$, start[, len]) = s$
+    RANDOMIZE [seed]      without seed, from the clock
+    ON ERROR GOTO n, RESUME [0 | NEXT | n], ERROR n
+    ON TIMER(s) GOSUB n, TIMER ON|OFF|STOP  every s seconds, also at the
+                          prompt; SLEEP ends for it
+    ON KEY(k) GOSUB n, KEY(k) ON|OFF|STOP  F1-F10 (1-10), arrows up, left,
+                          right, down (11-14), KEY 15-20, c$ (a character)
+    ON PIN(p[,edge]) GOSUB n, PIN(p) ON|OFF|STOP  edge 0 fall, 1 rise, 2
+                          both (default), by interrupt; on the boards
+    END, STOP, REM, '
+    CLS, LOCATE [row][, col], COLOR [fg][, bg] (alone: default), BEEP
+    KEY n, s$, KEY LIST   function keys (GW-BASIC defaults, F6 is FILES)
+    SLEEP [seconds]       fractions allowed; waits for a key without argument
+    POKE addr, byte
+    OPEN, CLOSE, PRINT #, WRITE #, INPUT #, LINE INPUT # (see Files)
 
 PRINT USING supports the GW-BASIC fields: "#" digits, "." decimal point,
 "," thousands separators, leading "+", trailing "+" or "-", "**" leading
@@ -264,56 +260,54 @@ COLOR uses the CGA color numbers (0 black, 1 blue, 2 green, 3 cyan, 4 red,
 5 magenta, 6 brown, 7 white, 8-15 bright, +16 blinking) translated into
 ANSI sequences.
 
-Functions
-~~~~~~~~~
+### Functions
 
-  numeric     ABS INT FIX SGN SQR SIN COS TAN ATN EXP LOG RND CINT CSNG
-              CDBL
-  strings     LEN ASC VAL LEFT$ RIGHT$ MID$ CHR$ STR$ HEX$ OCT$ SPACE$
-              STRING$(n, c|s$) INSTR([start,] s$, t$)
-  input       INKEY$ (arrows give CHR$(0) + "H", "P", "K" or "M" as on
-              PC, function keys without text CHR$(0) + ";" to "D"),
-              INPUT$(n[, #f])
-  system      TIMER (seconds since midnight when started, UTC on Unix;
-              it does not wrap), FRE(x) (free bytes, FRE("")
-              compacts the strings first), POS(x), CSRLIN, PEEK(addr),
-              ERR, ERL, EOF(f), LOF(f), DATE$ ("MM-DD-YYYY"), TIME$
-              ("HH:MM:SS"): local time, from 01-01-1970 at startup
-              on a board whose clock is not set yet; DATE$ = d$ and
-              TIME$ = t$ set it (only ebasic's clock on Unix)
-  network     HTTPGET$(url$), HTTPPOST$(url$, data$), HTTPSTS (status of
-              the last request), URLENC$(s$), URLDEC$(s$), JSONDEC$(doc$,
-              path$), JSONENC$(s$); see Network
+    numeric     ABS INT FIX SGN SQR SIN COS TAN ATN EXP LOG RND CINT CSNG
+                CDBL
+    strings     LEN ASC VAL LEFT$ RIGHT$ MID$ CHR$ STR$ HEX$ OCT$ SPACE$
+                STRING$(n, c|s$) INSTR([start,] s$, t$)
+    input       INKEY$ (arrows give CHR$(0) + "H", "P", "K" or "M" as on
+                PC, function keys without text CHR$(0) + ";" to "D"),
+                INPUT$(n[, #f])
+    system      TIMER (seconds since midnight when started, UTC on Unix;
+                it does not wrap), FRE(x) (free bytes, FRE("")
+                compacts the strings first), POS(x), CSRLIN, PEEK(addr),
+                ERR, ERL, EOF(f), LOF(f), DATE$ ("MM-DD-YYYY"), TIME$
+                ("HH:MM:SS"): local time, from 01-01-1970 at startup
+                on a board whose clock is not set yet; DATE$ = d$ and
+                TIME$ = t$ set it (only ebasic's clock on Unix)
+    network     HTTPGET$(url$), HTTPPOST$(url$, data$), HTTPSTS (status of
+                the last request), URLENC$(s$), URLDEC$(s$), JSONDEC$(doc$,
+                path$), JSONENC$(s$); see Network
 
 RND or RND(x) returns a number in [0, 1); x < 0 reseeds, x = 0 repeats the
 last one.
 
-Graphics
-~~~~~~~~
+### Graphics
 
 Builds with BAS_GRAPHICS (the Unix port, ports with a display) draw in a
 graphics screen of one mode, its size given by the port, with the GW-BASIC
 statements:
 
-  PSET [STEP](x,y)[,c]  PRESET draws in the background color
-  LINE [[STEP](x1,y1)]-[STEP](x2,y2)[,[c][,B|BF]]
-                        a line, a box (B) or a filled box (BF), from the
-                        last point when the first one is omitted; a STEP
-                        of the second point is relative to the first
-  CIRCLE [STEP](x,y),r[,[c][,[start][,[end][,aspect]]]]
-                        arcs from start to end (radians, a negative
-                        angle also draws the radius), ellipses with an
-                        aspect (height / width)
-  PAINT [STEP](x,y)[,[c][,border]]
-                        fills up to the border color (default: c)
-  DRAW s$               U D L R E F G H [n] (up, down... and diagonals),
-                        M x,y (M+x,-y relative), prefixes B (move
-                        without drawing) and N (come back), C n color,
-                        S n scale in quarters of pixels, A n rotation by
-                        n * 90 degrees, TA n by n degrees, P c,b paint
-  PALETTE [n, &HRRGGBB] changes a color, alone restores them all
-  SCREEN [...]          clears the screen, the arguments are ignored
-  POINT(x,y)            color of a pixel, -1 outside the screen
+    PSET [STEP](x,y)[,c]  PRESET draws in the background color
+    LINE [[STEP](x1,y1)]-[STEP](x2,y2)[,[c][,B|BF]]
+                          a line, a box (B) or a filled box (BF), from the
+                          last point when the first one is omitted; a STEP
+                          of the second point is relative to the first
+    CIRCLE [STEP](x,y),r[,[c][,[start][,[end][,aspect]]]]
+                          arcs from start to end (radians, a negative
+                          angle also draws the radius), ellipses with an
+                          aspect (height / width)
+    PAINT [STEP](x,y)[,[c][,border]]
+                          fills up to the border color (default: c)
+    DRAW s$               U D L R E F G H [n] (up, down... and diagonals),
+                          M x,y (M+x,-y relative), prefixes B (move
+                          without drawing) and N (come back), C n color,
+                          S n scale in quarters of pixels, A n rotation by
+                          n * 90 degrees, TA n by n degrees, P c,b paint
+    PALETTE [n, &HRRGGBB] changes a color, alone restores them all
+    SCREEN [...]          clears the screen, the arguments are ignored
+    POINT(x,y)            color of a pixel, -1 outside the screen
 
 The colors are 0 to 15 (16-color builds, BAS_GFX_BPP=4) or 0 to 255:
 0-15 are the CGA colors of COLOR, 16-79 the 64 colors of 4 levels of red,
@@ -322,6 +316,8 @@ others are black until PALETTE defines them. The default colors are those
 of the last COLOR (white on black at first), CLS also clears the graphics
 screen, and points outside of it are not drawn. y grows downwards and
 angles go counterclockwise from the right, as in GW-BASIC.
+
+![](assets/sunset.png)
 
 On Unix, "-g WxH" sets the size (320x240 by default) and "-o file.png"
 saves the screen when ebasic exits, so that a program can describe a
@@ -343,8 +339,11 @@ them) and the last picture is saved:
 
     ebasic -L -g 320x240 -o maze.png examples/maze.bas
 
-Files
-~~~~~
+|||
+|---|---|
+| ![](assets/game-maze.jpg) | ![](assets/game-hedgehog.jpg) |
+
+## Files
 
     OPEN "data.txt" FOR OUTPUT AS #1        ' or: OPEN "O", #1, "data.txt"
     PRINT #1, "name"; 42
@@ -360,8 +359,7 @@ Files
 
 Up to 4 files may be open at once (BAS_FILES).
 
-Network
-~~~~~~~
+## Network
 
 Builds with BAS_NET (the Unix port, the ESP32 with Wi-Fi) speak HTTP/1.0
 to web servers, in plain text (no HTTPS) and without following
@@ -405,11 +403,10 @@ network is looked at every 10 ms, at once after a RETURN.
     1000 HTTPD 200, "application/json"
     1010 Q$ = CHR$(34): PRINT #1, "{"; Q$; "t"; Q$; ":"; T; "}": RETURN
 
-Port extensions
-~~~~~~~~~~~~~~~
+## Port extensions
 
 Ports may add statements and functions, for example to drive GPIOs (see
-PORTING.txt). The Unix port provides, as an example:
+doc/PORTING.txt). The Unix port provides, as an example:
 
     PIN n, v        sets the simulated pin n (0-31) to v, an edge for
                     ON PIN
@@ -444,8 +441,9 @@ terminal and a telnet client of LISTEN (all of them type), BRIGHTNESS
 sets the backlight. WIFI CONNECT joins a Wi-Fi
 network on the ESP32, for LISTEN and the HTTP statements (Network).
 
-ESP32 port
-----------
+## Embedded ports
+
+### ESP32
 
 port/esp32/ is an ESP-IDF 5.x project for the ESP32, ESP32-S2/S3 and
 ESP32-C3/C6, with the console on UART0 or on the USB Serial/JTAG port,
@@ -460,21 +458,26 @@ Flashing also stores the example programs on the board. Espressif's QEMU
 runs the ESP32 and ESP32-C3 builds without a board ("idf.py qemu
 monitor").
 
+### ESP8266
+
 port/esp8266/ builds the same sources with ESP8266_RTOS_SDK v3.4 for
 ESP8266 boards such as the Wemos D1 mini: console on UART0, files in
 SPIFFS, no SD card yet (see its README).
+
+### Wio Terminal
 
 port/wio/ is the Wio Terminal port, built with arduino-cli: the LCD is
 the screen, the 5-way switch and the buttons act as keys, files are on
 its QSPI flash and on a microSD card ("SD:"), with PIN and RESET as on
 the ESP32 (see its README).
 
+### ESP setup
+
 HOWTO-ESP.txt explains step by step how to install both SDKs, build,
 flash the boards (ESP32 DevKit, ESP32-CAM, ODROID-GO, Wemos D1 mini) and
 run the ESP32 builds in QEMU.
 
-Differences from GW-BASIC
-~~~~~~~~~~~~~~~~~~~~~~~~~
+## Differences from GW-BASIC
 
   - Graphics only in builds with BAS_GRAPHICS, in a single screen mode
     (no VIEW, WINDOW, PMAP, GET/PUT of images, PAINT tiling, nor X and
@@ -501,8 +504,7 @@ Differences from GW-BASIC
 Error messages are those of GW-BASIC ("Syntax error in 20"), and ERR
 returns the same error numbers.
 
-Examples
---------
+## Examples
 
 The examples/ directory contains a few programs, among which some games
 in the spirit of the 80s, in color, for an 80x24 terminal:
@@ -516,8 +518,13 @@ They use the PC's characters (card suits, shaded card backs, frames), so
 they look best with the UTF8 or CP437 character sets. The others are
 mandel (ASCII Mandelbrot set), sieve, hanoi, guess and clock.
 
-Layout
-------
+## Related projects
+
+- [espux](https://github.com/wtarreau/espux) — hardware and system layer shared by ebasic and other embedded projects.
+- [esh](https://github.com/wtarreau/esh) — a small Bourne-like shell for embedded systems.
+- [nolibc](https://github.com/wtarreau/nolibc) — a libc replacement used by ebasic's static, no-libc Unix builds.
+
+## Layout
 
     include/basic.h       public API (interpreter, extensions)
     include/bas_port.h    what a port must provide
@@ -540,15 +547,18 @@ Layout
                           (screen editor, telnet)
     examples/             a few programs
 
-GUIDE.txt is the user guide: how to use ebasic and its language, with a
-reference of every keyword. See PORTING.txt to bring ebasic to a new
-system and DESIGN.txt for the internals.
+## Documentation
 
-License
--------
+- [User guide](doc/GUIDE.txt) — using ebasic and its language, with a reference of every keyword.
+- [Porting guide](doc/PORTING.txt) — bringing ebasic to a new system and adding commands.
+- [Design notes](doc/DESIGN.txt) — interpreter internals.
+- [ESP setup](doc/HOWTO-ESP.txt) — installing the SDKs, building, flashing boards, and running QEMU.
+- Port-specific guides: [ESP32](port/esp32/README), [ESP8266](port/esp8266/README), and [Wio Terminal](port/wio/README).
 
-ebasic is distributed under the MIT license (see LICENSE). The CP437
-text mode used by the LCD console comes from espux's portable library;
+## License
+
+ebasic is distributed under the [MIT license](LICENSE). The CP437
+text mode used by the LCD console comes from [espux](https://github.com/wtarreau/espux)'s portable library;
 its PC 8x8/16 fonts are generated from Linux console fonts (public
 domain) and are distributed under the same terms. ESP8266_RTOS_SDK's
 spiffsgen.py, copied in port/esp8266/, keeps its Apache 2.0 license.
