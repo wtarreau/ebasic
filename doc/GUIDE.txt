@@ -652,18 +652,21 @@ of each machine says which pins are free and what its devices allow.
 
 ABS(x)                                                          function
     Absolute value of x.
-        PRINT ABS(-3.5)         3.5
+        PRINT ABS(-3.5)
+        3.5
 
 ADC(pin)                                                   port function
     Millivolts on an analog pin (ESP32, ESP8266, Wio); which pins have
     an ADC, and the range, depend on the board (its README). On the
     ESP32 with Wi-Fi on, only GPIO32 to 39.
-        PRINT ADC(34)           1650
+        PRINT ADC(34)
+        1650
 
 AND                                                             operator
     True (-1) when both sides are true; on integers, bitwise AND.
         IF A > 0 AND A < 10 THEN PRINT "digit"
-        PRINT 12 AND 10         8
+        PRINT 12 AND 10
+        8
 
 APPEND
     See OPEN.
@@ -674,11 +677,13 @@ AS
 ASC(s$)                                                         function
     Code of the first character of s$ ("Illegal function call" if s$ is
     empty). The reverse of CHR$.
-        PRINT ASC("A")          65
+        PRINT ASC("A")
+        65
 
 ATN(x)                                                          function
     Arc tangent of x, in radians.
-        PRINT ATN(1) * 4        3.141593
+        PRINT ATN(1) * 4
+        3.141593
 
 AUTO [start][, step]                                           statement
     Proposes line numbers, from start (10) by step (10), while typing a
@@ -689,7 +694,8 @@ AUTO [start][, step]                                           statement
 BAUDRATE [speed]                                               statement
     Shows or changes the speed of the serial terminal, in bauds. Change
     the speed of your terminal to match right after.
-        BAUDRATE                115200
+        BAUDRATE
+        115200
         BAUDRATE 9600
 
 BEEP                                                           statement
@@ -718,7 +724,8 @@ CDBL(x)                                                         function
 CHARSET ["UTF8" | "LATIN1" | "CP437"]                          statement
     Shows or sets the character set of the terminal, normally detected at
     startup.
-        CHARSET                 UTF8
+        CHARSET
+        UTF8
         CHARSET "LATIN1"
 
 CHDIR ["directory"]                                            statement
@@ -738,7 +745,8 @@ CHR$(n)                                                         function
 
 CINT(x)                                                         function
     x rounded to the nearest integer (halves away from zero).
-        PRINT CINT(2.5); CINT(-2.7)    3 -3
+        PRINT CINT(2.5); CINT(-2.7)
+        3 -3
 
 CIRCLE [STEP](x, y), r [, [color] [, [start] [, [end] [, aspect]]]]
                                                       graphics statement
@@ -753,24 +761,24 @@ CIRCLE [STEP](x, y), r [, [color] [, [start] [, [end] [, aspect]]]]
 CLCD bus$, cols, rows [, ...] | x, y, text$ | word ...        port statement
     Drives a character LCD of the HD44780 kind: 1, 2 or 4 lines of 8 to
     40 characters, 80 at most (ESP32, ESP8266, Wio). It is set up once:
-      CLCD "I2C", cols, rows [, addr [, map$]]  a PCF8574 "I2C
-          backpack" (address &H27 by default, &H3F for a PCF8574A), on
-          the bus opened by I2C first
-      CLCD "GPIO", cols, rows, rs, e, d4, d5, d6, d7  wired in 4 bits,
-          R/W to the ground
-      CLCD "595", cols, rows, data, clock [, latch [, map$]]  through
-          a 74HC595 shift register; without latch, the 2-wire wiring
-          where E is data AND Q7 (a diode and a resistor)
+      CLCD "I2C", cols, rows [, addr [, map$]]
+          a PCF8574 "I2C backpack" (address &H27 by default, &H3F for a PCF8574A),
+          on the bus opened by I2C first
+      CLCD "GPIO", cols, rows, rs, e, d4, d5, d6, d7
+          wired in 4 bits, R/W to the ground
+      CLCD "595", cols, rows, data, clock [, latch [, map$]]
+          through a 74HC595 shift register; without latch, the 2-wire wiring where
+          E is data AND Q7 (a diode and a resistor)
     then:
-      CLCD x, y, text$      writes text$ at column x of line y (from 0),
-                            cut at the end of the line
-      CLCD CLS              clears it
-      CLCD CURSOR x, y [, m]  the cursor there: 0 hidden, 1 underline
-                            (the default), 2 blinking block
-      CLCD LIGHT on         the backlight on (not 0) or off (backpacks)
+      CLCD x, y, text$          writes text$ at column x of line y (from 0),
+                                cut at the end of the line
+      CLCD CLS                  clears it
+      CLCD CURSOR x, y [, m]    the cursor there: 0 hidden, 1 underline
+                                (the default), 2 blinking block
+      CLCD LIGHT on             the backlight on (not 0) or off (backpacks)
       CLCD CHAR n, r0, ..., r7  the glyph of CHR$(n), n from 0 to 7:
-                            8 rows of 5 pixels, 16 the leftmost
-      CLCD OFF              forgets it; CLCD alone shows how it is set
+                                8 rows of 5 pixels, 16 the leftmost
+      CLCD OFF                  forgets it; CLCD alone shows how it is set
     map$ tells which bit of the PCF8574 or 74HC595 goes to RS, R/W, E,
     the backlight, D4, D5, D6 and D7, "-" for none: "01234567" for the
     usual backpacks, "1-276543" for a 74HC595 with latch (Adafruit's),
@@ -826,17 +834,20 @@ COPY "source", "destination"                                    statement
 
 COS(x)                                                          function
     Cosine of x (radians).
-        PRINT COS(0)            1
+        PRINT COS(0)
+        1
 
 COUNT(pin, ms [, edge])                                    port function
     Edges seen on a pin during ms milliseconds (ESP32, ESP8266, Wio):
     RISE (the default), FALL or ANY, as a word or a string. The
     frequency in Hz is the count times 1000 / ms.
-        PRINT COUNT(5, 1000)    50
+        PRINT COUNT(5, 1000)
+        50
 
 CSNG(x)                                                         function
     x as a single precision floating point number.
-        PRINT CSNG(1) / 3       .3333333
+        PRINT CSNG(1) / 3
+        .3333333
 
 CSRLIN                                                          function
     Row of the cursor, from 1 at the top.
@@ -863,13 +874,15 @@ DEF FNname[(param [, param]...)] = expression                  statement
     Defines a function of one line, used as FNname(...). The parameters
     are local to it. Only in a program.
         10 DEF FNMAX(A, B) = -(A > B) * A - (A <= B) * B
-        20 PRINT FNMAX(3, 8)    8
+        20 PRINT FNMAX(3, 8)
+        8
 
 DEFDBL, DEFINT, DEFSNG, DEFSTR letter[-letter] [, ...]         statement
     Variables without suffix whose name starts with these letters become
     double, integer, single or string.
         DEFINT I-N: DEFSTR S
-        I = 7.6: S = "text": PRINT I; S       8 text
+        I = 7.6: S = "text": PRINT I; S
+        8 text
 
 DELETE [first] [- [last]]                                      statement
     Deletes lines of the program.
@@ -937,7 +950,8 @@ EOF(n)                                                          function
 
 EQV                                                             operator
     True when both sides are equally true or false (bitwise).
-        PRINT (1 = 1) EQV (2 = 2)      -1
+        PRINT (1 = 1) EQV (2 = 2)
+        -1
 
 ERASE array [, array]...                                       statement
     Deletes arrays, which may then be dimensioned again.
@@ -962,7 +976,8 @@ ERROR n                                                        statement
 
 EXP(x)                                                          function
     e (2.718282) raised to the power x.
-        PRINT EXP(1)            2.718282
+        PRINT EXP(1)
+        2.718282
 
 FILES ["pattern" | "dir"]                                      statement
     Lists the files, with '*' (any characters) and '?' (one character)
@@ -973,7 +988,8 @@ FILES ["pattern" | "dir"]                                      statement
 
 FIX(x)                                                          function
     x without its fractional part (towards zero).
-        PRINT FIX(-2.7)        -2
+        PRINT FIX(-2.7)
+        -2
 
 FN
     See DEF FN.
@@ -982,7 +998,8 @@ FOR v = start TO end [STEP increment] ... NEXT [v]             statement
     Repeats the statements up to NEXT with v going from start to end
     (increment 1 by default, may be negative or fractional). The body is
     skipped when start is already past end.
-        FOR I = 1 TO 5: PRINT I;: NEXT          1  2  3  4  5
+        FOR I = 1 TO 5: PRINT I;: NEXT
+        1  2  3  4  5
         FOR X = 10 TO 0 STEP -2.5: PRINT X;: NEXT
 
 FRE(x)                                                          function
@@ -1004,7 +1021,8 @@ HELP                                                           statement
 
 HEX$(n)                                                         function
     n written in hexadecimal.
-        PRINT HEX$(255)         FF
+        PRINT HEX$(255)
+        FF
 
 HTTPD ON | OFF | STOP                                          statement
 HTTPD status [, type$]
@@ -1022,7 +1040,7 @@ HTTPGET$(url$)                                                  function
     milliseconds since 1970. Its 13 digits are more than a number keeps
     (7): work on the string, e.g. LEFT$(T$, 10) for the seconds.
         PRINT HTTPGET$("http://public-api.siyukatu.com/time.txt")
-                                1795895036058
+        1795895036058
 
 HTTPPATH$                                                       function
     In the subroutine of ON HTTPD, the path of the request, decoded:
@@ -1060,7 +1078,8 @@ HTTPSTS                                                         function
     2xx is also an error: 404 "File not found", 401 and 403 "Permission
     Denied", others "Device I/O Error". No connection gives "Device
     unavailable", 10 seconds without data "Device Timeout".
-        HTTPPUT "http://host/kv/a", "1": PRINT HTTPSTS  201
+        HTTPPUT "http://host/kv/a", "1": PRINT HTTPSTS
+        201
 
 I2C sda, scl [, khz]                                      port statement
 I2C OFF
@@ -1078,7 +1097,8 @@ I2CREAD$(address, n [, data$])                             port function
 I2CSCAN                                                   port statement
     Lists the addresses of the I2C devices which answer, in hex. See
     I2C.
-        I2CSCAN                 &H3C &H68
+        I2CSCAN
+        &H3C &H68
 
 I2CWRITE address, data$                                   port statement
     Writes the bytes of data$ to the I2C device at address. See I2C.
@@ -1095,7 +1115,8 @@ IF condition GOTO n [ELSE ...]
 IMP                                                             operator
     Logical implication: false only when the left side is true and the
     right side false (bitwise).
-        PRINT 0 IMP 0           -1
+        PRINT 0 IMP 0
+        -1
 
 INKEY$                                                          function
     The key pressed, without waiting, or "" if none. Arrows give CHR$(0)
@@ -1122,12 +1143,15 @@ INPUT$(n [, [#]f])                                              function
 
 INSTR([start,] s$, t$)                                          function
     Position of t$ in s$ (from character start), 0 if absent.
-        PRINT INSTR("HELLO", "L")              3
-        PRINT INSTR(4, "HELLO", "L")           4
+        PRINT INSTR("HELLO", "L")
+        3
+        PRINT INSTR(4, "HELLO", "L")
+        4
 
 INT(x)                                                          function
     Largest integer not above x.
-        PRINT INT(2.7); INT(-2.5)       2 -3
+        PRINT INT(2.7); INT(-2.5)
+        2 -3
 
 JSONDEC$(doc$, path$)                                           function
     The value at path$ in the JSON text doc$, or in a file when doc$ is
@@ -1141,7 +1165,8 @@ JSONDEC$(doc$, path$)                                           function
     again. A missing key gives
     "". A value longer than 255 characters is "String too long".
         A$ = JSONDEC$("@w.json", "list[0].main.temp")
-        PRINT JSONDEC$("[3, 4]", "[1]")                         4
+        PRINT JSONDEC$("[3, 4]", "[1]")
+        4
 
 JSONENC$(s$)                                                    function
     s$ as a JSON string: within quotes, with \" \\ \n \r \t, and the
@@ -1172,11 +1197,13 @@ KILL "file"                                                    statement
 
 LEFT$(s$, n)                                                    function
     The first n characters of s$.
-        PRINT LEFT$("HELLO", 2)        HE
+        PRINT LEFT$("HELLO", 2)
+        HE
 
 LEN(s$)                                                         function
     Number of characters of s$.
-        PRINT LEN("HELLO")      5
+        PRINT LEN("HELLO")
+        5
 
 LET v = expression                                             statement
     Assignment; LET may be omitted.
@@ -1231,7 +1258,8 @@ LOF(n)                                                          function
 
 LOG(x)                                                          function
     Natural logarithm of x (x > 0).
-        PRINT LOG(100) / LOG(10)       2
+        PRINT LOG(100) / LOG(10)
+        2
 
 MEM                                                       port statement
     Shows the system's memory left on the ESP32 (FRE shows BASIC's): the
@@ -1247,12 +1275,14 @@ MERGE "file" [, U]                                             statement
 MID$(s$, start [, n])                                           function
     n characters of s$ (or all the rest) from position start (1 is the
     first).
-        PRINT MID$("HELLO", 2, 3)      ELL
+        PRINT MID$("HELLO", 2, 3)
+        ELL
 
 MID$(v$, start [, n]) = s$                                     statement
     Replaces characters of v$ from position start by those of s$,
     without changing its length.
-        A$ = "HELLO": MID$(A$, 2, 2) = "EY": PRINT A$     HEYLO
+        A$ = "HELLO": MID$(A$, 2, 2) = "EY": PRINT A$
+        HEYLO
 
 MILLIS                                                     port function
     Milliseconds since ebasic started (Unix).
@@ -1266,7 +1296,8 @@ MKDIR "directory"                                              statement
 
 MOD                                                             operator
     Remainder of the division of integers.
-        PRINT 17 MOD 5          2
+        PRINT 17 MOD 5
+        2
 
 NAME "old" AS "new"                                            statement
     Renames a file.
@@ -1295,7 +1326,8 @@ NTP [UPDATE | OFF | server$]                              port statement
 
 OCT$(n)                                                         function
     n written in octal.
-        PRINT OCT$(8)           10
+        PRINT OCT$(8)
+        10
 
 ON ERROR GOTO n                                                statement
     From now on, an error jumps to line n instead of stopping the
@@ -1353,7 +1385,8 @@ PAINT [STEP](x, y) [, [color] [, border]]             graphics statement
 PALETTE [n, &HRRGGBB]                                 graphics statement
     Changes what color n looks like, given as red, green and blue
     intensities (00 to FF each). Alone, restores all the colors.
-        PALETTE 100, &HFF8000           orange
+        PALETTE 100, &HFF8000
+        orange
         PALETTE
 
 PEEK(address)                                                   function
@@ -1415,8 +1448,10 @@ PRINT USING format$; items                                     statement
         \  \    as many characters as the width between the '\'
         _       prints the next character as it is
     Numbers too wide for the field are printed with a leading '%'.
-        PRINT USING "###.##"; 3.14159           3.14
-        PRINT USING "$$###.##"; 12.5            $12.50
+        PRINT USING "###.##"; 3.14159
+        3.14
+        PRINT USING "$$###.##"; 12.5
+        $12.50
         PRINT USING "Name: \    \!"; "Johnson"; "X"
 
 PSET [STEP](x, y) [, color]                           graphics statement
@@ -1480,7 +1515,8 @@ RETURN [n]                                                     statement
 
 RIGHT$(s$, n)                                                   function
     The last n characters of s$.
-        PRINT RIGHT$("HELLO", 3)       LLO
+        PRINT RIGHT$("HELLO", 3)
+        LLO
 
 RMDIR "directory"                                              statement
     Removes an empty directory. "Path/File access error" if it holds
@@ -1520,7 +1556,8 @@ SCREEN [mode]                                         graphics statement
 
 SGN(x)                                                          function
     -1, 0 or 1 when x is negative, zero or positive.
-        PRINT SGN(-7)          -1
+        PRINT SGN(-7)
+        -1
 
 SHELL ["command"] | SHELL("command")            port statement, function
     Runs a command line and prints its output: /bin/sh on a computer
@@ -1541,7 +1578,8 @@ SHELL$("command")                                     port function
 
 SIN(x)                                                          function
     Sine of x (radians).
-        PRINT SIN(3.14159 / 2)         1
+        PRINT SIN(3.14159 / 2)
+        1
 
 SLEEP [seconds]                                                statement
     Waits, fractions of seconds allowed; without argument, waits for a
@@ -1552,7 +1590,8 @@ SLEEP [seconds]                                                statement
 
 SPACE$(n)                                                       function
     A string of n spaces.
-        PRINT "[" + SPACE$(3) + "]"    [   ]
+        PRINT "[" + SPACE$(3) + "]"
+        [   ]
 
 SPC(n)                                                    PRINT function
     Prints n spaces.
@@ -1560,7 +1599,8 @@ SPC(n)                                                    PRINT function
 
 SQR(x)                                                          function
     Square root of x (x >= 0).
-        PRINT SQR(2)            1.414214
+        PRINT SQR(2)
+        1.414214
 
 STEP
     See FOR, and the graphics statements (relative coordinates).
@@ -1571,11 +1611,13 @@ STOP                                                           statement
 
 STR$(x)                                                         function
     x written as PRINT would, with a leading space if positive.
-        PRINT "[" + STR$(42) + "]"     [ 42]
+        PRINT "[" + STR$(42) + "]"
+        [ 42]
 
 STRING$(n, code | s$)                                           function
     n times the same character.
-        PRINT STRING$(10, "-")         ----------
+        PRINT STRING$(10, "-")
+        ----------
         PRINT STRING$(5, 219)
 
 SWAP v1, v2                                                    statement
@@ -1592,7 +1634,8 @@ TAB(n)                                                    PRINT function
 
 TAN(x)                                                          function
     Tangent of x (radians).
-        PRINT TAN(ATN(1))              1
+        PRINT TAN(ATN(1))
+        1
 
 THEN
     See IF.
@@ -1632,24 +1675,28 @@ TYPE "file"                                                    statement
 
 URLDEC$(s$)                                                     function
     Decodes %XX codes, and "+" as a space, as found in URLs and forms.
-        PRINT URLDEC$("a%20b+c")    a b c
+        PRINT URLDEC$("a%20b+c")
+        a b c
 
 URLENC$(s$)                                                     function
     Encodes s$ for a URL or a form: letters, digits and - _ . ~ are
     kept, other characters become %XX (their code in hexadecimal).
-        PRINT URLENC$("x y/z")      x%20y%2Fz
+        PRINT URLENC$("x y/z")
+        x%20y%2Fz
 
 USING
     See PRINT USING.
 
 VAL(s$)                                                         function
     The number at the start of s$, 0 if there is none.
-        PRINT VAL("12.5 kg") * 2       25
+        PRINT VAL("12.5 kg") * 2
+        25
 
 VERSION, VERSION$                                    statement, function
     VERSION shows the interpreter's version, as in the banner; VERSION$
     returns it as a string.
-        VERSION                 ebasic 0.1-35-a1b2c3d
+        VERSION
+        ebasic 0.1-35-a1b2c3d
 
 WEND, WHILE condition ... WEND                                 statement
     Repeats the statements up to WEND as long as the condition is true.
@@ -1674,7 +1721,8 @@ WRITE [items]                                                  statement
 WRITE #n, items
     Like PRINT, but separating the values with commas and putting the
     strings in quotes, so that INPUT # reads them back.
-        WRITE 1, "a, b", 2.5           1,"a, b",2.5
+        WRITE 1, "a, b", 2.5
+        1,"a, b",2.5
         WRITE #1, NAME$, SCORE
 
 WS2812 pin, color [, color]...                            port statement
@@ -1688,7 +1736,8 @@ WS2812 pin, color [, color]...                            port statement
 
 XOR                                                             operator
     True when exactly one side is true; bitwise exclusive OR.
-        PRINT 12 XOR 10         6
+        PRINT 12 XOR 10
+        6
 
 XRECV ["file" | "directory/" | "SD:"]                          statement
 XSEND "file"
